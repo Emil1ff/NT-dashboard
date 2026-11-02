@@ -1,16 +1,22 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { login, selectAuthError, selectAuthStatus } from '@core/store/slices/authSlice';
 import { useI18n } from '@core/i18n/I18nProvider';
-import { LanguageSwitcher } from '@core/layout/LanguageSwitcher';
-import { ThemeModeToggle } from '@shared/components/themes/ThemeModeToggle';
 import { useAppForm } from '@shared/lib/form';
 import { FieldGroup } from '@shared/components/ui/Field';
+import { Button } from '@shared/components/ui/Button';
+import { LoadingButton } from '@shared/components/ui/LoadingButton';
 import { Icons } from '@shared/components/Icons';
 import { Alert, AlertDescription } from '@shared/components/ui/Alert';
+import type { LoginPayload } from '@services/api/auth/authTypes';
 import { createLoginSchema } from '@features/auth/schemas/loginSchema';
+import { LoginExperience } from '@features/auth/components/LoginExperience';
+import styles from './loginExperience.module.css';
+
+const demoCredentials: LoginPayload = { email: 'demo@nt.local', password: 'demo123' };
 
 export function LoginForm({ demoMode }: { demoMode: boolean }) {
   const dispatch = useAppDispatch();
@@ -18,97 +24,123 @@ export function LoginForm({ demoMode }: { demoMode: boolean }) {
   const status = useAppSelector(selectAuthStatus);
   const error = useAppSelector(selectAuthError);
   const { t } = useI18n();
+  const [showPassword, setShowPassword] = useState(false);
+  const isPending = status === 'loading' || status === 'authenticated';
+
+  async function signIn(value: LoginPayload) {
+    if (isPending) return;
+    try {
+      await dispatch(login(value)).unwrap();
+      router.replace('/dashboard/overview');
+      router.refresh();
+    } catch {
+      // The auth slice owns the error shown below.
+    }
+  }
+
   const form = useAppForm({
-    defaultValues: { email: demoMode ? 'demo@nt.local' : '', password: demoMode ? 'demo123' : '' },
+    defaultValues: {
+      email: demoMode ? demoCredentials.email : '',
+      password: demoMode ? demoCredentials.password : ''
+    },
     validators: { onSubmit: createLoginSchema(t('auth.invalidEmail'), t('auth.requiredPassword')) },
     onSubmit: async ({ value }) => {
-      try {
-        await dispatch(login(value)).unwrap();
-        router.replace('/dashboard/overview');
-        router.refresh();
-      } catch {
-        // The auth slice owns the error shown below.
-      }
+      await signIn(value);
     }
   });
 
   return (
-    <main className='bg-muted/30 flex min-h-svh flex-col'>
-      <header className='flex items-center justify-between gap-4 px-6 py-5'>
-        <span className='flex items-center gap-2 font-semibold'>
-          <Icons.inventory className='text-primary size-6' />
-          NT Dashboard
-        </span>
-        <div className='flex items-center gap-1'>
-          <LanguageSwitcher />
-          <ThemeModeToggle />
-        </div>
-      </header>
-      <div className='flex flex-1 items-center justify-center px-4 pb-16'>
-        <section
-          aria-labelledby='login-title'
-          className='bg-card w-full max-w-md rounded-2xl border p-6 shadow-sm sm:p-8'
+    <LoginExperience>
+      <section aria-label={t('auth.title')} className={styles.formContent}>
+        <form
+          className={styles.form}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void form.handleSubmit();
+          }}
         >
-          <div className='bg-primary/10 text-primary mb-6 flex size-12 items-center justify-center rounded-xl'>
-            <Icons.lock className='size-6' />
-          </div>
-          <h1 id='login-title' className='text-2xl font-semibold tracking-tight'>
-            {t('auth.title')}
-          </h1>
-          <p className='text-muted-foreground mt-2 text-sm'>
-            {t(demoMode ? 'auth.demoDescription' : 'auth.description')}
-          </p>
-          <form
-            className='mt-6 space-y-5'
-            onSubmit={(event) => {
-              event.preventDefault();
-              void form.handleSubmit();
-            }}
-          >
-            <FieldGroup>
-              <form.AppField
-                name='email'
-                children={(field) => (
-                  <field.TextField
-                    label={t('auth.email')}
-                    type='email'
-                    autoComplete='username'
-                    required
-                    disabled={status === 'loading'}
-                  />
-                )}
-              />
+          <FieldGroup>
+            <form.AppField
+              name='email'
+              children={(field) => (
+                <field.TextField
+                  label={t('auth.email')}
+                  type='email'
+                  autoComplete='username'
+                  placeholder='name@company.com'
+                  required
+                  disabled={isPending}
+                />
+              )}
+            />
+            <div className={styles.passwordField}>
               <form.AppField
                 name='password'
                 children={(field) => (
                   <field.TextField
                     label={t('auth.password')}
-                    type='password'
+                    type={showPassword ? 'text' : 'password'}
                     autoComplete={demoMode ? 'off' : 'current-password'}
+                    placeholder='••••••••'
                     required
-                    disabled={status === 'loading'}
+                    disabled={isPending}
                   />
                 )}
               />
-            </FieldGroup>
-            {error && (
-              <Alert variant='destructive'>
-                <Icons.alertCircle />
-                <AlertDescription>{t('auth.failed')}</AlertDescription>
-              </Alert>
-            )}
-            <form.AppForm>
-              <form.SubmitButton size='lg' className='w-full' loadingLabel={t('auth.signingIn')}>
-                <Icons.login />
-                {t('auth.signIn')}
-              </form.SubmitButton>
-            </form.AppForm>
-          </form>
-          {demoMode && (
-            <p className='text-muted-foreground mt-5 text-center text-xs'>{t('auth.demoHint')}</p>
+              <Button
+                className={styles.passwordToggle}
+                type='button'
+                variant='ghost'
+                size='icon'
+                aria-label={t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')}
+                aria-controls='password'
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+              >
+                {showPassword ? <Icons.eyeOff /> : <Icons.eye />}
+              </Button>
+            </div>
+          </FieldGroup>
+          {error && (
+            <Alert variant='destructive' className='mt-5'>
+              <Icons.alertCircle />
+              <AlertDescription>{t('auth.failed')}</AlertDescription>
+            </Alert>
           )}
-        </section>
-      </div>
-    </main>
+          <form.AppForm>
+            <form.SubmitButton
+              size='lg'
+              className={styles.submitButton}
+              disabled={isPending}
+              loadingLabel={t('auth.signingIn')}
+            >
+              {t('auth.signIn')}
+              <Icons.arrowRight />
+            </form.SubmitButton>
+          </form.AppForm>
+        </form>
+        {demoMode && (
+          <div className={styles.demo}>
+            <p className={styles.demoHeader}>
+              <Icons.badgeCheck />
+              {t('auth.demoBadge')}
+            </p>
+            <p className={styles.demoNote}>{t('auth.demoNote')}</p>
+            <LoadingButton
+              className={styles.demoAction}
+              variant='outline'
+              type='button'
+              loading={status === 'loading'}
+              disabled={isPending}
+              loadingLabel={t('auth.signingIn')}
+              onClick={() => void signIn(demoCredentials)}
+            >
+              {t('auth.demoAction')}
+              <Icons.arrowRight />
+            </LoadingButton>
+          </div>
+        )}
+      </section>
+    </LoginExperience>
   );
 }
