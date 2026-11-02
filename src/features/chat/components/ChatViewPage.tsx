@@ -1,6 +1,6 @@
 'use client';
 
-import { Messenger } from './Messenger';
+import { Messenger } from './messenger';
 
 export default function ChatViewPage() {
   return (

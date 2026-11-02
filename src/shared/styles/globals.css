@@ -12,6 +12,10 @@
 @import './theme.css';
 
 @layer base {
+  :root {
+    --font-merriweather: Georgia, 'Times New Roman', serif;
+  }
+
   * {
     @apply border-border outline-ring/50;
   }
