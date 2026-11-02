@@ -14,10 +14,10 @@ field component, and pages use them as one-liners inside `form.AppField`.
 
 | File | What it provides |
 | --- | --- |
-| `src/lib/form-context.ts` | `createFormHookContexts` — `fieldContext`, `formContext`, `useFieldContext`, `useFieldInvalid`, `BaseFieldProps` |
-| `src/components/forms/fields/*.tsx` | 16 field components, each the exact shadcn doc anatomy for its widget |
-| `src/components/forms/submit-button.tsx` | `SubmitButton` — disables while submitting (`form.Subscribe`) |
-| `src/lib/form.ts` | `createFormHook` — exports `useAppForm` / `withForm` with everything registered |
+| `src/shared/lib/formContext.ts` | `createFormHookContexts` — `fieldContext`, `formContext`, `useFieldContext`, `useFieldInvalid`, `BaseFieldProps` |
+| `src/shared/components/forms/fields/*.tsx` | 16 field components, each the exact shadcn doc anatomy for its widget |
+| `src/shared/components/forms/SubmitButton.tsx` | `SubmitButton` — disables while submitting (`form.Subscribe`) |
+| `src/shared/lib/form.ts` | `createFormHook` — exports `useAppForm` / `withForm` with everything registered |
 
 ## The pattern
 
@@ -27,8 +27,8 @@ One `useAppForm` per form, a Zod schema validated on submit, and one
 ```tsx
 'use client';
 
-import { useAppForm } from '@/lib/form';
-import { FieldGroup } from '@/components/ui/field';
+import { useAppForm } from '@shared/lib/form';
+import { FieldGroup } from '@shared/components/ui/Field';
 import * as z from 'zod';
 
 const formSchema = z.object({
@@ -149,12 +149,12 @@ function validators return `{ message: '…' }` objects.
 ## Scaling to large forms — `withForm` sections
 
 Split a big form into reusable section components with `withForm` (also
-exported from `@/lib/form`). Sections receive the form instance as a prop and
+exported from `@shared/lib/form`). Sections receive the form instance as a prop and
 keep **fully typed field names** — a typo'd `name` inside a section is still a
 compile error:
 
 ```tsx
-import { useAppForm, withForm } from '@/lib/form';
+import { useAppForm, withForm } from '@shared/lib/form';
 
 const ShippingSection = withForm({
   defaultValues: checkoutDefaults, // ties the section to the form's shape
@@ -186,7 +186,7 @@ typechecking stays fast at 40+ fields.
 ## Template-specific notes
 
 **Submitting with React Query.** `onSubmit` awaits the mutation; success/error
-handling lives on the mutation (see `features/products/components/product-form.tsx`):
+handling lives on the mutation (see `features/product/components/ProductForm.tsx`):
 
 ```tsx
 onSubmit: async ({ value }) => {
@@ -196,7 +196,7 @@ onSubmit: async ({ value }) => {
 
 **Sheet / Dialog forms.** The submit button lives in the footer, outside the
 `<form>` element, connected via the HTML `form` attribute
-(`features/users/components/user-form-sheet.tsx`):
+(`features/user/components/UserFormSheet.tsx`):
 
 ```tsx
 <form id='user-form-sheet' onSubmit={…}>…</form>
@@ -206,10 +206,10 @@ onSubmit: async ({ value }) => {
 ```
 
 **Multi-step forms.** `useFormStepper(stepSchemas, { fullSchema })` from
-`@/hooks/use-stepper` gates step navigation: `Next` validates the current
+`@shared/hooks/useStepper` gates step navigation: `Next` validates the current
 step's schema and paints its errors; the final submit re-validates the whole
 schema and never submits invalid data. Route every submit through the gate —
-see `features/forms/components/multi-step-product-form.tsx`.
+see `features/forms/components/MultiStepProductForm.tsx`.
 
 **Number inputs.** `TextField type='number'` already converts at the edge;
 give required numbers a human message: `z.number({ error: 'Price is required' })`.

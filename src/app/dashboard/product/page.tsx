@@ -1,15 +1,15 @@
-import PageContainer from '@/components/layout/page-container';
-import { buttonVariants } from '@/components/ui/button';
-import ProductListingPage from '@/features/products/components/product-listing';
-import { searchParamsCache } from '@/lib/searchparams';
-import { cn } from '@/lib/utils';
-import { Icons } from '@/components/icons';
+import PageContainer from '@core/layout/PageContainer';
+import { buttonVariants } from '@shared/components/ui/Button';
+import ProductListingPage from '@features/product/components/ProductListing';
+import { searchParamsCache } from '@shared/lib/searchParams';
+import { cn } from '@shared/lib/utils';
+import { Icons } from '@shared/components/Icons';
 import Link from 'next/link';
 import { SearchParams } from 'nuqs/server';
-import { productInfoContent } from '@/config/infoconfig';
+import { productInfoContent } from '@features/product/infoContent';
 
 export const metadata = {
-  title: 'Dashboard: Products'
+  title: 'Dashboard: Məhsul'
 };
 
 type pageProps = {
@@ -17,14 +17,14 @@ type pageProps = {
 };
 
 export default async function Page(props: pageProps) {
-
   const searchParams = await props.searchParams;
   searchParamsCache.parse(searchParams);
 
   return (
     <PageContainer
       pageTitle='Products'
-      pageDescription='Manage products (React Query + nuqs table pattern.)'
+      pageDescription='Manage products with Redux Toolkit and URL-synced filters.'
+      scrollMode='contained'
       infoContent={productInfoContent}
       pageHeaderAction={
         <Link href='/dashboard/product/new' className={cn(buttonVariants(), 'text-xs md:text-sm')}>

@@ -1,14 +1,14 @@
-import Providers from '@/components/layout/providers';
-import { Toaster } from '@/components/ui/sonner';
-import { fontVariables } from '@/components/themes/font.config';
-import { DEFAULT_THEME, THEMES } from '@/components/themes/theme.config';
-import ThemeProvider from '@/components/themes/theme-provider';
-import { cn } from '@/lib/utils';
+import { getCurrentUser } from '@services/api/auth/authApi';
+import { AppProviders } from '@core/providers/AppProviders';
+import { Toaster } from '@shared/components/ui/Sonner';
+import { fontVariables } from '@shared/components/themes/fontConfig';
+import { DEFAULT_THEME, THEMES } from '@shared/components/themes/themeConfig';
+import { cn } from '@shared/lib/utils';
+import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE } from '@core/i18n/i18n';
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import NextTopLoader from 'nextjs-toploader';
-import { NuqsAdapter } from 'nuqs/adapters/next/app';
-import '../styles/globals.css';
+import '@shared/styles/globals.css';
 
 const META_THEME_COLORS = {
   light: '#ffffff',
@@ -16,9 +16,7 @@ const META_THEME_COLORS = {
 };
 
 export const metadata: Metadata = {
-  ...(process.env.NEXT_PUBLIC_APP_URL
-    ? { metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL) }
-    : {}),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'),
   title: {
     default: 'Shadcn Dashboard - Next.js Admin Dashboard Template',
     template: '%s | Shadcn Dashboard'
@@ -54,13 +52,16 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const initialUser = await getCurrentUser().catch(() => null);
   const cookieStore = await cookies();
   const activeThemeValue = cookieStore.get('active_theme')?.value;
+  const localeValue = cookieStore.get(LOCALE_COOKIE)?.value;
+  const locale = isLocale(localeValue) ? localeValue : DEFAULT_LOCALE;
   const isValidTheme = THEMES.some((t) => t.value === activeThemeValue);
   const themeToApply = isValidTheme ? activeThemeValue! : DEFAULT_THEME;
 
   return (
-    <html lang='en' suppressHydrationWarning data-theme={themeToApply}>
+    <html lang={locale} suppressHydrationWarning data-theme={themeToApply}>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -76,26 +77,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body
+        suppressHydrationWarning
         className={cn(
           'bg-background overflow-x-hidden overscroll-none font-sans antialiased',
           fontVariables
         )}
       >
         <NextTopLoader color='var(--primary)' showSpinner={false} />
-        <NuqsAdapter>
-          <ThemeProvider
-            attribute='class'
-            defaultTheme='system'
-            enableSystem
-            disableTransitionOnChange
-            enableColorScheme
-          >
-            <Providers activeThemeValue={themeToApply}>
-              <Toaster />
-              {children}
-            </Providers>
-          </ThemeProvider>
-        </NuqsAdapter>
+        <AppProviders activeTheme={themeToApply} initialLocale={locale} initialUser={initialUser}>
+          <Toaster />
+          {children}
+        </AppProviders>
       </body>
     </html>
   );

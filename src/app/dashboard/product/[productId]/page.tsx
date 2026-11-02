@@ -1,30 +1,31 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
-import { getQueryClient } from '@/lib/query-client';
-import { productQueries } from '@/features/products/api/queries';
-import PageContainer from '@/components/layout/page-container';
-import ProductViewPage from '@/features/products/components/product-view-page';
+import { getProduct } from '@services/api/product/productApi';
+import type { Product } from '@services/api/product/productTypes';
+import PageContainer from '@core/layout/PageContainer';
+import ProductViewPage from '@features/product/components/ProductViewPage';
+import { notFound } from 'next/navigation';
 
 export const metadata = {
   title: 'Dashboard : Product View'
 };
 
-type PageProps = { params: Promise<{ productId: string }> };
+interface PageProps {
+  params: Promise<{ productId: string }>;
+}
 
-export default async function Page(props: PageProps) {
+export default async function Page({ params }: PageProps) {
+  const { productId } = await params;
+  let product: Product | null = null;
 
-  const params = await props.params;
-  const queryClient = getQueryClient();
-
-  if (params.productId !== 'new') {
-    void queryClient.prefetchQuery(productQueries.detail(Number(params.productId)));
+  if (productId !== 'new') {
+    const response = await getProduct(Number(productId));
+    if (!response.success || !response.product) notFound();
+    product = response.product;
   }
 
   return (
     <PageContainer>
       <div className='flex-1 space-y-4'>
-        <HydrationBoundary state={dehydrate(queryClient)}>
-          <ProductViewPage productId={params.productId} />
-        </HydrationBoundary>
+        <ProductViewPage productId={productId} product={product} />
       </div>
     </PageContainer>
   );

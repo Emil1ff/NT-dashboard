@@ -4,17 +4,21 @@ This is a Next.js 16 + shadcn/ui admin dashboard starter kit.
 
 ## Key References
 
-- **[AGENTS.md](./AGENTS.md)** — Full project overview, tech stack, structure, conventions, data fetching patterns, deployment
-- **[docs/forms.md](./docs/forms.md)** — Form system: TanStack Form + Zod, composable fields, validation, multi-step, sheet/dialog forms
-- **[docs/themes.md](./docs/themes.md)** — Theme system: OKLCH colors, adding themes, font config
-- **[docs/deployment.md](./docs/deployment.md)** — Deployment: Vercel, production environment variables, Docker
+- **[AGENTS.md](./AGENTS.md)** — Full project overview, stack, structure, conventions, data patterns, and deployment
+- **[docs/forms.md](./docs/forms.md)** — TanStack Form + Zod form system
+- **[docs/themes.md](./docs/themes.md)** — Theme system and font configuration
+- **[docs/deployment.md](./docs/deployment.md)** — Vercel, environment variables, and Docker
+- **[docs/architecture.md](./docs/architecture.md)** — Canonical API, store, provider, and feature boundaries
 
 ## Critical Conventions
 
-- **React Query** for all data fetching — `void prefetchQuery()` on server + `useSuspenseQuery` on client (standard TanStack pattern), `useMutation` for forms, `HydrationBoundary` + `dehydrate` for hydration, `<Suspense fallback>` for streaming
-- **API layer** per feature — `api/types.ts` → `api/service.ts` → `api/queries.ts`; `queries.ts` exports `entityQueries` (keys + `queryOptions`) and `entityMutations` (`mutationFn` only); components invalidate in `onSettled`; components import from service and queries, never from mock APIs directly
-- **nuqs** for URL search params — `searchParamsCache` on server, `useQueryStates` on client, use `getSortingStateParser` for sort (same parser as `useDataTable`)
-- **Icons** — only import from `@/components/icons`, never from `@tabler/icons-react` directly
-- **Forms** — `useAppForm` from `@/lib/form` (TanStack `createFormHook`) + `form.AppField` rendering the field components in `@/components/forms/fields` (`field.TextField`, `field.SelectField`, …); each component is the shadcn TanStack Form doc anatomy; raw `form.Field` for one-off custom fields; form-level Zod `onSubmit` validators
-- **Page headers** — use `PageContainer` props (`pageTitle`, `pageDescription`, `pageHeaderAction`), never import `<Heading>` manually
+- **Redux Toolkit slices** — domain `createAsyncThunk` workflows, lifecycle reducers, and typed selectors; TanStack Query is demo-only
+- **Naming** — component/provider files use `PascalCase`; hooks, APIs, schemas, configs, utilities, and slices use `camelCase`; domain folders are singular `camelCase`; no generic `index.ts` barrels
+- **Central API layer** — `src/services/api/<domain>/<domain>Types.ts` and `<domain>Api.ts`; API files only communicate with the backend and never manage Redux state
+- **Domain state** — registered `src/core/store/slices/<domain>Slice.ts` files own data, thunks, loading, errors, reducers, selectors, and related UI state
+- **Providers** — compose global providers only in `src/core/providers/AppProviders.tsx`; store setup stays in `src/core/store/provider.tsx`
+- **nuqs** — URL search params use `searchParamsCache` on the server and `useQueryStates` on the client
+- **Icons** — only import from `@shared/components/Icons`
+- **Forms** — use `useAppForm` from `@shared/lib/form` with the registered shared fields
+- **Page headers** — use `PageContainer` props; never import `Heading` manually in pages
 - **Formatting** — single quotes, JSX single quotes, no trailing comma, 2-space indent

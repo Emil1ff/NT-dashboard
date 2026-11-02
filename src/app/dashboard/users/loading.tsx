@@ -1,4 +1,4 @@
-import { DataTableSkeleton } from '@/components/data-table/data-table-skeleton';
+import { DataTableSkeleton } from '@shared/components/dataTable/DataTableSkeleton';
 
 export default function Loading() {
   return (

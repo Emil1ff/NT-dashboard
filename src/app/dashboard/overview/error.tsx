@@ -1,8 +1,8 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
-import { Icons } from '@/components/icons';
-import { StatsErrorAlert } from '@/features/overview/components/stats-error';
+import { Button } from '@shared/components/ui/Button';
+import { Icons } from '@shared/components/Icons';
+import { StatsErrorAlert } from '@features/overview/components/StatsError';
 import { useRouter } from 'next/navigation';
 import { useEffect, useTransition } from 'react';
 import * as Sentry from '@sentry/nextjs';

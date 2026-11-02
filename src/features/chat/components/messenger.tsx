@@ -2,11 +2,11 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { useChatStore } from '../utils/store';
-import type { Attachment, Message } from '../utils/types';
-import { ConversationList } from './conversation-list';
-import { ConversationSelect } from './conversation-select';
-import { ChatArea } from './chat-area';
+import { useChatStore } from '../utils/chatStore';
+import type { Attachment, Message } from '../utils/chatTypes';
+import { ConversationList } from './ConversationList';
+import { ConversationSelect } from './ConversationSelect';
+import { ChatArea } from './ChatArea';
 
 export function Messenger() {
   const {

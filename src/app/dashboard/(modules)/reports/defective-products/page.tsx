@@ -1,0 +1,12 @@
+import {
+  BusinessModuleRoute,
+  getBusinessModuleMetadata
+} from '@features/navigation/components/BusinessModuleRoute';
+
+const route = '/dashboard/reports/defective-products';
+
+export const metadata = getBusinessModuleMetadata(route);
+
+export default function ReportsDefectiveProductsPage() {
+  return <BusinessModuleRoute route={route} />;
+}

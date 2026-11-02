@@ -6,11 +6,11 @@ This guide explains how to add a new theme to the application. The theme system 
 
 When adding a new theme, follow this journey:
 
-1. **Create theme CSS file** → `src/styles/themes/your-theme-name.css` with `[data-theme='your-theme-name']`
-2. **Import theme** → Add `@import` to `src/styles/theme.css`
-3. **Register theme** → Add to `THEMES` array in `src/components/themes/theme.config.ts`
-4. **Add fonts (if needed)** → Import fonts in `src/components/themes/font.config.ts` if using custom Google Fonts
-5. **Set as default (optional)** → Update `DEFAULT_THEME` in `src/components/themes/active-theme.tsx`
+1. **Create theme CSS file** → `src/shared/styles/themes/yourThemeName.css` with `[data-theme='your-theme-name']`
+2. **Import theme** → Add `@import` to `src/shared/styles/theme.css`
+3. **Register theme** → Add to `THEMES` array in `src/shared/components/themes/themeConfig.ts`
+4. **Add fonts (if needed)** → Import fonts in `src/shared/components/themes/fontConfig.ts` if using custom Google Fonts
+5. **Set as default (optional)** → Update `DEFAULT_THEME` in `src/shared/components/themes/ActiveTheme.tsx`
 
 See the **Step-by-Step Guide** section below for detailed instructions.
 
@@ -18,7 +18,7 @@ See the **Step-by-Step Guide** section below for detailed instructions.
 
 To make your new theme the default (so it loads automatically without the theme switcher):
 
-1. Open `src/components/themes/active-theme.tsx`
+1. Open `src/shared/components/themes/ActiveTheme.tsx`
 2. Change line 12: `const DEFAULT_THEME = 'your-theme-name';`
 3. Save and restart your dev server
 
@@ -28,7 +28,7 @@ That's it! Your theme will now be the default for all new users.
 
 ## Theme Structure
 
-All themes are located in `src/styles/themes/` directory. Each theme is a complete, self-contained CSS file that defines all design tokens for both light and dark modes.
+All themes are located in `src/shared/styles/themes/` directory. Each theme is a complete, self-contained CSS file that defines all design tokens for both light and dark modes.
 
 ## File Format
 
@@ -191,10 +191,10 @@ Follow these steps in order to add a new theme to your application.
 
 ### Step 1: Create Theme CSS File
 
-Create a new file in `src/styles/themes/` with a descriptive name (use kebab-case):
+Create a new file in `src/shared/styles/themes/` with a descriptive name (use camelCase):
 
 ```bash
-src/styles/themes/your-theme-name.css
+src/shared/styles/themes/yourThemeName.css
 ```
 
 **Important:** The filename should match the `data-theme` attribute value you'll use in the CSS.
@@ -244,17 +244,17 @@ Copy the structure from the "File Format" section above and fill in your color v
 
 ### Step 3: Import Theme in theme.css
 
-Add your theme import to `src/styles/theme.css`:
+Add your theme import to `src/shared/styles/theme.css`:
 
 ```css
-@import './themes/your-theme-name.css';
+@import './themes/yourThemeName.css';
 ```
 
 This makes your theme available to the application.
 
-### Step 4: Add Theme to theme.config.ts
+### Step 4: Add Theme to themeConfig.ts
 
-Add your theme to the `THEMES` array in `src/components/themes/theme.config.ts`:
+Add your theme to the `THEMES` array in `src/shared/components/themes/themeConfig.ts`:
 
 ```typescript
 export const THEMES = [
@@ -274,7 +274,7 @@ export const THEMES = [
 
 If you want to use a Google Font in your theme:
 
-**File:** `src/components/themes/font.config.ts`
+**File:** `src/shared/components/themes/fontConfig.ts`
 
 1. **Import the font** from `next/font/google`:
 
@@ -313,21 +313,21 @@ export const fontVariables = cn(
 **Important Notes:**
 
 - Use the font's **display name** in CSS (e.g., `'Geist'`, `'Architects Daughter'`), not the CSS variable
-- The font must be imported in `font.config.ts` for it to be loaded by Next.js
-- Font variables from `font.config.ts` are automatically applied to the body via `layout.tsx`
+- The font must be imported in `fontConfig.ts` for it to be loaded by Next.js
+- Font variables from `fontConfig.ts` are automatically applied to the body via `layout.tsx`
 - You can use any Google Font available in `next/font/google`
-- Check existing fonts in `font.config.ts` before adding new ones - you might be able to reuse them
+- Check existing fonts in `fontConfig.ts` before adding new ones - you might be able to reuse them
 
 **Example:** The `notebook` theme uses `Architects Daughter`:
 
-- Imported in `font.config.ts` as `Architects_Daughter`
+- Imported in `fontConfig.ts` as `Architects_Daughter`
 - Used in `notebook.css` as `'Architects Daughter'` (with quotes and space)
 
 ### Step 6: Set as Default Theme (Optional)
 
 If you want your theme to be the default theme that loads when users first visit the application (without needing the theme switcher), update the default theme constant:
 
-**File:** `src/components/themes/theme.config.ts`
+**File:** `src/shared/components/themes/themeConfig.ts`
 
 ```typescript
 /**
@@ -357,11 +357,11 @@ export const DEFAULT_THEME = 'your-theme-name'; // Change from 'vercel' to your 
 
 When adding a new theme, you'll work with these files in this order:
 
-1. ✅ `src/styles/themes/your-theme-name.css` - Create theme file with `[data-theme]` attribute
-2. ✅ `src/styles/theme.css` - Import your theme file
-3. ✅ `src/components/themes/theme.config.ts` - Add theme to `THEMES` array
-4. ⚠️ `src/components/themes/font.config.ts` - Add fonts only if needed
-5. ⚠️ `src/components/themes/active-theme.tsx` - Set as default only if desired
+1. ✅ `src/shared/styles/themes/yourThemeName.css` - Create theme file with `[data-theme]` attribute
+2. ✅ `src/shared/styles/theme.css` - Import your theme file
+3. ✅ `src/shared/components/themes/themeConfig.ts` - Add theme to `THEMES` array
+4. ⚠️ `src/shared/components/themes/fontConfig.ts` - Add fonts only if needed
+5. ⚠️ `src/shared/components/themes/ActiveTheme.tsx` - Set as default only if desired
 
 ## Required Tokens
 
@@ -396,7 +396,7 @@ These can be omitted if not needed:
 
 ## Example: Complete Theme
 
-See `src/styles/themes/claude.css` for a complete example with all tokens defined.
+See `src/shared/styles/themes/claude.css` for a complete example with all tokens defined.
 
 ## Example: Minimal Theme
 
@@ -452,8 +452,8 @@ All themes automatically support scaled variants. When a user selects "Theme Nam
 
 ### Theme Not Appearing
 
-- Check that the file is imported in `src/styles/theme.css`
-- Verify the theme name matches in both CSS file and theme-selector.tsx
+- Check that the file is imported in `src/shared/styles/theme.css`
+- Verify the theme name matches in both CSS file and ThemeSelector.tsx
 - Ensure the file is saved and the dev server has reloaded
 
 ### Colors Not Applying
@@ -474,7 +474,7 @@ By default, the application uses the `vercel` theme. To change the default theme
 
 ### Change Default Theme Constant
 
-Edit `src/components/themes/theme.config.ts` and update the `DEFAULT_THEME` constant:
+Edit `src/shared/components/themes/themeConfig.ts` and update the `DEFAULT_THEME` constant:
 
 ```typescript
 /**
@@ -486,7 +486,7 @@ export const DEFAULT_THEME = 'your-theme-name'; // Change this value
 
 **How it works:**
 
-- **Single source of truth**: `DEFAULT_THEME` is defined in `theme.config.ts` and imported everywhere it's needed
+- **Single source of truth**: `DEFAULT_THEME` is defined in `themeConfig.ts` and imported everywhere it's needed
 - **Server-side**: Applied immediately in the HTML `data-theme` attribute (no flash)
 - **Client-side**: Used as fallback when no cookie preference exists
 - **User preferences**: Still respects saved user preferences (stored in cookies)
@@ -506,16 +506,16 @@ export const DEFAULT_THEME = 'your-theme-name'; // Change this value
 
 ### When to Add Fonts
 
-You only need to add fonts to `font.config.ts` if:
+You only need to add fonts to `fontConfig.ts` if:
 
 - Your theme uses a Google Font that isn't already imported
 - You want to use a custom font that requires loading
 
-**Tip:** Check `src/components/themes/font.config.ts` first - many fonts may already be available!
+**Tip:** Check `src/shared/components/themes/fontConfig.ts` first - many fonts may already be available!
 
 ### Font Loading Process
 
-1. **Import the font** in `src/components/themes/font.config.ts`:
+1. **Import the font** in `src/shared/components/themes/fontConfig.ts`:
 
 ```typescript
 import { Roboto, Roboto_Mono } from 'next/font/google';
@@ -552,7 +552,7 @@ export const fontVariables = cn(
 ### Important Notes
 
 - **Font names**: Use the font's display name in CSS (e.g., `'Roboto'`, `'Open Sans'`), not the CSS variable name
-- **Font loading**: Fonts must be imported in `font.config.ts` to be loaded by Next.js
+- **Font loading**: Fonts must be imported in `fontConfig.ts` to be loaded by Next.js
 - **Automatic application**: Font variables are automatically applied to the body element via `layout.tsx`
 - **Available fonts**: Check [Next.js Font Optimization](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) for available Google Fonts
 
@@ -560,7 +560,7 @@ export const fontVariables = cn(
 
 The `notebook` theme uses `Architects Daughter`:
 
-**In `font.config.ts`:**
+**In `fontConfig.ts`:**
 
 ```typescript
 import { Architects_Daughter } from 'next/font/google';
@@ -587,9 +587,9 @@ export const fontVariables = cn(
 
 ## Reference Files
 
-- **Complete theme example**: `src/styles/themes/claude.css`
-- **Theme aggregator**: `src/styles/theme.css`
-- **Theme selector component**: `src/components/themes/theme-selector.tsx`
-- **Theme provider**: `src/components/themes/active-theme.tsx`
-- **Theme configuration** (includes default theme): `src/components/themes/theme.config.ts`
-- **Font configuration**: `src/components/themes/font.config.ts`
+- **Complete theme example**: `src/shared/styles/themes/claude.css`
+- **Theme aggregator**: `src/shared/styles/theme.css`
+- **Theme selector component**: `src/shared/components/themes/ThemeSelector.tsx`
+- **Theme provider**: `src/shared/components/themes/ActiveTheme.tsx`
+- **Theme configuration** (includes default theme): `src/shared/components/themes/themeConfig.ts`
+- **Font configuration**: `src/shared/components/themes/fontConfig.ts`

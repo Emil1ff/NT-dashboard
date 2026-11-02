@@ -139,14 +139,13 @@ const DOC_RULES = {
   examples: [
     { file: 'README.md', lines: ['| [React Query Demo](', '── react-query'] },
     // No '── forms' / '── elements' anchors: the only tree line matching
-    // those is src/components/forms/ (the shared field components), which
+    // those is src/shared/components/forms/ (the shared field components), which
     // survives examples removal.
-    { file: 'AGENTS.md', lines: ['── react-query'], sections: ['### Icon Showcase Page'] },
     {
       file: 'docs/forms.md',
-      // The multi-step paragraph references the removed demo + use-stepper;
+      // The multi-step paragraph references the removed demo + useStepper;
       // the examples table references the removed /dashboard/forms routes.
-      blocks: [{ start: '**Multi-step forms.**', end: 'multi-step-product-form.tsx' }],
+      blocks: [{ start: '**Multi-step forms.**', end: 'MultiStepProductForm.tsx' }],
       sections: ['## Examples in the dashboard']
     }
   ]
@@ -170,8 +169,8 @@ const FEATURES = {
     files: [
       'docs/clerk_setup.md',
       'docs/nav-rbac.md',
-      'src/components/org-switcher.tsx',
-      'src/components/user-avatar-profile.tsx'
+      'src/shared/components/OrgSwitcher.tsx',
+      'src/shared/components/UserAvatarProfile.tsx'
     ],
     dependencies: ['@clerk/nextjs'],
     envVars: [
@@ -197,7 +196,7 @@ const FEATURES = {
   kanban: {
     name: 'Kanban (Drag & Drop task board)',
     folders: ['src/app/dashboard/kanban', 'src/features/kanban'],
-    files: ['src/components/ui/kanban.tsx'],
+    files: ['src/shared/components/ui/Kanban.tsx'],
     dependencies: [
       '@dnd-kit/core',
       '@dnd-kit/modifiers',
@@ -209,13 +208,13 @@ const FEATURES = {
   chat: {
     name: 'Chat (Messaging UI)',
     folders: ['src/app/dashboard/chat', 'src/features/chat'],
-    files: ['src/components/ui/file-preview.tsx'],
+    files: ['src/shared/components/ui/FilePreview.tsx'],
     dependencies: [],
     navItemsToRemove: ['/dashboard/chat']
   },
   'ai-chat': {
     name: 'AI Chat (scripted useChat streaming demo)',
-    folders: ['src/app/dashboard/ai-chat', 'src/features/ai-chat'],
+    folders: ['src/app/dashboard/ai-chat', 'src/features/aiChat'],
     files: [],
     dependencies: ['ai', '@ai-sdk/react', '@shadcn/helpers'],
     navItemsToRemove: ['/dashboard/ai-chat']
@@ -223,7 +222,7 @@ const FEATURES = {
   notifications: {
     name: 'Notifications (Notification center & page)',
     folders: ['src/app/dashboard/notifications', 'src/features/notifications'],
-    files: ['src/components/ui/notification-card.tsx'],
+    files: ['src/shared/components/ui/NotificationCard.tsx'],
     dependencies: [],
     navItemsToRemove: ['/dashboard/notifications']
   },
@@ -235,13 +234,13 @@ const FEATURES = {
       'src/app/dashboard/react-query',
       'src/features/forms',
       'src/features/elements',
-      'src/features/react-query-demo'
+      'src/features/reactQueryDemo'
     ],
-    // demo-form is the basic-forms page's component; use-stepper is only
+    // DemoForm is the basic-forms page's component; useStepper is only
     // consumed by the multi-step demo — both orphaned once the pages go.
-    // The shared field components (src/components/forms/fields, src/lib/form)
+    // The shared field components (src/shared/components/forms/fields, src/shared/lib/form)
     // stay: the product and user forms use them.
-    files: ['src/components/forms/demo-form.tsx', 'src/hooks/use-stepper.tsx'],
+    files: ['src/shared/components/forms/DemoForm.tsx', 'src/shared/hooks/useStepper.ts'],
     dependencies: [],
     navItemsToRemove: [
       '/dashboard/forms/basic',
@@ -679,7 +678,7 @@ class FeatureCleanup {
   }
 
   cleanNavConfig(navItemsToRemove) {
-    const navPath = path.join(ROOT, 'src/config/nav-config.ts');
+    const navPath = path.join(ROOT, 'src/core/config/navConfig.ts');
     if (!fs.existsSync(navPath)) return;
 
     let content = fs.readFileSync(navPath, 'utf8');
@@ -755,12 +754,12 @@ class FeatureCleanup {
 
     if (modified) {
       if (!this.dryRun) fs.writeFileSync(navPath, content, 'utf8');
-      this.log(`✅ Cleaned nav-config.ts (removed ${navItemsToRemove.length} items)`);
+      this.log(`✅ Cleaned navConfig.ts (removed ${navItemsToRemove.length} items)`);
     }
   }
 
   cleanNotificationFromHeader() {
-    const headerPath = path.join(ROOT, 'src/components/layout/header.tsx');
+    const headerPath = path.join(ROOT, 'src/core/layout/Header.tsx');
     if (!fs.existsSync(headerPath)) return;
 
     let content = fs.readFileSync(headerPath, 'utf8');
@@ -776,7 +775,7 @@ class FeatureCleanup {
   }
 
   cleanNotificationFromSidebar() {
-    const sidebarPath = path.join(ROOT, 'src/components/layout/app-sidebar.tsx');
+    const sidebarPath = path.join(ROOT, 'src/core/layout/AppSidebar.tsx');
     if (!fs.existsSync(sidebarPath)) return;
 
     let content = fs.readFileSync(sidebarPath, 'utf8');
@@ -790,7 +789,7 @@ class FeatureCleanup {
 
     if (content !== before) {
       if (!this.dryRun) fs.writeFileSync(sidebarPath, content, 'utf8');
-      this.log('✅ Cleaned app-sidebar.tsx (removed Notifications menu item)');
+      this.log('✅ Cleaned AppSidebar.tsx (removed Notifications menu item)');
     }
   }
 
@@ -956,7 +955,7 @@ class FeatureCleanup {
   // ── Dynamic theme cleanup ─────────────────────────────────────────
 
   async cleanThemes() {
-    const themesDir = path.join(ROOT, 'src/styles/themes');
+    const themesDir = path.join(ROOT, 'src/shared/styles/themes');
     if (!fs.existsSync(themesDir)) return;
 
     const themeFiles = fs.readdirSync(themesDir).filter((f) => f.endsWith('.css'));
@@ -969,9 +968,9 @@ class FeatureCleanup {
         .replace(/\b\w/g, (c) => c.toUpperCase())
     }));
 
-    // Prefer the display names already configured in theme.config.ts
+    // Prefer the display names already configured in themeConfig.ts
     // (e.g. 'WhatsApp', not the title-cased filename 'Whatsapp').
-    const themeConfigPath = path.join(ROOT, 'src/components/themes/theme.config.ts');
+    const themeConfigPath = path.join(ROOT, 'src/shared/components/themes/themeConfig.ts');
     if (fs.existsSync(themeConfigPath)) {
       const configSource = fs.readFileSync(themeConfigPath, 'utf8');
       const existingNames = new Map();
@@ -1030,12 +1029,12 @@ class FeatureCleanup {
       const filePath = path.join(themesDir, theme.file);
       if (fs.existsSync(filePath)) {
         fs.rmSync(filePath, { force: true });
-        this.log(`✅ Deleted: src/styles/themes/${theme.file}`);
+        this.log(`✅ Deleted: src/shared/styles/themes/${theme.file}`);
       }
     }
 
     // Rewrite theme.css
-    const themeCssPath = path.join(ROOT, 'src/styles/theme.css');
+    const themeCssPath = path.join(ROOT, 'src/shared/styles/theme.css');
     if (fs.existsSync(themeCssPath)) {
       fs.writeFileSync(
         themeCssPath,
@@ -1059,10 +1058,10 @@ body {
 `,
         'utf8'
       );
-      this.log('✅ Rewrote: src/styles/theme.css');
+      this.log('✅ Rewrote: src/shared/styles/theme.css');
     }
 
-    // Rewrite theme.config.ts
+    // Rewrite themeConfig.ts
     if (fs.existsSync(themeConfigPath)) {
       fs.writeFileSync(
         themeConfigPath,
@@ -1081,7 +1080,7 @@ export const THEMES = [
 `,
         'utf8'
       );
-      this.log('✅ Rewrote: src/components/themes/theme.config.ts');
+      this.log('✅ Rewrote: src/shared/components/themes/themeConfig.ts');
     }
 
     this.removeThemeSelector();
@@ -1090,8 +1089,8 @@ export const THEMES = [
 
   // With a single theme left, the selector is a dead one-item dropdown.
   removeThemeSelector() {
-    const headerPath = path.join(ROOT, 'src/components/layout/header.tsx');
-    const selectorPath = path.join(ROOT, 'src/components/themes/theme-selector.tsx');
+    const headerPath = path.join(ROOT, 'src/core/layout/Header.tsx');
+    const selectorPath = path.join(ROOT, 'src/shared/components/themes/ThemeSelector.tsx');
     if (!fs.existsSync(selectorPath)) return;
 
     if (fs.existsSync(headerPath)) {
@@ -1106,21 +1105,21 @@ export const THEMES = [
     }
 
     fs.rmSync(selectorPath, { force: true });
-    this.log('✅ Deleted: src/components/themes/theme-selector.tsx');
+    this.log('✅ Deleted: src/shared/components/themes/ThemeSelector.tsx');
   }
 
   // Google-font loaders are eagerly downloaded at build time and their CSS
   // variables injected on every page — drop the ones the kept theme never
   // references.
   pruneFontConfig(keptThemeFile) {
-    const fontConfigPath = path.join(ROOT, 'src/components/themes/font.config.ts');
+    const fontConfigPath = path.join(ROOT, 'src/shared/components/themes/fontConfig.ts');
     if (!fs.existsSync(fontConfigPath)) return;
 
     // Vars still referenced after the rewrite (+ the always-kept pair)
     const needed = new Set(['--font-sans', '--font-mono']);
     const cssFiles = [
-      path.join(ROOT, 'src/styles/theme.css'),
-      path.join(ROOT, 'src/styles/themes', keptThemeFile)
+      path.join(ROOT, 'src/shared/styles/theme.css'),
+      path.join(ROOT, 'src/shared/styles/themes', keptThemeFile)
     ];
     for (const cssFile of cssFiles) {
       if (!fs.existsSync(cssFile)) continue;
@@ -1134,7 +1133,7 @@ export const THEMES = [
     const variableCount = (source.match(/variable: '--font-/g) || []).length;
     if (blocks.length !== variableCount) {
       this.log(
-        `⚠️  font.config.ts structure not recognized (parsed ${blocks.length} of ${variableCount} loaders) — skipping font pruning`
+        `⚠️  fontConfig.ts structure not recognized (parsed ${blocks.length} of ${variableCount} loaders) — skipping font pruning`
       );
       return;
     }
@@ -1168,7 +1167,7 @@ export const THEMES = [
 
     source = source.replace(/\n{3,}/g, '\n\n');
     fs.writeFileSync(fontConfigPath, source, 'utf8');
-    this.log(`✅ Pruned font.config.ts (removed ${removed.length} unused font loaders)`);
+    this.log(`✅ Pruned fontConfig.ts (removed ${removed.length} unused font loaders)`);
   }
 }
 
