@@ -35,6 +35,7 @@ import {
   IconCommand,
   IconCreditCard,
   IconDeviceLaptop,
+  IconDeviceDesktop,
   IconDiscount,
   IconDots,
   IconDotsVertical,
@@ -227,6 +228,7 @@ export const Icons = {
   moon: IconMoon,
   brightness: IconBrightness,
   laptop: IconDeviceLaptop,
+  desktop: IconDeviceDesktop,
   palette: IconPalette,
 
   // Commerce / Plans

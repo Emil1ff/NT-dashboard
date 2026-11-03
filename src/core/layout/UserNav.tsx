@@ -15,7 +15,7 @@ export function UserNav({ variant = 'sidebar' }: { variant?: 'sidebar' | 'header
   if (user) return <NavUser variant={variant} user={{ ...user, avatar: user.avatarUrl }} />;
   if (variant === 'header')
     return (
-      <Button render={<Link href='/login' aria-label={t('auth.signIn')} />}>
+      <Button nativeButton={false} render={<Link href='/login' aria-label={t('auth.signIn')} />}>
         <Icons.login />
         {t('auth.signIn')}
       </Button>

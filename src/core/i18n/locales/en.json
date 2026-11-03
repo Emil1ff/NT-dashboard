@@ -272,5 +272,9 @@
   "auth.showPassword": "Show password",
   "auth.hidePassword": "Hide password",
   "auth.motionPause": "Pause animation",
-  "auth.motionResume": "Resume animation"
+  "auth.motionResume": "Resume animation",
+  "user.listTitle": "User list",
+  "user.role": "Role",
+  "user.actions": "Actions",
+  "user.search": "Search users..."
 }

@@ -6,6 +6,11 @@ export interface User {
   phone: string;
   status: string;
   role: string;
+  avatarUrl?: string;
+  store?: string;
+  bonusMethod?: 'fixed' | 'tiered';
+  bonusPercent?: number;
+  bonusTiers?: { from: number; percent: number }[];
   created_at: string;
   updated_at: string;
 }
@@ -35,6 +40,12 @@ export interface UserResponse {
 }
 
 export interface UserMutationPayload {
+  password?: string;
+  avatarUrl?: string;
+  store?: string;
+  bonusMethod?: 'fixed' | 'tiered';
+  bonusPercent?: number;
+  bonusTiers?: { from: number; percent: number }[];
   first_name: string;
   last_name: string;
   email: string;

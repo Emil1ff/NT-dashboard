@@ -272,5 +272,9 @@
   "auth.showPassword": "Показать пароль",
   "auth.hidePassword": "Скрыть пароль",
   "auth.motionPause": "Приостановить анимацию",
-  "auth.motionResume": "Продолжить анимацию"
+  "auth.motionResume": "Продолжить анимацию",
+  "user.listTitle": "Список пользователей",
+  "user.role": "Роль",
+  "user.actions": "Действия",
+  "user.search": "Поиск пользователей..."
 }

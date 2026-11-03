@@ -1,69 +1,103 @@
 'use client';
+import type { TranslationKey } from '@core/i18n/i18n';
+import { Icons } from '@shared/components/Icons';
+import { Avatar, AvatarFallback, AvatarImage } from '@shared/components/ui/Avatar';
 import { Badge } from '@shared/components/ui/Badge';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
 import type { User } from '@services/api/user/userTypes';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import { Icons } from '@shared/components/Icons';
 import { CellAction } from './UserActions';
 import { ROLE_OPTIONS } from './UserOptions';
-
-export const columns: ColumnDef<DataTableFeatures, User>[] = [
-  {
-    id: 'name',
-    accessorFn: (row) => `${row.first_name} ${row.last_name}`,
-    header: ({ column }) => <DataTableColumnHeader column={column} label='Name' />,
-    cell: ({ row }) => (
-      <div className='flex flex-col'>
-        <span className='font-medium'>
+type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
+export function getUserColumns(t: Translate): ColumnDef<DataTableFeatures, User>[] {
+  return [
+    {
+      id: 'number',
+      header: '#',
+      enableSorting: false,
+      enableHiding: false,
+      cell: ({ row }) => <span className='text-muted-foreground tabular-nums'>{row.index + 1}</span>
+    },
+    {
+      id: 'avatar',
+      header: t('customer.field.avatar'),
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Avatar className='rounded-lg'>
+          <AvatarImage src={row.original.avatarUrl} alt={row.original.first_name} />
+          <AvatarFallback className='rounded-lg font-medium'>
+            {row.original.first_name.slice(0, 2).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+      )
+    },
+    {
+      id: 'name',
+      accessorFn: (u) => `${u.first_name} ${u.last_name}`,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label={t('customer.field.firstName')} />
+      ),
+      cell: ({ row }) => (
+        <span className='min-w-40 font-medium'>
           {row.original.first_name} {row.original.last_name}
         </span>
-        <span className='text-muted-foreground text-xs'>{row.original.email}</span>
-      </div>
-    ),
-    meta: {
-      label: 'Name',
-      placeholder: 'Search users...',
-      variant: 'text' as const,
-      icon: Icons.text
+      ),
+      enableColumnFilter: true,
+      meta: {
+        label: t('user.listTitle'),
+        placeholder: t('user.search'),
+        variant: 'text',
+        icon: Icons.search
+      }
     },
-    enableColumnFilter: true
-  },
-  {
-    accessorKey: 'phone',
-    header: 'PHONE'
-  },
-  {
-    id: 'role',
-    accessorKey: 'role',
-    enableSorting: false,
-    header: ({ column }) => <DataTableColumnHeader column={column} label='Role' />,
-    cell: ({ cell }) => {
-      return (
-        <Badge variant='outline' className='capitalize'>
-          {cell.getValue<User['role']>()}
+    {
+      accessorKey: 'email',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label={t('customer.field.email')} />
+      )
+    },
+    {
+      accessorKey: 'phone',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label={t('customer.field.phone')} />
+      ),
+      cell: ({ row }) => row.original.phone || '—'
+    },
+    {
+      accessorKey: 'role',
+      header: ({ column }) => <DataTableColumnHeader column={column} label={t('user.role')} />,
+      enableColumnFilter: true,
+      meta: { label: t('user.role'), variant: 'multiSelect', options: ROLE_OPTIONS }
+    },
+    {
+      accessorKey: 'status',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label={t('customer.field.status')} />
+      ),
+      cell: ({ row }) => (
+        <Badge variant={row.original.status === 'Active' ? 'default' : 'secondary'}>
+          {t(
+            row.original.status === 'Active' ? 'customer.status.active' : 'customer.status.inactive'
+          )}
         </Badge>
-      );
+      ),
+      enableColumnFilter: true,
+      meta: {
+        label: t('customer.field.status'),
+        variant: 'select',
+        options: [
+          { label: t('customer.status.active'), value: 'Active' },
+          { label: t('customer.status.inactive'), value: 'Inactive' }
+        ]
+      }
     },
-    enableColumnFilter: true,
-    meta: {
-      label: 'roles',
-      variant: 'multiSelect' as const,
-      options: ROLE_OPTIONS
+    {
+      id: 'actions',
+      header: t('user.actions'),
+      enableSorting: false,
+      enableHiding: false,
+      cell: ({ row }) => <CellAction data={row.original} />
     }
-  },
-  {
-    accessorKey: 'status',
-    header: 'STATUS',
-    cell: ({ cell }) => {
-      const status = cell.getValue<User['status']>();
-      const variant =
-        status === 'Active' ? 'default' : status === 'Inactive' ? 'secondary' : 'outline';
-      return <Badge variant={variant}>{status}</Badge>;
-    }
-  },
-  {
-    id: 'actions',
-    cell: ({ row }) => <CellAction data={row.original} />
-  }
-];
+  ];
+}

@@ -8,6 +8,8 @@
  */
 import {
   AdditiveBlending,
+  AmbientLight,
+  DirectionalLight,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -17,6 +19,7 @@ import {
   ShaderMaterial,
   WebGLRenderer
 } from 'three';
+import { createLoginWordmark } from './createLoginWordmark';
 import { getLoginAnimationPolicy, getLoginRenderSize } from './loginAnimationPolicy';
 
 export interface LoginWaveScene {
@@ -74,8 +77,8 @@ export function createLoginWaveScene(host: HTMLElement): LoginWaveScene {
   });
   const renderer = new WebGLRenderer({
     alpha: true,
-    antialias: false,
-    depth: false,
+    antialias: policy.columns > 32,
+    depth: true,
     stencil: false,
     powerPreference: 'low-power',
     failIfMajorPerformanceCaveat: true
@@ -88,7 +91,7 @@ export function createLoginWaveScene(host: HTMLElement): LoginWaveScene {
     fragmentShader: FRAGMENT_SHADER,
     transparent: true,
     blending: AdditiveBlending,
-    depthTest: false,
+    depthTest: true,
     depthWrite: false
   });
   const scene = new Scene();
@@ -130,6 +133,15 @@ export function createLoginWaveScene(host: HTMLElement): LoginWaveScene {
   // The shader moves vertices outside the otherwise flat geometry bounds.
   points.frustumCulled = false;
   scene.add(points);
+  const wordmark = createLoginWordmark(policy.columns <= 32);
+  scene.add(wordmark.mesh);
+  scene.add(new AmbientLight('#d4ecff', 0.9));
+  const keyLight = new DirectionalLight('#ffffff', 1.5);
+  keyLight.position.set(-300, 500, 600);
+  scene.add(keyLight);
+  const rimLight = new DirectionalLight('#60e6bd', 1.4);
+  rimLight.position.set(400, 150, -200);
+  scene.add(rimLight);
   camera.position.set(0, 335, 850);
   camera.lookAt(0, -80, -100);
   renderer.setClearColor(0x000000, 0);
@@ -180,6 +192,8 @@ export function createLoginWaveScene(host: HTMLElement): LoginWaveScene {
     const size = getLoginRenderSize(width, height, window.devicePixelRatio, policy);
     camera.aspect = size.width / size.height;
     camera.updateProjectionMatrix();
+    const visibleWidth = 2 * Math.tan((camera.fov * Math.PI) / 360) * 1000 * camera.aspect;
+    wordmark.mesh.scale.setScalar(Math.min(640, visibleWidth * 0.58) / wordmark.width);
     uniforms.pixelRatio.value = size.pixelRatio;
     renderer.setPixelRatio(size.pixelRatio);
     renderer.setSize(size.width, size.height, false);
@@ -207,6 +221,10 @@ export function createLoginWaveScene(host: HTMLElement): LoginWaveScene {
     camera.position.x = pointerX * 110;
     camera.position.y = 335 - pointerY * 65;
     camera.lookAt(0, -80, -100);
+    wordmark.mesh.quaternion.copy(camera.quaternion);
+    wordmark.mesh.rotateY(-0.3 + pointerX * 0.14);
+    wordmark.mesh.rotateX(0.14 - pointerY * 0.07);
+    wordmark.mesh.position.y = 30 + Math.sin(uniforms.time.value * 0.65) * 9;
 
     const started = performance.now();
     try {
@@ -243,6 +261,7 @@ export function createLoginWaveScene(host: HTMLElement): LoginWaveScene {
     cancelScheduledFrame();
     observer?.disconnect();
     renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+    wordmark.dispose();
     geometry.dispose();
     material.dispose();
     scene.clear();

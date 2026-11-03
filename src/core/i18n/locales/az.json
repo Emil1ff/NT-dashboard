@@ -272,5 +272,9 @@
   "auth.showPassword": "Şifrəni göstər",
   "auth.hidePassword": "Şifrəni gizlət",
   "auth.motionPause": "Animasiyanı dayandır",
-  "auth.motionResume": "Animasiyanı davam etdir"
+  "auth.motionResume": "Animasiyanı davam etdir",
+  "user.listTitle": "İstifadəçi Siyahısı",
+  "user.role": "Rol",
+  "user.actions": "Fəaliyyət",
+  "user.search": "İstifadəçi axtar..."
 }

@@ -4,7 +4,6 @@ import {
   Fira_Code,
   Geist,
   Geist_Mono,
-  Google_Sans_Flex,
   Instrument_Sans,
   Inter,
   JetBrains_Mono,
@@ -15,6 +14,7 @@ import {
   Source_Code_Pro,
   Space_Mono
 } from 'next/font/google';
+import localFont from 'next/font/local';
 
 import { cn } from '@shared/lib/utils';
 
@@ -28,8 +28,11 @@ const fontMono = Geist_Mono({
   variable: '--font-mono'
 });
 
-const fontGoogleSansFlex = Google_Sans_Flex({
-  subsets: ['latin'],
+const fontGoogleSansFlex = localFont({
+  src: '../../styles/fonts/googleSansFlex.woff2',
+  weight: '100 1000',
+  style: 'normal',
+  display: 'swap',
   variable: '--font-google-sans-flex',
   adjustFontFallback: false
 });

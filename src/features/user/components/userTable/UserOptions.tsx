@@ -1,8 +1,7 @@
 export const ROLE_OPTIONS = [
-  { value: 'Developer', label: 'Developer' },
-  { value: 'Designer', label: 'Designer' },
+  { value: 'Admin', label: 'Admin' },
+  { value: 'Anbar Useri', label: 'Anbar Useri' },
   { value: 'Manager', label: 'Manager' },
-  { value: 'QA', label: 'QA' },
-  { value: 'DevOps', label: 'DevOps' },
-  { value: 'Product Owner', label: 'Product Owner' }
+  { value: 'Satıcı', label: 'Satıcı' },
+  { value: 'Super Admin', label: 'Super Admin' }
 ];

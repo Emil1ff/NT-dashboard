@@ -155,31 +155,21 @@ export function LoginExperience({ children }: { children: ReactNode }) {
   return (
     <main ref={rootRef} className={styles.page} data-paused={paused}>
       <div ref={glowRef} className={styles.cursorGlow} aria-hidden='true' />
-      <aside className={styles.hero} aria-label='NT Dashboard'>
+      <aside className={styles.hero} aria-label='MIB POS'>
         <div className={styles.heroAmbient} aria-hidden='true' />
-        <div className={styles.brand}>
-          <span className={styles.brandMark}>
-            <Icons.inventory strokeWidth={1.6} />
-          </span>
-          <span>
-            NT<span className={styles.brandLight}> Dashboard</span>
-          </span>
-        </div>
-        {/* <div className={styles.heroCopy}>
-          <p className={styles.eyebrow}>
-            <span />
-            {t('auth.eyebrow')}
-          </p>
-          <h2 id='login-hero-title'>{t('auth.heroTitle')}</h2>
-          <p className={styles.heroDescription}>{t('auth.heroDescription')}</p>
-        </div> */}
         <div className={styles.artwork} aria-hidden='true'>
           <div className={styles.staticWave} />
+          <span className={styles.wordmarkFallback}>
+            <Icons.desktop className={styles.fallbackComputer} strokeWidth={1.2} />
+            <span className={styles.fallbackLetters}>
+              <strong>MIB</strong>
+              <strong>POS</strong>
+            </span>
+          </span>
           <div ref={sceneRef} className={styles.waveCanvas} />
           <div className={styles.artworkFade} />
         </div>
         <div className={styles.heroBottom}>
-          <span>{t('auth.heroFooter')}</span>
           <Button
             variant='ghost'
             size='icon'
@@ -199,10 +189,6 @@ export function LoginExperience({ children }: { children: ReactNode }) {
           <ThemeModeToggle />
         </div>
         {children}
-        <div className={styles.formFooter}>
-          <span>NT Dashboard</span>
-          <span>© NT</span>
-        </div>
       </div>
     </main>
   );

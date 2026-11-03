@@ -30,10 +30,19 @@ export const fakeUsers = {
   records: [] as User[],
 
   initialize() {
-    const sampleUsers: User[] = [];
-    for (let i = 1; i <= 50; i++) {
-      sampleUsers.push(generateRandomUserData(i));
-    }
+    const names = ['Admin', 'Anbar Useri', 'Manager', 'Satıcı', 'Super Admin'];
+    const emails = ['administrator', 'warehouse', 'manager', 'seller', 'admin'];
+    const sampleUsers: User[] = names.map((name, index) => ({
+      ...generateRandomUserData(index + 1),
+      first_name: name,
+      last_name: '',
+      email: `${emails[index]}@demo.mibpos.az`,
+      phone: '',
+      role: name,
+      status: 'Active',
+      bonusMethod: 'fixed',
+      bonusPercent: 0
+    }));
 
     this.records = sampleUsers;
   },
@@ -57,7 +66,7 @@ export const fakeUsers = {
   async createUser(data: Omit<User, 'id' | 'created_at' | 'updated_at'>) {
     const newUser: User = {
       ...data,
-      id: this.records.length + 1,
+      id: Math.max(0, ...this.records.map((user) => user.id)) + 1,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     };

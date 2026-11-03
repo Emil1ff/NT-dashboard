@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { navGroups } from '@core/config/navConfig';
+import { BrandLogo } from '@shared/components/BrandLogo';
 import { UserNav } from '@core/layout/UserNav';
 import { useFilteredNavGroups } from '@core/navigation/useNav';
 import { Icons } from '@shared/components/Icons';
@@ -94,17 +95,11 @@ export default function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton
               size='lg'
-              tooltip='NT Dashboard'
-              render={<Link href='/dashboard/overview' aria-label='NT Dashboard' />}
+              tooltip='MIB POS'
+              render={<Link href='/dashboard/overview' aria-label='MIB POS' />}
             >
-              <span className='bg-primary text-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg'>
-                <Icons.inventory />
-              </span>
-              <span className='flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden'>
-                <span className='truncate font-semibold'>NT Dashboard</span>
-                <span className='text-muted-foreground truncate text-xs'>
-                  {t('app.adminPanel')}
-                </span>
+              <span className='flex w-full items-center justify-center rounded-lg bg-white px-3 py-1 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:p-0.5'>
+                <BrandLogo className='max-h-10 w-28 group-data-[collapsible=icon]:w-full' />
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
