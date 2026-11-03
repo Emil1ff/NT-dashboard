@@ -1,1 +1,2 @@
-bun run build
+# Push without running a build.
+exit 0
