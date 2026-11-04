@@ -15,9 +15,12 @@ npm run dev
 
 ```bash
 npm run build
+npm run preview
 ```
 
-Yalnız `dist` qovluğunun **içindəkiləri** statik saytın kök qovluğuna yükləyin. Başlanğıc faylı `index.html`-dir; Node.js prosesi və bütün repo serverdə lazım deyil. `dist/assets`, `dist/fonts` və digər faylları da eyni quruluşla saxlayın.
+`npm run preview` buildi lokalda düzgün kökdən açır. `dist/index.html` faylını VS Code Live Server ilə ayrıca açmayın: həmin server layihə kökünü servis etdikdə `/assets/...` sorğuları 404 verir.
+
+Yalnız `dist` qovluğunun **içindəkiləri** statik saytın kök qovluğuna yükləyin. Təkcə `index.html` kifayət etmir: `assets`, `fonts` və digər fayllar da onun yanında eyni quruluşla olmalıdır. Başlanğıc faylı `index.html`-dir; Node.js prosesi və bütün repo serverdə lazım deyil.
 
 React Router alt ünvanlarının səhifə yenilənəndə açılması üçün serverdə mövcud fayl tapılmadıqda `index.html` qaytarılmalıdır. Məsələn, Nginx-də `try_files $uri $uri/ /index.html;` qaydası istifadə oluna bilər.
 
