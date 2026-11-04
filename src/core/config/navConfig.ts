@@ -235,7 +235,8 @@ export const navGroups = [
             title: 'İqtisadi zona/Ştat',
             url: '/dashboard/settings/economic-zones'
           },
-          { title: 'Şəhər', url: '/dashboard/settings/cities' }
+          { title: 'Şəhər', url: '/dashboard/settings/cities' },
+          { title: 'Digər', url: '/dashboard/settings/other' }
         ]
       }
     ]

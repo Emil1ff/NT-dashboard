@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { findNavigationEntry, findTabbedNavigation } from '@core/config/navConfig';
+import { useNavigationLayoutPreference } from '@shared/lib/navigationLayoutPreference';
 
 type BreadcrumbItem = {
   title: string;
@@ -10,9 +11,10 @@ type BreadcrumbItem = {
 
 export function useBreadcrumbs() {
   const pathname = usePathname();
+  const navigationLayout = useNavigationLayoutPreference();
 
   const activeModule = findTabbedNavigation(pathname);
-  if (activeModule) {
+  if (activeModule && navigationLayout === 'tabs') {
     return [
       { title: 'Dashboard', link: '/dashboard' },
       { title: activeModule.title, link: activeModule.url }

@@ -94,19 +94,19 @@ function DataTablePaginationContent<TData extends RowData>({
     <div
       data-slot='data-table-pagination'
       className={cn(
-        'flex w-full flex-wrap items-center justify-between gap-2 overflow-auto p-1 sm:gap-8',
+        'flex w-full min-w-0 flex-col items-stretch gap-2 p-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between',
         className
       )}
       {...props}
     >
-      <div role='status' className='text-sm whitespace-nowrap text-muted-foreground'>
+      <div role='status' className='text-sm text-muted-foreground'>
         {tp('table.selected', selectedRowCount)}
         {selectedRowCount > visibleSelectedRowCount
           ? ` (${t('table.notShown', { count: selectedRowCount - visibleSelectedRowCount })})`
           : ''}
         .
       </div>
-      <div className='flex items-center gap-2 sm:gap-6 lg:gap-8'>
+      <div className='flex min-w-0 flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-6 lg:gap-8'>
         <div className='hidden items-center gap-2 sm:flex'>
           <p id={pageSizeLabelId} className='text-sm font-medium whitespace-nowrap'>
             {t('table.rowsPerPage')}

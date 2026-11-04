@@ -1,6 +1,7 @@
 'use client';
 
 import { useTransition } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Icons } from '@shared/components/Icons';
 import { Button } from '@shared/components/ui/Button';
@@ -14,6 +15,12 @@ import {
 } from '@shared/components/ui/DropdownMenu';
 import { LOCALES, localeLabels, type Locale } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
+
+const localeFlags: Record<Locale, string> = {
+  az: '/flag-az.svg',
+  en: '/flag-us.svg',
+  ru: '/flag-ru.svg'
+};
 
 export function LanguageSwitcher() {
   const router = useRouter();
@@ -33,21 +40,33 @@ export function LanguageSwitcher() {
           <Button
             variant='ghost'
             size='sm'
-            className='h-8 rounded-lg px-2 font-semibold tracking-wide transition-[background-color,color] duration-200 motion-reduce:transition-none'
+            className='h-8 gap-1.5 rounded-lg px-1.5 transition-[background-color,color] duration-200 motion-reduce:transition-none'
             disabled={isPending}
-            aria-label={t('common.language')}
+            aria-label={`${t('common.language')}: ${localeLabels[locale]}`}
           />
         }
       >
-        <Icons.language data-icon='inline-start' aria-hidden='true' />
-        <span className='uppercase'>{locale}</span>
+        <Image
+          src={localeFlags[locale]}
+          alt=''
+          width={24}
+          height={16}
+          className='h-4 w-6 rounded-[2px] object-cover'
+        />
+        <Icons.chevronDown className='text-muted-foreground size-3.5' aria-hidden='true' />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='min-w-40'>
         <DropdownMenuGroup>
           <DropdownMenuLabel>{t('common.language')}</DropdownMenuLabel>
           {LOCALES.map((item) => (
             <DropdownMenuItem key={item} onClick={() => changeLocale(item)}>
-              <span className='w-5 uppercase'>{item}</span>
+              <Image
+                src={localeFlags[item]}
+                alt=''
+                width={24}
+                height={16}
+                className='h-4 w-6 rounded-[2px] object-cover'
+              />
               <span>{localeLabels[item]}</span>
               {item === locale ? <Icons.check className='ml-auto' /> : null}
             </DropdownMenuItem>

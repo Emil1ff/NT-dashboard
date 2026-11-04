@@ -153,7 +153,7 @@ export function UserTableActions({ table }: UserTableActionsProps) {
   }
 
   return (
-    <div className='flex flex-wrap items-center justify-end gap-2 [&_button]:transition-[transform,background-color,border-color,box-shadow] [&_button:hover]:-translate-y-0.5 [&_button:active]:translate-y-0'>
+    <div className='grid w-full grid-cols-2 gap-2 [&>button]:w-full [&>button]:justify-center [&>button:first-child]:col-span-2 [&>button:last-child]:col-span-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-start sm:[&>button]:w-auto sm:[&>button:first-child]:col-span-1 sm:[&>button:last-child]:col-span-1 2xl:justify-end [&_button]:transition-[transform,background-color,border-color,box-shadow] [&_button:hover]:-translate-y-0.5 [&_button:active]:translate-y-0'>
       <UserFormSheetTrigger />
       <Button variant='outline' onClick={exportCsv}>
         <Icons.fileTypeCsv data-icon='inline-start' />

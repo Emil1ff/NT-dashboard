@@ -1,7 +1,5 @@
-import {
-  BusinessModuleRoute,
-  getBusinessModuleMetadata
-} from '@features/navigation/components/BusinessModuleRoute';
+import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
+import { GeneralSettings } from '@features/settings/components/GeneralSettings';
 
 const route = '/dashboard/settings/general';
 
@@ -10,5 +8,5 @@ export async function generateMetadata() {
 }
 
 export default function SettingsGeneralPage() {
-  return <BusinessModuleRoute route={route} />;
+  return <GeneralSettings />;
 }

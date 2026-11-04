@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 39 26">
+  <path fill="#fff" d="M0 0h39v26H0z"/>
+  <path fill="#b22234" d="M0 0h39v2H0zm0 4h39v2H0zm0 8h39v2H0zm0 4h39v2H0zm0 4h39v2H0zm0 4h39v2H0zm0-16h39v2H0z"/>
+  <path fill="#3c3b6e" d="M0 0h16v14H0z"/>
+  <defs><path id="s" fill="#fff" d="m0-.57.14.43h.45l-.36.26.14.43L0 .29l-.37.26.14-.43-.36-.26h.45z"/></defs>
+  <g transform="translate(1.3 1.1)">
+    <use href="#s"/><use href="#s" x="2.6"/><use href="#s" x="5.2"/><use href="#s" x="7.8"/><use href="#s" x="10.4"/><use href="#s" x="13"/>
+    <use href="#s" y="3"/><use href="#s" x="2.6" y="3"/><use href="#s" x="5.2" y="3"/><use href="#s" x="7.8" y="3"/><use href="#s" x="10.4" y="3"/><use href="#s" x="13" y="3"/>
+    <use href="#s" y="6"/><use href="#s" x="2.6" y="6"/><use href="#s" x="5.2" y="6"/><use href="#s" x="7.8" y="6"/><use href="#s" x="10.4" y="6"/><use href="#s" x="13" y="6"/>
+    <use href="#s" y="9"/><use href="#s" x="2.6" y="9"/><use href="#s" x="5.2" y="9"/><use href="#s" x="7.8" y="9"/><use href="#s" x="10.4" y="9"/><use href="#s" x="13" y="9"/>
+    <use href="#s" y="12"/><use href="#s" x="2.6" y="12"/><use href="#s" x="5.2" y="12"/><use href="#s" x="7.8" y="12"/><use href="#s" x="10.4" y="12"/><use href="#s" x="13" y="12"/>
+    <use href="#s" x="1.3" y="1.5"/><use href="#s" x="3.9" y="1.5"/><use href="#s" x="6.5" y="1.5"/><use href="#s" x="9.1" y="1.5"/><use href="#s" x="11.7" y="1.5"/>
+    <use href="#s" x="1.3" y="4.5"/><use href="#s" x="3.9" y="4.5"/><use href="#s" x="6.5" y="4.5"/><use href="#s" x="9.1" y="4.5"/><use href="#s" x="11.7" y="4.5"/>
+    <use href="#s" x="1.3" y="7.5"/><use href="#s" x="3.9" y="7.5"/><use href="#s" x="6.5" y="7.5"/><use href="#s" x="9.1" y="7.5"/><use href="#s" x="11.7" y="7.5"/>
+    <use href="#s" x="1.3" y="10.5"/><use href="#s" x="3.9" y="10.5"/><use href="#s" x="6.5" y="10.5"/><use href="#s" x="9.1" y="10.5"/><use href="#s" x="11.7" y="10.5"/>
+  </g>
+</svg>

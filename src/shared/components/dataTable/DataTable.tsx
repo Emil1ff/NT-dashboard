@@ -33,6 +33,7 @@ import {
   TableRow
 } from '@shared/components/ui/Table';
 import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
+import styles from '@shared/components/dataTable/dataTableResponsive.module.css';
 
 interface DataTableProps<TData extends RowData> extends React.ComponentProps<'div'> {
   table: ReactTable<DataTableFeatures, TData, unknown>;
@@ -57,12 +58,13 @@ export function DataTable<TData extends RowData>({
     <div
       data-slot='data-table'
       dir={dir}
-      className={cn('flex flex-1 flex-col space-y-4', className)}
+      className={cn('flex min-w-0 flex-1 flex-col space-y-4', styles.root, className)}
       {...props}
     >
       {children}
+      <DataTableMobileCards table={table} />
       {/* Local layout patch: table fills the remaining page height and scrolls on both axes */}
-      <div className='relative flex flex-1'>
+      <div className={cn('relative min-w-0 flex-1', styles.tableViewport)}>
         <div className='absolute inset-0 isolate flex overflow-hidden rounded-lg border'>
           {/* ui/table's overflow-x wrapper would trap the sticky header; let ScrollArea own both axes */}
           <ScrollArea className='h-full w-full [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:z-40 [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:w-3 [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:rounded-full [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:bg-muted/80 [&_[data-slot=scroll-area-thumb]]:bg-muted-foreground/55 [&_[data-slot=table-container]]:overflow-visible'>
@@ -84,6 +86,117 @@ export function DataTable<TData extends RowData>({
         {actionBar ? <DataTableActionBar table={table} actionBar={actionBar} /> : null}
       </div>
     </div>
+  );
+}
+
+function getMobileLabel<TData extends RowData>(cell: Cell<DataTableFeatures, TData>): string {
+  const header = cell.column.columnDef.header;
+  return (
+    cell.column.columnDef.meta?.label ?? (typeof header === 'string' ? header : cell.column.id)
+  );
+}
+
+function DataTableMobileCards<TData extends RowData>({
+  table
+}: {
+  table: ReactTable<DataTableFeatures, TData, unknown>;
+}) {
+  const { t } = useSharedI18n();
+
+  return (
+    <table.Subscribe
+      selector={(state) => ({
+        columnFilters: state.columnFilters,
+        columnOrder: state.columnOrder,
+        columnVisibility: state.columnVisibility,
+        pagination: state.pagination,
+        sorting: state.sorting,
+        rowSelection: state.rowSelection
+      })}
+    >
+      {() => {
+        const rows = table.getRowModel().rows;
+        if (!rows.length) {
+          return (
+            <div
+              className={cn(
+                'rounded-xl border border-border p-8 text-center text-sm text-muted-foreground',
+                styles.mobileOnly
+              )}
+            >
+              {t('table.noResults')}
+            </div>
+          );
+        }
+
+        return (
+          <div className={cn('min-w-0 gap-3', styles.cards)}>
+            {rows.map((row) => {
+              const cells = row.getVisibleCells();
+              const primary = cells.find((cell) => cell.column.id === 'name');
+              const media = cells.find((cell) => ['avatar', 'photo_url'].includes(cell.column.id));
+              const actions = cells.find((cell) => cell.column.id === 'actions');
+              const selection = cells.find((cell) => cell.column.id === 'select');
+              const details = cells.filter(
+                (cell) =>
+                  ![primary?.id, media?.id, actions?.id, selection?.id].includes(cell.id) &&
+                  cell.column.id !== 'number'
+              );
+
+              return (
+                <article
+                  key={row.id}
+                  className={cn(
+                    'min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs',
+                    row.getIsSelected() && 'border-primary bg-primary/5'
+                  )}
+                >
+                  <div className='flex min-w-0 items-start gap-3'>
+                    {media && (
+                      <div className='shrink-0'>
+                        <FlexRender cell={media} />
+                      </div>
+                    )}
+                    <div className='min-w-0 flex-1'>
+                      {primary ? (
+                        <div className='break-words font-semibold'>
+                          <FlexRender cell={primary} />
+                        </div>
+                      ) : (
+                        <span className='text-sm font-semibold'>#{row.index + 1}</span>
+                      )}
+                    </div>
+                    {selection && <FlexRender cell={selection} />}
+                  </div>
+                  {details.length > 0 && (
+                    <dl className='mt-4 grid min-w-0 gap-2 border-t border-border pt-3'>
+                      {details.map((cell) => (
+                        <div
+                          key={cell.id}
+                          className='grid min-w-0 grid-cols-[minmax(5rem,36%)_minmax(0,1fr)] gap-2 text-sm'
+                        >
+                          <dt className='text-muted-foreground break-words'>
+                            {getMobileLabel(cell)}
+                          </dt>
+                          <dd className='min-w-0 break-words text-right'>
+                            <FlexRender cell={cell} />
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  {actions && (
+                    <div className='mt-3 flex justify-end border-t border-border pt-2'>
+                      <FlexRender cell={actions} />
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        );
+      }}
+    </table.Subscribe>
   );
 }
 

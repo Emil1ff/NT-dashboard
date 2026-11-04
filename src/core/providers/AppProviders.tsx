@@ -5,6 +5,7 @@ import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { CursorGlow } from '@shared/components/CursorGlow';
 import { ActiveThemeProvider } from '@shared/components/themes/ActiveTheme';
 import ThemeProvider from '@shared/components/themes/ThemeProvider';
+import { ThemeColorMeta } from '@shared/components/themes/ThemeColorMeta';
 import { StoreProvider } from '@core/store/provider';
 import { I18nProvider } from '@core/i18n/I18nProvider';
 import type { UserProfile } from '@services/api/auth/authTypes';
@@ -33,6 +34,7 @@ export function AppProviders({
           disableTransitionOnChange
           enableColorScheme
         >
+          <ThemeColorMeta />
           <ActiveThemeProvider initialTheme={activeTheme}>
             <StoreProvider initialUser={initialUser}>
               <CursorGlow />

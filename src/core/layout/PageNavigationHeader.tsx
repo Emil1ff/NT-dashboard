@@ -8,6 +8,8 @@ import { useI18n } from '@core/i18n/I18nProvider';
 import { Heading } from '@shared/components/ui/Heading';
 import type { InfobarContent } from '@shared/components/ui/Infobar';
 import { cn } from '@shared/lib/utils';
+import { useNavigationLayoutPreference } from '@shared/lib/navigationLayoutPreference';
+import { usePageTitlePreference } from '@shared/lib/pageTitlePreference';
 
 interface PageNavigationHeaderProps {
   pageTitle?: string;
@@ -25,19 +27,34 @@ export function PageNavigationHeader({
   const pathname = usePathname();
   const { translateNavigation } = useI18n();
   const activeModule = findTabbedNavigation(pathname);
-  const title = activeModule ? translateNavigation(activeModule.title) : (pageTitle ?? '');
+  const navigationLayout = useNavigationLayoutPreference();
+  const showPageTitles = usePageTitlePreference();
+  const title =
+    activeModule && navigationLayout === 'tabs'
+      ? translateNavigation(activeModule.title)
+      : (pageTitle ?? '');
+  const showTabs = Boolean(activeModule && navigationLayout === 'tabs');
+
+  if (!showPageTitles && !pageHeaderAction && !showTabs) {
+    return <h2 className='sr-only'>{title}</h2>;
+  }
 
   return (
     <div className='mb-4 shrink-0 space-y-4'>
-      <div className='flex flex-wrap items-start justify-between gap-4'>
-        <Heading
-          title={title}
-          description={activeModule ? '' : (pageDescription ?? '')}
-          infoContent={infoContent}
-        />
-        {pageHeaderAction && <div className='shrink-0'>{pageHeaderAction}</div>}
-      </div>
-      {activeModule && (
+      {!showPageTitles && <h2 className='sr-only'>{title}</h2>}
+      {(showPageTitles || pageHeaderAction) && (
+        <div className='flex flex-wrap items-start justify-between gap-4'>
+          {showPageTitles && (
+            <Heading
+              title={title}
+              description={activeModule ? '' : (pageDescription ?? '')}
+              infoContent={infoContent}
+            />
+          )}
+          {pageHeaderAction && <div className='shrink-0'>{pageHeaderAction}</div>}
+        </div>
+      )}
+      {activeModule && showTabs && (
         <nav aria-label={title} className='overflow-x-auto border-b'>
           <div className='flex min-w-max gap-1'>
             {activeModule.items?.map((tab) => (

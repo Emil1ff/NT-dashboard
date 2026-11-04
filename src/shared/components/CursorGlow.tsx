@@ -1,24 +1,25 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { useCursorGlowPreference } from '@shared/lib/cursorGlowPreference';
 import styles from './cursorGlow.module.css';
 
 export function CursorGlow() {
   const glowRef = useRef<HTMLDivElement>(null);
+  const enabled = useCursorGlowPreference();
 
   useEffect(() => {
+    if (!enabled) return;
     const glow = glowRef.current;
     if (!glow) return;
 
     const finePointer = window.matchMedia('(pointer: fine)');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let pointerFrame = 0;
-    let pointerX = 0;
-    let pointerY = 0;
+    const pointer = { frame: 0, x: 0, y: 0 };
 
     function hide() {
-      cancelAnimationFrame(pointerFrame);
-      pointerFrame = 0;
+      cancelAnimationFrame(pointer.frame);
+      pointer.frame = 0;
       glow!.dataset.active = 'false';
     }
 
@@ -36,13 +37,13 @@ export function CursorGlow() {
         return;
       }
 
-      pointerX = event.clientX;
-      pointerY = event.clientY;
-      if (pointerFrame) return;
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+      if (pointer.frame) return;
 
-      pointerFrame = requestAnimationFrame(() => {
-        pointerFrame = 0;
-        glow!.style.transform = `translate3d(${pointerX}px, ${pointerY}px, 0)`;
+      pointer.frame = requestAnimationFrame(() => {
+        pointer.frame = 0;
+        glow!.style.transform = `translate3d(${pointer.x}px, ${pointer.y}px, 0)`;
         glow!.dataset.active = 'true';
       });
     }
@@ -55,7 +56,7 @@ export function CursorGlow() {
     reducedMotion.addEventListener('change', syncVisibility);
 
     return () => {
-      cancelAnimationFrame(pointerFrame);
+      cancelAnimationFrame(pointer.frame);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('blur', hide);
       document.documentElement.removeEventListener('pointerleave', hide);
@@ -63,7 +64,9 @@ export function CursorGlow() {
       finePointer.removeEventListener('change', syncVisibility);
       reducedMotion.removeEventListener('change', syncVisibility);
     };
-  }, []);
+  }, [enabled]);
 
-  return <div ref={glowRef} className={styles.glow} data-active='false' aria-hidden='true' />;
+  return enabled ? (
+    <div ref={glowRef} className={styles.glow} data-active='false' aria-hidden='true' />
+  ) : null;
 }

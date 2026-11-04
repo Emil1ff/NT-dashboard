@@ -21,7 +21,6 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarInput,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
@@ -32,41 +31,20 @@ import {
   SidebarRail,
   SidebarSeparator
 } from '@shared/components/ui/Sidebar';
-import type { NavGroup } from '@shared/types/appTypes';
 import { cn } from '@shared/lib/utils';
-import { localeTags } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useNavigationLayoutPreference } from '@shared/lib/navigationLayoutPreference';
 
 function isPathActive(pathname: string, url: string): boolean {
   return url !== '#' && (pathname === url || pathname.startsWith(`${url}/`));
 }
 
-function filterNavigation(groups: NavGroup[], query: string, locale: string): NavGroup[] {
-  const normalizedQuery = query.trim().toLocaleLowerCase(locale);
-  if (!normalizedQuery) return groups;
-
-  return groups.flatMap((group) => {
-    const items = group.items.flatMap((item) => {
-      const parentMatches = item.title.toLocaleLowerCase(locale).includes(normalizedQuery);
-      const matchingChildren = item.items?.filter((child) =>
-        child.title.toLocaleLowerCase(locale).includes(normalizedQuery)
-      );
-
-      if (parentMatches) return [item];
-      if (matchingChildren?.length) return [{ ...item, items: matchingChildren }];
-      return [];
-    });
-
-    return items.length ? [{ ...group, items }] : [];
-  });
-}
-
 export default function AppSidebar() {
   const pathname = usePathname();
-  const { locale, t, translateNavigation } = useI18n();
+  const { t, translateNavigation } = useI18n();
   const accessibleGroups = useFilteredNavGroups(navGroups);
-  const [query, setQuery] = useState('');
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+  const navigationLayout = useNavigationLayoutPreference();
   const localizedGroups = useMemo(
     () =>
       accessibleGroups.map((group) => ({
@@ -83,41 +61,27 @@ export default function AppSidebar() {
       })),
     [accessibleGroups, translateNavigation]
   );
-  const filteredGroups = useMemo(
-    () => filterNavigation(localizedGroups, query, localeTags[locale]),
-    [locale, localizedGroups, query]
-  );
 
   return (
     <Sidebar variant='inset' collapsible='icon'>
-      <SidebarHeader className='gap-3'>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size='lg'
-              tooltip='MIB POS'
-              render={<Link href='/dashboard/overview' aria-label='MIB POS' />}
-            >
-              <span className='flex w-full items-center justify-center rounded-lg bg-white px-3 py-1 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:p-0.5'>
-                <BrandLogo className='max-h-10 w-28 group-data-[collapsible=icon]:w-full' />
-              </span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-
-        <SidebarInput
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('nav.search')}
-          aria-label={t('nav.searchLabel')}
-          className='text-[15px] group-data-[collapsible=icon]:hidden md:text-[15px]'
-        />
-      </SidebarHeader>
-
-      <SidebarSeparator />
-
       <SidebarContent>
-        {filteredGroups.length === 0 ? (
+        <SidebarHeader className='mx-2 mt-2 shrink-0 rounded-xl border border-slate-200 bg-white px-2 py-2 dark:border-slate-200 dark:bg-white group-data-[collapsible=icon]:mx-1 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:py-1'>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                size='lg'
+                render={<Link href='/dashboard/overview' aria-label='MIB POS' />}
+                className='h-14! justify-center bg-transparent! p-1.5! hover:bg-transparent! hover:text-inherit! active:bg-transparent! data-active:bg-transparent! group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0!'
+              >
+                <BrandLogo className='h-10 w-auto max-w-none group-data-[collapsible=icon]:hidden' />
+                <span className='hidden size-8 overflow-hidden group-data-[collapsible=icon]:block'>
+                  <BrandLogo className='h-8 w-auto max-w-none' />
+                </span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarHeader>
+        {localizedGroups.length === 0 ? (
           <Empty className='border-0 py-8 group-data-[collapsible=icon]:hidden'>
             <EmptyHeader>
               <EmptyMedia variant='icon'>
@@ -127,13 +91,15 @@ export default function AppSidebar() {
             </EmptyHeader>
           </Empty>
         ) : (
-          filteredGroups.map((group) => (
+          localizedGroups.map((group) => (
             <SidebarGroup key={group.label}>
               <SidebarGroupLabel className='text-[13px]'>{group.label}</SidebarGroupLabel>
               <SidebarMenu>
                 {group.items.map((item) => {
                   const Icon = item.icon ? Icons[item.icon] : Icons.circle;
-                  const hasChildren = item.url === '#' && Boolean(item.items?.length);
+                  const hasChildren =
+                    Boolean(item.items?.length) &&
+                    (item.url === '#' || navigationLayout === 'sidebar');
                   const sectionIsActive =
                     isPathActive(pathname, item.url) ||
                     Boolean(item.items?.some((child) => isPathActive(pathname, child.url)));
@@ -154,14 +120,14 @@ export default function AppSidebar() {
                     );
                   }
 
-                  const isOpen = Boolean(query || sectionIsActive || openSections[item.title]);
+                  const isOpen = openSections[item.url] ?? sectionIsActive;
 
                   return (
                     <Collapsible
                       key={item.title}
                       open={isOpen}
                       onOpenChange={(open) =>
-                        setOpenSections((current) => ({ ...current, [item.title]: open }))
+                        setOpenSections((current) => ({ ...current, [item.url]: open }))
                       }
                       render={<SidebarMenuItem />}
                     >
