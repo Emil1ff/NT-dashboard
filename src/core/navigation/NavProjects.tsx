@@ -19,6 +19,7 @@ import {
   useSidebar
 } from '@shared/components/ui/Sidebar';
 import { Icon } from '@shared/components/Icons';
+import { useI18n } from '@core/i18n/I18nProvider';
 
 export function NavProjects({
   projects
@@ -30,16 +31,15 @@ export function NavProjects({
   }[];
 }) {
   const { isMobile } = useSidebar();
+  const { t } = useI18n();
 
   return (
     <SidebarGroup className='group-data-[collapsible=icon]:hidden'>
-      <SidebarGroupLabel>Projects</SidebarGroupLabel>
+      <SidebarGroupLabel>{t('nav.projects')}</SidebarGroupLabel>
       <SidebarMenu>
         {projects.length === 0 && (
           <SidebarMenuItem>
-            <p className='text-sidebar-foreground/70 px-2 py-1.5 text-xs'>
-              No projects yet. Create one to see it here.
-            </p>
+            <p className='text-sidebar-foreground/70 px-2 py-1.5 text-xs'>{t('nav.noProjects')}</p>
           </SidebarMenuItem>
         )}
         {projects.map((item) => (
@@ -51,7 +51,7 @@ export function NavProjects({
             <DropdownMenu>
               <DropdownMenuTrigger render={<SidebarMenuAction showOnHover />}>
                 <Icons.dots />
-                <span className='sr-only'>More</span>
+                <span className='sr-only'>{t('common.more')}</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 className='w-48 rounded-lg'
@@ -61,18 +61,18 @@ export function NavProjects({
                 <DropdownMenuGroup>
                   <DropdownMenuItem>
                     <Icons.workspace className='text-muted-foreground mr-2 h-4 w-4' />
-                    <span>View Project</span>
+                    <span>{t('nav.viewProject')}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem>
                     <Icons.share className='text-muted-foreground mr-2 h-4 w-4' />
-                    <span>Share Project</span>
+                    <span>{t('nav.shareProject')}</span>
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
                   <DropdownMenuItem>
                     <Icons.trash className='text-muted-foreground mr-2 h-4 w-4' />
-                    <span>Delete Project</span>
+                    <span>{t('nav.deleteProject')}</span>
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
@@ -82,7 +82,7 @@ export function NavProjects({
         <SidebarMenuItem>
           <SidebarMenuButton className='text-sidebar-foreground/70'>
             <Icons.dots className='text-sidebar-foreground/70' />
-            <span>More</span>
+            <span>{t('common.more')}</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>

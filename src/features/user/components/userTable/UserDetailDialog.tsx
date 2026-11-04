@@ -1,18 +1,54 @@
 'use client';
-import type { User } from '@services/api/user/userTypes';
+
+import { formatCurrency, formatPercentage } from '@core/i18n/i18n';
+import { useI18n } from '@core/i18n/I18nProvider';
+import { Avatar, AvatarFallback, AvatarImage } from '@shared/components/ui/Avatar';
+import { Button } from '@shared/components/ui/Button';
+import { Card, CardContent } from '@shared/components/ui/Card';
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
   DialogDescription,
-  DialogFooter
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
 } from '@shared/components/ui/Dialog';
-import { Avatar, AvatarImage, AvatarFallback } from '@shared/components/ui/Avatar';
-import { Button } from '@shared/components/ui/Button';
-import { Card, CardContent } from '@shared/components/ui/Card';
 import { ScrollArea } from '@shared/components/ui/ScrollArea';
-export function UserDetailDialog({ user, onClose }: { user: User; onClose: () => void }) {
+import type { User } from '@services/api/user/userTypes';
+import { getRoleLabel } from './UserOptions';
+
+interface UserDetailDialogProps {
+  user: User;
+  onClose: () => void;
+}
+
+export function UserDetailDialog({ user, onClose }: UserDetailDialogProps) {
+  const { locale, t } = useI18n();
+  const bonusValue =
+    user.bonusMethod === 'tiered'
+      ? user.bonusTiers
+          ?.map(
+            (tier) =>
+              `${formatCurrency(locale, tier.from)}: ${formatPercentage(locale, tier.percent)}`
+          )
+          .join(', ')
+      : formatPercentage(locale, user.bonusPercent ?? 0);
+  const details = [
+    { label: t('customer.field.email'), value: user.email },
+    { label: t('customer.field.phone'), value: user.phone },
+    { label: t('user.role'), value: getRoleLabel(user.role, t) },
+    {
+      label: t('customer.field.status'),
+      value: t(user.status === 'Active' ? 'customer.status.active' : 'customer.status.inactive')
+    },
+    { label: t('user.field.store'), value: user.store },
+    {
+      label: t('user.field.bonusMethod'),
+      value: t(user.bonusMethod === 'tiered' ? 'user.bonus.tiered' : 'user.bonus.fixed')
+    },
+    { label: t('user.field.bonusPercent'), value: bonusValue }
+  ];
+
   return (
     <Dialog
       open
@@ -25,7 +61,7 @@ export function UserDetailDialog({ user, onClose }: { user: User; onClose: () =>
           <DialogTitle>
             {user.first_name} {user.last_name}
           </DialogTitle>
-          <DialogDescription>İstifadəçi məlumatları</DialogDescription>
+          <DialogDescription>{t('user.detail.description')}</DialogDescription>
         </DialogHeader>
         <ScrollArea className='min-h-0'>
           <div className='grid gap-6 p-6 md:grid-cols-[220px_1fr]'>
@@ -41,18 +77,7 @@ export function UserDetailDialog({ user, onClose }: { user: User; onClose: () =>
               </CardContent>
             </Card>
             <dl className='divide-y'>
-              {Object.entries({
-                Email: user.email,
-                Telefon: user.phone || '—',
-                Rol: user.role,
-                Status: user.status === 'Active' ? 'Aktiv' : 'Passiv',
-                Mağaza: user.store || '—',
-                'Bonus metodu': user.bonusMethod === 'tiered' ? 'Mərhələli' : 'Sabit',
-                'Bonus %':
-                  user.bonusMethod === 'tiered'
-                    ? user.bonusTiers?.map((t) => `${t.from} ₼: ${t.percent}%`).join(', ')
-                    : `${user.bonusPercent ?? 0}%`
-              }).map(([label, value]) => (
+              {details.map(({ label, value }) => (
                 <div
                   key={label}
                   className='grid grid-cols-[120px_minmax(0,1fr)] gap-3 py-3 text-sm'
@@ -66,7 +91,7 @@ export function UserDetailDialog({ user, onClose }: { user: User; onClose: () =>
         </ScrollArea>
         <DialogFooter className='m-0 border-t px-6 py-4'>
           <Button variant='outline' onClick={onClose}>
-            Bağla
+            {t('customer.detail.close')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -20,6 +20,7 @@ import {
   FacetedTrigger
 } from '@shared/components/ui/Faceted';
 import { IconSettings } from '@tabler/icons-react';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 interface DataTableViewOptionsProps<TData extends RowData> extends React.ComponentProps<
   typeof FacetedContent
@@ -35,6 +36,7 @@ export function DataTableViewOptions<TData extends RowData>({
   ...props
 }: DataTableViewOptionsProps<TData>) {
   const dir = useDirection();
+  const { t } = useSharedI18n();
   const columns = React.useMemo(
     () =>
       table
@@ -55,7 +57,7 @@ export function DataTableViewOptions<TData extends RowData>({
           <FacetedTrigger
             render={
               <Button
-                aria-label='View columns'
+                aria-label={t('table.viewColumns')}
                 variant='outline'
                 className='ms-auto hidden lg:flex'
                 disabled={disabled}
@@ -63,18 +65,18 @@ export function DataTableViewOptions<TData extends RowData>({
             }
           >
             <IconSettings className='text-muted-foreground' />
-            View
+            {t('table.view')}
           </FacetedTrigger>
           <FacetedContent
-            aria-label='Columns'
+            aria-label={t('table.columns')}
             dir={dir}
             align='center'
             className={cn('w-44', className)}
             {...props}
           >
-            <FacetedInput placeholder='Search columns...' />
+            <FacetedInput placeholder={t('table.searchColumns')} />
             <FacetedList>
-              <FacetedEmpty>No columns found.</FacetedEmpty>
+              <FacetedEmpty>{t('table.noColumns')}</FacetedEmpty>
               <FacetedGroup>
                 {columns.map((column) => (
                   <FacetedItem

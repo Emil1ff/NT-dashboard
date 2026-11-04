@@ -1,15 +1,19 @@
 import PageContainer from '@core/layout/PageContainer';
 import AdvancedFormPatterns from '@features/forms/components/AdvancedFormPatterns';
+import { getServerI18n } from '@core/i18n/serverI18n';
 
-export const metadata = {
-  title: 'Dashboard: Advanced Form Patterns'
-};
+export async function generateMetadata() {
+  const { t } = await getServerI18n();
+  return { title: t('metadata.dashboardTitle', { title: t('forms.advanced.title') }) };
+}
 
 export default async function Page() {
+  const { t } = await getServerI18n();
+
   return (
     <PageContainer
-      pageTitle='Advanced Form Patterns'
-      pageDescription='Linked fields, async validation, dynamic rows, nested objects, cross-field validation, and form-level errors.'
+      pageTitle={t('forms.advanced.title')}
+      pageDescription={t('forms.advanced.description')}
     >
       <AdvancedFormPatterns />
     </PageContainer>

@@ -9,10 +9,10 @@ interface ProductViewPageProps {
 
 export default function ProductViewPage({ productId, product }: ProductViewPageProps) {
   if (productId === 'new') {
-    return <ProductForm initialData={null} pageTitle='Create New Product' />;
+    return <ProductForm initialData={null} />;
   }
 
   if (!product) notFound();
 
-  return <ProductForm initialData={product} pageTitle='Edit Product' />;
+  return <ProductForm initialData={product} />;
 }

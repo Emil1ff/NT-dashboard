@@ -38,14 +38,14 @@ export const useChatStore = create<ChatState>()(
 
     sendMessage: (text, attachments) => {
       const state = get();
-      const timestamp = new Date().toLocaleTimeString('en-US', {
+      const timestamp = new Date().toLocaleTimeString(document.documentElement.lang || undefined, {
         hour: '2-digit',
         minute: '2-digit'
       });
       const outgoing: Message = {
         id: 'outgoing-' + Date.now().toString(),
         sender: 'user',
-        author: 'You',
+        authorKey: 'chat.you',
         text: text.trim(),
         timestamp,
         attachments: attachments?.length ? attachments : undefined

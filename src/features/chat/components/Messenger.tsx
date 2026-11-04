@@ -2,6 +2,8 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
+import { useI18n } from '@core/i18n/I18nProvider';
+import { localeTags } from '@core/i18n/i18n';
 import { useChatStore } from '../utils/chatStore';
 import type { Attachment, Message } from '../utils/chatTypes';
 import { ConversationList } from './ConversationList';
@@ -9,6 +11,7 @@ import { ConversationSelect } from './ConversationSelect';
 import { ChatArea } from './ChatArea';
 
 export function Messenger() {
+  const { locale } = useI18n();
   const {
     conversations,
     selectedConversationId,
@@ -70,7 +73,7 @@ export function Messenger() {
       sendMessage(draft, attachments.length > 0 ? attachments : undefined);
       setAttachments([]);
 
-      const autoReplies = active.autoReplies;
+      const autoReplies = active.autoReplyKeys;
       if (!autoReplies.length) return;
 
       const cursor = replyCursor[conversationId] ?? 0;
@@ -78,15 +81,15 @@ export function Messenger() {
       const delay = shouldReduceMotion ? 0 : 900;
 
       replyTimeoutRef.current = window.setTimeout(() => {
-        const timestamp = new Date().toLocaleTimeString('en-US', {
+        const timestamp = new Date().toLocaleTimeString(localeTags[locale], {
           hour: '2-digit',
           minute: '2-digit'
         });
         const incoming: Message = {
           id: 'incoming-' + Date.now().toString(),
           sender: 'contact',
-          author: active.name,
-          text: nextReply,
+          author: active.contactName,
+          textKey: nextReply,
           timestamp
         };
 
@@ -99,6 +102,7 @@ export function Messenger() {
       attachments,
       replyCursor,
       shouldReduceMotion,
+      locale,
       getActiveConversation,
       sendMessage,
       addIncomingMessage,

@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/reports/profit-loss';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function ReportsProfitLossPage() {
   return <BusinessModuleRoute route={route} />;

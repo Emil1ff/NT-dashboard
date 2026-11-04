@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/settings/production-integration-logs';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function SettingsProductionIntegrationLogsPage() {
   return <BusinessModuleRoute route={route} />;

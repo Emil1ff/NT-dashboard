@@ -13,7 +13,6 @@ export function LoginExperience({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const rootRef = useRef<HTMLElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
-  const glowRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<LoginWaveScene | null>(null);
   const pausedRef = useRef(false);
   const syncRef = useRef<(() => void) | null>(null);
@@ -22,8 +21,7 @@ export function LoginExperience({ children }: { children: ReactNode }) {
   useEffect(() => {
     const root = rootRef.current;
     const host = sceneRef.current;
-    const glow = glowRef.current;
-    if (!root || !host || !glow) return;
+    if (!root || !host) return;
 
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const finePointer = window.matchMedia('(pointer: fine)');
@@ -74,7 +72,6 @@ export function LoginExperience({ children }: { children: ReactNode }) {
       if (shouldPause()) {
         cancelAnimationFrame(pointerFrame);
         pointerFrame = 0;
-        root!.dataset.pointerActive = 'false';
       }
     }
 
@@ -86,8 +83,6 @@ export function LoginExperience({ children }: { children: ReactNode }) {
       pointerFrame = requestAnimationFrame(() => {
         pointerFrame = 0;
         if (disposed || shouldPause()) return;
-        glow!.style.transform = `translate3d(${pointerX - 240}px, ${pointerY - 240}px, 0)`;
-        root!.dataset.pointerActive = 'true';
         controllerRef.current?.setPointer(
           Math.max(-1, Math.min(1, (pointerX / bounds.width) * 2 - 1)),
           Math.max(-1, Math.min(1, (pointerY / bounds.height) * 2 - 1))
@@ -98,7 +93,6 @@ export function LoginExperience({ children }: { children: ReactNode }) {
     function leave() {
       cancelAnimationFrame(pointerFrame);
       pointerFrame = 0;
-      root!.dataset.pointerActive = 'false';
       controllerRef.current?.setPointer(0, 0);
     }
 
@@ -154,7 +148,6 @@ export function LoginExperience({ children }: { children: ReactNode }) {
 
   return (
     <main ref={rootRef} className={styles.page} data-paused={paused}>
-      <div ref={glowRef} className={styles.cursorGlow} aria-hidden='true' />
       <aside className={styles.hero} aria-label='MIB POS'>
         <div className={styles.heroAmbient} aria-hidden='true' />
         <div className={styles.artwork} aria-hidden='true'>

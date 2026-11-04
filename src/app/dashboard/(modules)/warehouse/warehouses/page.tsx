@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/warehouse/warehouses';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function WarehouseWarehousesPage() {
   return <BusinessModuleRoute route={route} />;

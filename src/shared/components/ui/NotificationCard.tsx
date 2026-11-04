@@ -1,6 +1,5 @@
 'use client';
 
-import type { FC } from 'react';
 import { Icons } from '@shared/components/Icons';
 import { cn } from '@shared/lib/utils';
 
@@ -23,30 +22,41 @@ export interface NotificationCardProps {
   status?: NotificationStatus;
   createdAt?: string | Date;
   actions?: NotificationAction[];
+  locale: string;
+  markAsReadLabel: string;
   onMarkAsRead?: (id: string) => void;
   onAction?: (notificationId: string, actionId: string, actionType: ActionType) => void;
   loadingActionId?: string;
   className?: string;
 }
 
-const formatDate = (date: string | Date): string => {
+function formatDate(date: string | Date, locale: string): string {
   const d = new Date(date);
-  const now = new Date();
-  const diffMs = now.getTime() - d.getTime();
-  const diffMins = Math.floor(diffMs / (1000 * 60));
-  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  if (Number.isNaN(d.getTime())) return '';
 
-  if (diffMins < 1) return 'Just now';
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 7) return `${diffDays}d ago`;
+  const diffMs = d.getTime() - Date.now();
+  const absoluteDiffMs = Math.abs(diffMs);
+  const minuteMs = 1000 * 60;
+  const hourMs = minuteMs * 60;
+  const dayMs = hourMs * 24;
+  const relativeTime = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 
-  return d.toLocaleDateString('en-US', {
+  if (absoluteDiffMs < minuteMs) return relativeTime.format(0, 'second');
+  if (absoluteDiffMs < hourMs) {
+    return relativeTime.format(Math.round(diffMs / minuteMs), 'minute');
+  }
+  if (absoluteDiffMs < dayMs) {
+    return relativeTime.format(Math.round(diffMs / hourMs), 'hour');
+  }
+  if (absoluteDiffMs < dayMs * 7) {
+    return relativeTime.format(Math.round(diffMs / dayMs), 'day');
+  }
+
+  return new Intl.DateTimeFormat(locale, {
     month: 'short',
     day: 'numeric'
-  });
-};
+  }).format(d);
+}
 
 const getActionIcon = (actionType: ActionType) => {
   const iconProps = { size: 12, strokeWidth: 2.5 };
@@ -64,18 +74,20 @@ const getActionIcon = (actionType: ActionType) => {
   }
 };
 
-export const NotificationCard: FC<NotificationCardProps> = ({
+export function NotificationCard({
   id,
   title,
   body,
   status = 'unread',
   createdAt,
   actions = [],
+  locale,
+  markAsReadLabel,
   onMarkAsRead,
   onAction,
   loadingActionId,
   className
-}) => {
+}: NotificationCardProps) {
   const isUnread = status === 'unread';
 
   return (
@@ -123,7 +135,7 @@ export const NotificationCard: FC<NotificationCardProps> = ({
                 'rounded-lg p-1.5 transition-colors',
                 'text-muted-foreground hover:bg-accent hover:text-foreground'
               )}
-              aria-label='Mark as read'
+              aria-label={markAsReadLabel}
             >
               <Icons.check size={16} />
             </button>
@@ -177,11 +189,11 @@ export const NotificationCard: FC<NotificationCardProps> = ({
           {/* Timestamp */}
           {createdAt && (
             <span className='text-muted-foreground/60 inline-block text-[11px]'>
-              {formatDate(createdAt)}
+              {formatDate(createdAt, locale)}
             </span>
           )}
         </div>
       </div>
     </div>
   );
-};
+}

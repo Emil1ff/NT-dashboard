@@ -5,6 +5,7 @@ import { Icons } from '@shared/components/Icons';
 import { Button } from '@shared/components/ui/Button';
 import { useInfobar, type InfobarContent } from '@shared/components/ui/Infobar';
 import { cn } from '@shared/lib/utils';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 interface InfoButtonProps extends Omit<React.ComponentProps<typeof Button>, 'content'> {
   content: InfobarContent;
@@ -20,6 +21,7 @@ export function InfoButton({
   ...props
 }: InfoButtonProps) {
   const { setContent, setOpen } = useInfobar();
+  const { t } = useSharedI18n();
 
   // Set content on mount so the infobar has it ready, but don't force it open
   const onMount = React.useEffectEvent(() => setContent(content));
@@ -40,11 +42,11 @@ export function InfoButton({
       size={size}
       className={cn('shrink-0', className)}
       onClick={handleClick}
-      aria-label='Show information'
+      aria-label={t('common.showInformation')}
       {...props}
     >
       <Icons.info className='h-4 w-4' />
-      <span className='sr-only'>Show information</span>
+      <span className='sr-only'>{t('common.showInformation')}</span>
     </Button>
   );
 }

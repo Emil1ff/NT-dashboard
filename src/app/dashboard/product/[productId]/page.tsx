@@ -3,13 +3,17 @@ import type { Product } from '@services/api/product/productTypes';
 import PageContainer from '@core/layout/PageContainer';
 import ProductViewPage from '@features/product/components/ProductViewPage';
 import { notFound } from 'next/navigation';
-
-export const metadata = {
-  title: 'Dashboard : Product View'
-};
+import { getServerI18n } from '@core/i18n/serverI18n';
 
 interface PageProps {
   params: Promise<{ productId: string }>;
+}
+
+export async function generateMetadata({ params }: PageProps) {
+  const { productId } = await params;
+  const { t } = await getServerI18n();
+  const title = t(productId === 'new' ? 'product.form.createTitle' : 'product.form.editTitle');
+  return { title: t('metadata.dashboardTitle', { title }) };
 }
 
 export default async function Page({ params }: PageProps) {

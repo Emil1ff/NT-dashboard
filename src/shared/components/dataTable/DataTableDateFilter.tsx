@@ -7,13 +7,13 @@ import * as React from 'react';
 
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 
-import { formatDate } from '@shared/lib/format';
 import { Button } from '@shared/components/ui/Button';
 import { Calendar } from '@shared/components/ui/Calendar';
 import { useDirection } from '@shared/components/ui/Direction';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/components/ui/Popover';
 import { Separator } from '@shared/components/ui/Separator';
 import { IconCircleX, IconCalendar } from '@tabler/icons-react';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 type DateSelection = Date[] | DateRange;
 
@@ -77,6 +77,7 @@ function DataTableDateFilterContent<TData extends RowData>({
   columnFilterValue: unknown;
 }) {
   const dir = useDirection();
+  const { locale, t } = useSharedI18n();
   const selectedDates = React.useMemo<DateSelection>(() => {
     if (!columnFilterValue) {
       return multiple ? { from: undefined, to: undefined } : [];
@@ -130,20 +131,27 @@ function DataTableDateFilterContent<TData extends RowData>({
     return selectedDates.length > 0;
   }, [multiple, selectedDates]);
 
-  const formatDateRange = React.useCallback((range: DateRange) => {
-    if (!range.from && !range.to) return '';
-    if (range.from && range.to) {
-      return `${formatDate(range.from)} - ${formatDate(range.to)}`;
-    }
-    return formatDate(range.from ?? range.to);
-  }, []);
+  const dateFormatter = React.useMemo(() => new Intl.DateTimeFormat(locale), [locale]);
+  const formatDateRange = React.useCallback(
+    (range: DateRange) => {
+      if (!range.from && !range.to) return '';
+      if (range.from && range.to) {
+        return `${dateFormatter.format(range.from)} - ${dateFormatter.format(range.to)}`;
+      }
+      const date = range.from ?? range.to;
+      return date ? dateFormatter.format(date) : '';
+    },
+    [dateFormatter]
+  );
 
   const label = React.useMemo(() => {
     if (multiple) {
       if (!getIsDateRange(selectedDates)) return null;
 
       const hasSelectedDates = selectedDates.from || selectedDates.to;
-      const dateText = hasSelectedDates ? formatDateRange(selectedDates) : 'Select date range';
+      const dateText = hasSelectedDates
+        ? formatDateRange(selectedDates)
+        : t('table.selectDateRange');
 
       return (
         <span className='flex items-center gap-2'>
@@ -164,7 +172,9 @@ function DataTableDateFilterContent<TData extends RowData>({
     if (getIsDateRange(selectedDates)) return null;
 
     const hasSelectedDate = selectedDates.length > 0;
-    const dateText = hasSelectedDate ? formatDate(selectedDates[0]) : 'Select date';
+    const dateText = hasSelectedDate
+      ? dateFormatter.format(selectedDates[0])
+      : t('table.selectDate');
 
     return (
       <span className='flex items-center gap-2'>
@@ -180,7 +190,7 @@ function DataTableDateFilterContent<TData extends RowData>({
         )}
       </span>
     );
-  }, [selectedDates, multiple, formatDateRange, title]);
+  }, [dateFormatter, formatDateRange, multiple, selectedDates, t, title]);
 
   return (
     <Popover>
@@ -198,7 +208,12 @@ function DataTableDateFilterContent<TData extends RowData>({
         )}
         {label}
       </PopoverTrigger>
-      <PopoverContent aria-label={`${title} filter`} dir={dir} className='w-auto p-0' align='start'>
+      <PopoverContent
+        aria-label={t('table.filter', { title })}
+        dir={dir}
+        className='w-auto p-0'
+        align='start'
+      >
         {multiple ? (
           <Calendar
             autoFocus
@@ -220,12 +235,12 @@ function DataTableDateFilterContent<TData extends RowData>({
         {hasValue && (
           <div className='border-t p-3'>
             <Button
-              aria-label={`Clear ${title} filter`}
+              aria-label={t('table.clearNamedFilter', { title })}
               variant='outline'
               className='w-full'
               onClick={onReset}
             >
-              Clear
+              {t('common.clear')}
             </Button>
           </div>
         )}

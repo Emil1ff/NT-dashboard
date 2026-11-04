@@ -13,6 +13,7 @@ import {
 } from '@shared/components/ui/Dialog';
 import { InputGroup, InputGroupAddon } from '@shared/components/ui/InputGroup';
 import { IconSearch, IconCheck } from '@tabler/icons-react';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
   return (
@@ -28,8 +29,8 @@ function Command({ className, ...props }: React.ComponentProps<typeof CommandPri
 }
 
 function CommandDialog({
-  title = 'Command Palette',
-  description = 'Search for a command to run...',
+  title,
+  description,
   children,
   className,
   showCloseButton = false,
@@ -41,11 +42,13 @@ function CommandDialog({
   showCloseButton?: boolean;
   children: React.ReactNode;
 }) {
+  const { t } = useSharedI18n();
+
   return (
     <Dialog {...props}>
       <DialogHeader className='sr-only'>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
+        <DialogTitle>{title ?? t('command.palette')}</DialogTitle>
+        <DialogDescription>{description ?? t('command.search')}</DialogDescription>
       </DialogHeader>
       <DialogContent
         className={cn('top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0', className)}

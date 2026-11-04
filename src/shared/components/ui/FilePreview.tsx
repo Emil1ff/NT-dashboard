@@ -4,6 +4,7 @@ import Image from 'next/image';
 import type { FC } from 'react';
 import { Icons } from '@shared/components/Icons';
 import { cn } from '@shared/lib/utils';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 export interface UploadedFile {
   id: string;
@@ -79,17 +80,21 @@ const getFileIcon = (fileType: string, fileName: string) => {
   return <Icons.page {...iconProps} className='text-zinc-500 dark:text-zinc-400' />;
 };
 
-const getFormattedFileType = (fileType: string, fileName: string): string => {
+const getFormattedFileType = (
+  fileType: string,
+  fileName: string,
+  fallbackLabel: string
+): string => {
   const ext = getFileExtension(fileName).toUpperCase();
 
-  if (fileType.includes('msword') || fileType.includes('wordprocessing')) return 'DOC';
+  if (fileType.includes('msword') || fileType.includes('wordprocessing')) return ext || 'DOC';
 
-  if (fileType.includes('spreadsheet') || fileType.includes('excel')) return 'SPREADSHEET';
+  if (fileType.includes('spreadsheet') || fileType.includes('excel')) return ext || 'XLS';
 
   const typePart = fileType.split('/')[1];
 
   if (!typePart || typePart === 'octet-stream') {
-    return ext || 'FILE';
+    return ext || fallbackLabel;
   }
 
   const cleanType = typePart
@@ -110,6 +115,7 @@ export const FilePreview: FC<FilePreviewProps> = ({
   className,
   variant = 'default'
 }) => {
+  const { t } = useSharedI18n();
   const isInverted = variant === 'inverted';
   if (files.length === 0) return null;
 
@@ -144,7 +150,7 @@ export const FilePreview: FC<FilePreviewProps> = ({
                   'scale-75 opacity-0 transition-all duration-150 group-hover/file:scale-100 group-hover/file:opacity-100',
                   'bg-muted-foreground/60 hover:bg-muted-foreground/80 cursor-pointer'
                 )}
-                aria-label={`Remove ${file.name}`}
+                aria-label={`${t('common.remove')} ${file.name}`}
               >
                 <Icons.close size={10} className='text-white' />
               </button>
@@ -185,7 +191,7 @@ export const FilePreview: FC<FilePreviewProps> = ({
                       isInverted ? 'text-primary-foreground/70' : 'text-muted-foreground'
                     )}
                   >
-                    {getFormattedFileType(file.type, file.name)}
+                    {getFormattedFileType(file.type, file.name, t('upload.file'))}
                   </span>
                 </div>
               </>

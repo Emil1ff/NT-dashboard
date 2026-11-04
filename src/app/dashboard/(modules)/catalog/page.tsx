@@ -1,6 +1,11 @@
 import { redirect } from 'next/navigation';
+import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
 
-export const metadata = { title: 'Dashboard: Kataloq' };
+const route = '/dashboard/catalog';
+
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function Page() {
   redirect('/dashboard/catalog/weight-units');

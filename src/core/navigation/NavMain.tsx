@@ -19,6 +19,7 @@ import {
   SidebarMenuSubItem
 } from '@shared/components/ui/Sidebar';
 import { Icon } from '@shared/components/Icons';
+import { useI18n } from '@core/i18n/I18nProvider';
 
 export function NavMain({
   items
@@ -34,9 +35,11 @@ export function NavMain({
     }[];
   }[];
 }) {
+  const { t, translateNavigation } = useI18n();
+
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Platform</SidebarGroupLabel>
+      <SidebarGroupLabel>{t('nav.platform')}</SidebarGroupLabel>
       <SidebarGroupContent className='flex flex-col gap-2'>
         <SidebarMenu>
           {items.map((item) => (
@@ -44,13 +47,13 @@ export function NavMain({
               <CollapsibleTrigger
                 render={
                   <SidebarMenuButton
-                    tooltip={item.title}
+                    tooltip={translateNavigation(item.title)}
                     className='group/collapsible bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground min-w-8 duration-200 ease-linear'
                   />
                 }
               >
                 {item.icon && <item.icon />}
-                <span>{item.title}</span>
+                <span>{translateNavigation(item.title)}</span>
                 <Icons.chevronRight className='ml-auto transition-transform duration-200 group-data-panel-open/collapsible:rotate-90' />
               </CollapsibleTrigger>
               <CollapsibleContent>
@@ -58,9 +61,11 @@ export function NavMain({
                   {item.items?.map((subItem) => (
                     <SidebarMenuSubItem key={subItem.title}>
                       <SidebarMenuSubButton
-                        render={<a href={subItem.url} aria-label={subItem.title} />}
+                        render={
+                          <a href={subItem.url} aria-label={translateNavigation(subItem.title)} />
+                        }
                       >
-                        <span>{subItem.title}</span>
+                        <span>{translateNavigation(subItem.title)}</span>
                       </SidebarMenuSubButton>
                     </SidebarMenuSubItem>
                   ))}

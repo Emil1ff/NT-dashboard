@@ -1,15 +1,19 @@
 import PageContainer from '@core/layout/PageContainer';
 import DemoForm from '@shared/components/forms/DemoForm';
+import { getServerI18n } from '@core/i18n/serverI18n';
 
-export const metadata = {
-  title: 'Dashboard: Basic Form'
-};
+export async function generateMetadata() {
+  const { t } = await getServerI18n();
+  return { title: t('metadata.dashboardTitle', { title: t('forms.basic.title') }) };
+}
 
 export default async function Page() {
+  const { t } = await getServerI18n();
+
   return (
     <PageContainer
-      pageTitle='Basic Form'
-      pageDescription='A comprehensive form demo with all field types.'
+      pageTitle={t('forms.basic.title')}
+      pageDescription={t('forms.basic.description')}
     >
       <DemoForm />
     </PageContainer>

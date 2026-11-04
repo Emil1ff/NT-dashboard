@@ -11,7 +11,6 @@ import { LoginCopyright } from '@features/auth/components/LoginCopyright';
 import { Card } from '@shared/components/ui/Card';
 import { FieldGroup } from '@shared/components/ui/Field';
 import { Button } from '@shared/components/ui/Button';
-import { LoadingButton } from '@shared/components/ui/LoadingButton';
 import { Icons } from '@shared/components/Icons';
 import { Alert, AlertDescription } from '@shared/components/ui/Alert';
 import type { LoginPayload } from '@services/api/auth/authTypes';

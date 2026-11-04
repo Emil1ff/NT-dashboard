@@ -2,6 +2,8 @@
 
 import { Badge } from '@shared/components/ui/Badge';
 import { KanbanItem } from '@shared/components/ui/Kanban';
+import { useI18n } from '@core/i18n/I18nProvider';
+import { localeTags } from '@core/i18n/i18n';
 import type { Task } from '../utils/kanbanStore';
 
 interface TaskCardProps extends Omit<React.ComponentProps<typeof KanbanItem>, 'value'> {
@@ -9,6 +11,17 @@ interface TaskCardProps extends Omit<React.ComponentProps<typeof KanbanItem>, 'v
 }
 
 export function TaskCard({ task, ...props }: TaskCardProps) {
+  const { locale, t } = useI18n();
+  const title = task.titleKey ? t(task.titleKey) : task.title;
+  const dueDate = task.dueDate
+    ? new Intl.DateTimeFormat(localeTags[locale], {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC'
+      }).format(new Date(`${task.dueDate}T00:00:00Z`))
+    : null;
+
   return (
     <KanbanItem
       key={task.id}
@@ -18,7 +31,7 @@ export function TaskCard({ task, ...props }: TaskCardProps) {
     >
       <div className='flex flex-col gap-2'>
         <div className='flex items-center justify-between gap-2'>
-          <span className='line-clamp-1 text-sm font-medium'>{task.title}</span>
+          <span className='line-clamp-1 text-sm font-medium'>{title}</span>
           <Badge
             variant={
               task.priority === 'high'
@@ -29,7 +42,7 @@ export function TaskCard({ task, ...props }: TaskCardProps) {
             }
             className='pointer-events-none h-5 rounded-sm px-1.5 text-[11px] capitalize'
           >
-            {task.priority}
+            {t(`kanban.priority.${task.priority}` as const)}
           </Badge>
         </div>
         <div className='text-muted-foreground flex items-center justify-between text-xs'>
@@ -39,7 +52,11 @@ export function TaskCard({ task, ...props }: TaskCardProps) {
               <span className='line-clamp-1'>{task.assignee}</span>
             </div>
           )}
-          {task.dueDate && <time className='text-[10px] tabular-nums'>{task.dueDate}</time>}
+          {task.dueDate && dueDate && (
+            <time dateTime={task.dueDate} className='text-[10px] tabular-nums'>
+              {dueDate}
+            </time>
+          )}
         </div>
       </div>
     </KanbanItem>

@@ -6,6 +6,7 @@ import useEmblaCarousel, { type UseEmblaCarouselType } from 'embla-carousel-reac
 import { cn } from '@shared/lib/utils';
 import { Button } from '@shared/components/ui/Button';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 type CarouselApi = UseEmblaCarouselType[1];
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>;
@@ -49,6 +50,7 @@ function Carousel({
   children,
   ...props
 }: React.ComponentProps<'div'> & CarouselProps) {
+  const { t } = useSharedI18n();
   const [carouselRef, api] = useEmblaCarousel(
     {
       ...opts,
@@ -123,7 +125,7 @@ function Carousel({
         onKeyDownCapture={handleKeyDown}
         className={cn('relative', className)}
         role='region'
-        aria-roledescription='carousel'
+        aria-roledescription={t('carousel.label')}
         data-slot='carousel'
         {...props}
       >
@@ -148,11 +150,12 @@ function CarouselContent({ className, ...props }: React.ComponentProps<'div'>) {
 
 function CarouselItem({ className, ...props }: React.ComponentProps<'div'>) {
   const { orientation } = useCarousel();
+  const { t } = useSharedI18n();
 
   return (
     <div
       role='group'
-      aria-roledescription='slide'
+      aria-roledescription={t('carousel.slide')}
       data-slot='carousel-item'
       className={cn(
         'min-w-0 shrink-0 grow-0 basis-full',
@@ -171,6 +174,7 @@ function CarouselPrevious({
   ...props
 }: React.ComponentProps<typeof Button>) {
   const { orientation, scrollPrev, canScrollPrev } = useCarousel();
+  const { t } = useSharedI18n();
 
   return (
     <Button
@@ -189,7 +193,7 @@ function CarouselPrevious({
       {...props}
     >
       <IconChevronLeft />
-      <span className='sr-only'>Previous slide</span>
+      <span className='sr-only'>{t('carousel.previous')}</span>
     </Button>
   );
 }
@@ -201,6 +205,7 @@ function CarouselNext({
   ...props
 }: React.ComponentProps<typeof Button>) {
   const { orientation, scrollNext, canScrollNext } = useCarousel();
+  const { t } = useSharedI18n();
 
   return (
     <Button
@@ -219,7 +224,7 @@ function CarouselNext({
       {...props}
     >
       <IconChevronRight />
-      <span className='sr-only'>Next slide</span>
+      <span className='sr-only'>{t('carousel.next')}</span>
     </Button>
   );
 }

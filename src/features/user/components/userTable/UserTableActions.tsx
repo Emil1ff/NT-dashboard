@@ -11,6 +11,9 @@ import type { User } from '@services/api/user/userTypes';
 import type { ReactTable } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { UserFormSheetTrigger } from '../UserFormSheet';
+import { getRoleLabel } from './UserOptions';
+
+type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
 interface UserTableActionsProps {
   table: ReactTable<DataTableFeatures, User, unknown>;
@@ -28,6 +31,14 @@ const exportColumns: ExportColumn[] = [
   { key: 'role', label: 'user.role' },
   { key: 'status', label: 'customer.field.status' }
 ];
+
+function getExportValue(user: User, column: ExportColumn, t: Translate): unknown {
+  if (column.key === 'role') return getRoleLabel(user.role, t);
+  if (column.key === 'status') {
+    return t(user.status === 'Active' ? 'customer.status.active' : 'customer.status.inactive');
+  }
+  return user[column.key];
+}
 
 function downloadFile(content: string, mimeType: string, fileName: string): void {
   const blob = new Blob([content], { type: mimeType });
@@ -61,13 +72,13 @@ function escapeHtml(value: unknown): string {
 export function UserTableActions({ table }: UserTableActionsProps) {
   const dispatch = useAppDispatch();
   const listStatus = useAppSelector(selectUserListStatus);
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const users = table.getFilteredRowModel().rows.map((row) => row.original);
 
   function exportCsv(): void {
     const headers = exportColumns.map((column) => escapeCsv(t(column.label))).join(',');
     const rows = users.map((user) =>
-      exportColumns.map((column) => escapeCsv(user[column.key])).join(',')
+      exportColumns.map((column) => escapeCsv(getExportValue(user, column, t))).join(',')
     );
     downloadFile(`\uFEFF${[headers, ...rows].join('\r\n')}`, 'text/csv;charset=utf-8', 'users.csv');
   }
@@ -77,7 +88,7 @@ export function UserTableActions({ table }: UserTableActionsProps) {
     const rows = users.map((user) =>
       exportColumns
         .map((column) =>
-          spreadsheetValue(user[column.key])
+          spreadsheetValue(getExportValue(user, column, t))
             .replaceAll('\t', ' ')
             .replaceAll('\r', ' ')
             .replaceAll('\n', ' ')
@@ -115,13 +126,13 @@ export function UserTableActions({ table }: UserTableActionsProps) {
       .map(
         (user) =>
           `<tr>${exportColumns
-            .map((column) => `<td>${escapeHtml(user[column.key])}</td>`)
+            .map((column) => `<td>${escapeHtml(getExportValue(user, column, t))}</td>`)
             .join('')}</tr>`
       )
       .join('');
 
     printWindow.document.write(
-      `<!doctype html><html><head><title>${escapeHtml(
+      `<!doctype html><html lang="${locale}"><head><title>${escapeHtml(
         t('user.listTitle')
       )}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}h1{font-size:20px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:8px;text-align:left;font-size:12px}th{background:#f4f4f5}@media print{body{padding:0}}</style></head><body><h1>${escapeHtml(
         t('user.listTitle')
@@ -135,9 +146,9 @@ export function UserTableActions({ table }: UserTableActionsProps) {
   async function refreshUsers(): Promise<void> {
     try {
       await dispatch(fetchUsers({ page: 1, limit: 10000 })).unwrap();
-      toast.success(t('customer.refresh.success'));
+      toast.success(t('user.refresh.success'));
     } catch {
-      toast.error(t('customer.refresh.error'));
+      toast.error(t('user.refresh.error'));
     }
   }
 

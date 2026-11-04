@@ -2,6 +2,7 @@ import React from 'react';
 import { PageNavigationHeader } from '@core/layout/PageNavigationHeader';
 import type { InfobarContent } from '@shared/components/ui/Infobar';
 import { cn } from '@shared/lib/utils';
+import { LocalizedPageMessage } from '@core/layout/LocalizedPageMessage';
 
 interface PageContainerProps {
   children: React.ReactNode;
@@ -17,11 +18,10 @@ interface PageContainerProps {
 
 function PageSkeleton() {
   return (
-    <div
-      role='status'
-      aria-label='Loading page'
-      className='flex flex-1 animate-pulse flex-col gap-4 p-4 md:px-6'
-    >
+    <div role='status' className='flex flex-1 animate-pulse flex-col gap-4 p-4 md:px-6'>
+      <span className='sr-only'>
+        <LocalizedPageMessage kind='loading' />
+      </span>
       <div className='flex items-center justify-between'>
         <div>
           <div className='bg-muted mb-2 h-8 w-48 rounded' />
@@ -50,7 +50,7 @@ export default function PageContainer({
       <div role='status' className='flex flex-1 items-center justify-center p-4 md:px-6'>
         {accessFallback ?? (
           <div className='text-muted-foreground text-center text-lg'>
-            You do not have access to this page.
+            <LocalizedPageMessage kind='noAccess' />
           </div>
         )}
       </div>

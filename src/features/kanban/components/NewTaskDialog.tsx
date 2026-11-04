@@ -13,12 +13,14 @@ import {
 } from '@shared/components/ui/Dialog';
 import { Input } from '@shared/components/ui/Input';
 import { Textarea } from '@shared/components/ui/Textarea';
+import { useI18n } from '@core/i18n/I18nProvider';
 import { useTaskStore } from '../utils/kanbanStore';
 
 export default function NewTaskDialog() {
   const addTask = useTaskStore((state) => state.addTask);
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [titleError, setTitleError] = useState<string | null>(null);
+  const [hasTitleError, setHasTitleError] = useState(false);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -30,10 +32,10 @@ export default function NewTaskDialog() {
 
     if (typeof title !== 'string' || typeof description !== 'string') return;
     if (!title.trim()) {
-      setTitleError('Please enter a task title.');
+      setHasTitleError(true);
       return;
     }
-    setTitleError(null);
+    setHasTitleError(false);
     addTask(title, description);
     form.reset();
     setOpen(false);
@@ -44,32 +46,32 @@ export default function NewTaskDialog() {
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) setTitleError(null);
+        if (!next) setHasTitleError(false);
       }}
     >
       <DialogTrigger render={<Button variant='secondary' size='sm' />}>
-        + Add New Task
+        {t('kanban.action.addNewTask')}
       </DialogTrigger>
       <DialogContent className='sm:max-w-[425px]'>
         <DialogHeader>
-          <DialogTitle>Add New Task</DialogTitle>
-          <DialogDescription>What do you want to get done today?</DialogDescription>
+          <DialogTitle>{t('kanban.form.title')}</DialogTitle>
+          <DialogDescription>{t('kanban.form.description')}</DialogDescription>
         </DialogHeader>
         <form id='task-form' className='grid gap-4 py-4' onSubmit={handleSubmit}>
           <div className='grid grid-cols-4 items-center gap-4'>
             <Input
               id='title'
               name='title'
-              placeholder='Task title...'
-              aria-label='Task title'
+              placeholder={t('kanban.form.titlePlaceholder')}
+              aria-label={t('kanban.form.taskTitle')}
               required
-              aria-invalid={!!titleError}
-              aria-describedby={titleError ? 'task-title-error' : undefined}
+              aria-invalid={hasTitleError}
+              aria-describedby={hasTitleError ? 'task-title-error' : undefined}
               className='col-span-4'
             />
-            {titleError && (
+            {hasTitleError && (
               <p id='task-title-error' role='alert' className='text-destructive col-span-4 text-sm'>
-                {titleError}
+                {t('kanban.validation.titleRequired')}
               </p>
             )}
           </div>
@@ -77,15 +79,15 @@ export default function NewTaskDialog() {
             <Textarea
               id='description'
               name='description'
-              placeholder='Description...'
-              aria-label='Task description'
+              placeholder={t('kanban.form.descriptionPlaceholder')}
+              aria-label={t('kanban.form.taskDescription')}
               className='col-span-4'
             />
           </div>
         </form>
         <DialogFooter>
           <Button type='submit' size='sm' form='task-form'>
-            Add Task
+            {t('kanban.action.addTask')}
           </Button>
         </DialogFooter>
       </DialogContent>

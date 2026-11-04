@@ -6,6 +6,14 @@ import { DayPicker, getDefaultClassNames, type DayButton, type Locale } from 're
 import { cn } from '@shared/lib/utils';
 import { Button, buttonVariants } from '@shared/components/ui/Button';
 import { IconChevronLeft, IconChevronRight, IconChevronDown } from '@tabler/icons-react';
+import { az, enUS, ru } from 'date-fns/locale';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
+
+const calendarLocales = {
+  'az-AZ': az,
+  'en-US': enUS,
+  'ru-RU': ru
+} as const;
 
 function Calendar({
   className,
@@ -21,6 +29,9 @@ function Calendar({
   buttonVariant?: React.ComponentProps<typeof Button>['variant'];
 }) {
   const defaultClassNames = getDefaultClassNames();
+  const { locale: localeTag } = useSharedI18n();
+  const resolvedLocale =
+    locale ?? calendarLocales[localeTag as keyof typeof calendarLocales] ?? enUS;
 
   return (
     <DayPicker
@@ -32,9 +43,9 @@ function Calendar({
         className
       )}
       captionLayout={captionLayout}
-      locale={locale}
+      locale={resolvedLocale}
       formatters={{
-        formatMonthDropdown: (date) => date.toLocaleString(locale?.code, { month: 'short' }),
+        formatMonthDropdown: (date) => date.toLocaleString(resolvedLocale.code, { month: 'short' }),
         ...formatters
       }}
       classNames={{
@@ -127,7 +138,7 @@ function Calendar({
 
           return <IconChevronDown className={cn('size-4', className)} {...props} />;
         },
-        DayButton: ({ ...props }) => <CalendarDayButton locale={locale} {...props} />,
+        DayButton: ({ ...props }) => <CalendarDayButton locale={resolvedLocale} {...props} />,
         WeekNumber: ({ children, ...props }) => {
           return (
             <td {...props}>

@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/settings/economic-zones';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function SettingsEconomicZonesPage() {
   return <BusinessModuleRoute route={route} />;

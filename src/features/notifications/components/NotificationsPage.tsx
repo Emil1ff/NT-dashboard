@@ -1,6 +1,8 @@
 'use client';
 
 import { Icons } from '@shared/components/Icons';
+import { localeTags } from '@core/i18n/i18n';
+import { useI18n } from '@core/i18n/I18nProvider';
 import PageContainer from '@core/layout/PageContainer';
 import { Button } from '@shared/components/ui/Button';
 import { NotificationCard } from '@shared/components/ui/NotificationCard';
@@ -19,6 +21,7 @@ const actionRoutes: Record<string, string> = {
 export default function NotificationsPage() {
   const { notifications, markAsRead, markAllAsRead, unreadCount } = useNotificationStore();
   const router = useRouter();
+  const { locale, t } = useI18n();
   const count = unreadCount();
 
   const unreadNotifications = notifications.filter((n) => n.status === 'unread');
@@ -29,7 +32,7 @@ export default function NotificationsPage() {
       return (
         <div className='flex flex-col items-center justify-center py-16'>
           <Icons.notification className='text-muted-foreground/40 mb-3 h-10 w-10' />
-          <p className='text-muted-foreground text-sm'>No notifications</p>
+          <p className='text-muted-foreground text-sm'>{t('notifications.empty')}</p>
         </div>
       );
     }
@@ -40,11 +43,16 @@ export default function NotificationsPage() {
           <NotificationCard
             key={notification.id}
             id={notification.id}
-            title={notification.title}
-            body={notification.body}
+            title={t(notification.title)}
+            body={t(notification.body)}
             status={notification.status}
             createdAt={notification.createdAt}
-            actions={notification.actions}
+            actions={notification.actions?.map((action) => ({
+              ...action,
+              label: t(action.label)
+            }))}
+            locale={localeTags[locale]}
+            markAsReadLabel={t('notifications.markAsRead')}
             onMarkAsRead={markAsRead}
             onAction={(notifId, actionId) => {
               const route = actionRoutes[actionId];
@@ -61,21 +69,27 @@ export default function NotificationsPage() {
 
   return (
     <PageContainer
-      pageTitle='Notifications'
-      pageDescription='View and manage all your notifications.'
+      pageTitle={t('notifications.title')}
+      pageDescription={t('notifications.description')}
       pageHeaderAction={
         count > 0 ? (
           <Button variant='outline' size='sm' onClick={markAllAsRead}>
-            Mark all as read
+            {t('notifications.markAllAsRead')}
           </Button>
         ) : undefined
       }
     >
       <Tabs defaultValue='all'>
         <TabsList>
-          <TabsTrigger value='all'>All ({notifications.length})</TabsTrigger>
-          <TabsTrigger value='unread'>Unread ({unreadNotifications.length})</TabsTrigger>
-          <TabsTrigger value='read'>Read ({readNotifications.length})</TabsTrigger>
+          <TabsTrigger value='all'>
+            {t('notifications.tabs.all', { count: notifications.length })}
+          </TabsTrigger>
+          <TabsTrigger value='unread'>
+            {t('notifications.tabs.unread', { count: unreadNotifications.length })}
+          </TabsTrigger>
+          <TabsTrigger value='read'>
+            {t('notifications.tabs.read', { count: readNotifications.length })}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value='all' className='mt-4'>
           {renderList(notifications)}

@@ -32,6 +32,7 @@ import {
   TableHeader,
   TableRow
 } from '@shared/components/ui/Table';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 interface DataTableProps<TData extends RowData> extends React.ComponentProps<'div'> {
   table: ReactTable<DataTableFeatures, TData, unknown>;
@@ -197,6 +198,7 @@ interface DataTableBodyProps<TData extends RowData> {
 }
 
 function DataTableBody<TData extends RowData>({ table, stretchRows }: DataTableBodyProps<TData>) {
+  const { t } = useSharedI18n();
   const rows = table.getRowModel().rows;
 
   if (!rows.length) {
@@ -209,7 +211,7 @@ function DataTableBody<TData extends RowData>({ table, stretchRows }: DataTableB
                 colSpan={table.getVisibleLeafColumns().length || 1}
                 className='h-24 text-center'
               >
-                No results.
+                {t('table.noResults')}
               </TableCell>
             </TableRow>
           </TableBody>

@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@shared/components/ui/P
 import { Icons } from '@shared/components/Icons';
 import { cn } from '@shared/lib/utils';
 import { useFieldContext, useFieldInvalid, type BaseFieldProps } from '@shared/lib/formContext';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 /** Searchable select — Popover + Command per the shadcn combobox pattern. */
 export function ComboboxField({
@@ -22,9 +23,9 @@ export function ComboboxField({
   description,
   required,
   options,
-  placeholder = 'Select an option',
-  searchPlaceholder = 'Search...',
-  emptyMessage = 'No results found.'
+  placeholder,
+  searchPlaceholder,
+  emptyMessage
 }: BaseFieldProps & {
   options: { value: string; label: string; disabled?: boolean }[];
   placeholder?: string;
@@ -33,6 +34,7 @@ export function ComboboxField({
 }) {
   const field = useFieldContext<string>();
   const isInvalid = useFieldInvalid();
+  const { t } = useSharedI18n();
   const [open, setOpen] = React.useState(false);
   const selected = options.find((o) => o.value === field.state.value);
   const listboxId = `${field.name}-listbox`;
@@ -67,14 +69,14 @@ export function ComboboxField({
             />
           }
         >
-          {selected?.label ?? placeholder}
+          {selected?.label ?? placeholder ?? t('common.select')}
           <Icons.chevronsUpDown className='ml-2 h-4 w-4 shrink-0 opacity-50' />
         </PopoverTrigger>
         <PopoverContent className='w-(--anchor-width) p-0'>
           <Command>
-            <CommandInput placeholder={searchPlaceholder} />
+            <CommandInput placeholder={searchPlaceholder ?? t('common.search')} />
             <CommandList id={listboxId}>
-              <CommandEmpty>{emptyMessage}</CommandEmpty>
+              <CommandEmpty>{emptyMessage ?? t('common.noResults')}</CommandEmpty>
               <CommandGroup>
                 {options.map((opt) => (
                   <CommandItem

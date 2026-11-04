@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/marketing/customer-cards';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function MarketingCustomerCardsPage() {
   return <BusinessModuleRoute route={route} />;

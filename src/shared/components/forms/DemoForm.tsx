@@ -12,41 +12,40 @@ import { Separator } from '@shared/components/ui/Separator';
 import { ToggleGroupItem } from '@shared/components/ui/ToggleGroup';
 import type { DateRange } from 'react-day-picker';
 import { Icons } from '@shared/components/Icons';
+import {
+  useSharedI18n,
+  type SharedTranslationKey
+} from '@shared/components/i18n/SharedI18nProvider';
 
 // Schema — validated on submit, errors display next to each field
-const demoFormSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters'),
-  email: z.email('Invalid email address'),
-  age: z.number({ error: 'Age is required' }).min(18, 'Must be at least 18 years old'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-  phone: z.string().min(10, 'Phone must be at least 10 digits'),
-  website: z.string().url('Invalid URL').or(z.literal('')),
-  bio: z.string().min(10, 'Bio must be at least 10 characters'),
-  country: z.string().min(1, 'Please select a country'),
-  framework: z.string().min(1, 'Please select a framework'),
-  interests: z.array(z.string()).min(1, 'Select at least one interest'),
-  gender: z.string().min(1, 'Please select gender'),
-  newsletter: z.boolean(),
-  rating: z.number().min(0).max(10),
-  birthDate: z.date().optional(),
-  dateRange: z.any().optional(),
-  eventTime: z.string().optional(),
-  favoriteColor: z.string().optional(),
-  otp: z.string().min(6, 'Please enter 6 digits'),
-  formatting: z.array(z.string()).optional(),
-  tags: z.array(z.string()).min(1, 'Add at least one tag'),
-  terms: z.boolean().refine((val) => val === true, 'You must accept the terms'),
-  avatar: z.array(z.any()).optional()
-});
-
-const countryOptions = [
-  { value: 'us', label: 'United States' },
-  { value: 'ca', label: 'Canada' },
-  { value: 'uk', label: 'United Kingdom' },
-  { value: 'au', label: 'Australia' },
-  { value: 'de', label: 'Germany' },
-  { value: 'fr', label: 'France' }
-];
+function createDemoFormSchema(t: (key: SharedTranslationKey) => string) {
+  return z.object({
+    name: z.string().min(2, t('forms.demo.validation.name')),
+    email: z.email(t('forms.demo.validation.email')),
+    age: z
+      .number({ error: t('forms.demo.validation.ageRequired') })
+      .min(18, t('forms.demo.validation.ageMin')),
+    password: z.string().min(8, t('forms.demo.validation.password')),
+    phone: z.string().min(10, t('forms.demo.validation.phone')),
+    website: z.string().url(t('forms.demo.validation.url')).or(z.literal('')),
+    bio: z.string().min(10, t('forms.demo.validation.bio')),
+    country: z.string().min(1, t('forms.demo.validation.country')),
+    framework: z.string().min(1, t('forms.demo.validation.framework')),
+    interests: z.array(z.string()).min(1, t('forms.demo.validation.interests')),
+    gender: z.string().min(1, t('forms.demo.validation.gender')),
+    newsletter: z.boolean(),
+    rating: z.number().min(0).max(10),
+    birthDate: z.date().optional(),
+    dateRange: z.any().optional(),
+    eventTime: z.string().optional(),
+    favoriteColor: z.string().optional(),
+    otp: z.string().min(6, t('forms.demo.validation.otp')),
+    formatting: z.array(z.string()).optional(),
+    tags: z.array(z.string()).min(1, t('forms.demo.validation.tags')),
+    terms: z.boolean().refine((value) => value === true, t('forms.demo.validation.terms')),
+    avatar: z.array(z.any()).optional()
+  });
+}
 
 const frameworkOptions = [
   { value: 'next', label: 'Next.js' },
@@ -55,22 +54,6 @@ const frameworkOptions = [
   { value: 'nuxt', label: 'Nuxt' },
   { value: 'svelte', label: 'SvelteKit' },
   { value: 'angular', label: 'Angular' }
-];
-
-const interestOptions = [
-  { value: 'technology', label: 'Technology' },
-  { value: 'sports', label: 'Sports' },
-  { value: 'music', label: 'Music' },
-  { value: 'travel', label: 'Travel' },
-  { value: 'cooking', label: 'Cooking' },
-  { value: 'reading', label: 'Reading' }
-];
-
-const genderOptions = [
-  { value: 'male', label: 'Male' },
-  { value: 'female', label: 'Female' },
-  { value: 'other', label: 'Other' },
-  { value: 'prefer-not-to-say', label: 'Prefer not to say' }
 ];
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
@@ -112,6 +95,31 @@ type DemoFormValues = {
 };
 
 export default function DemoForm() {
+  const { t } = useSharedI18n();
+  const demoFormSchema = createDemoFormSchema(t);
+  const countryOptions = [
+    { value: 'us', label: t('forms.demo.country.unitedStates') },
+    { value: 'ca', label: t('forms.demo.country.canada') },
+    { value: 'uk', label: t('forms.demo.country.unitedKingdom') },
+    { value: 'au', label: t('forms.demo.country.australia') },
+    { value: 'de', label: t('forms.demo.country.germany') },
+    { value: 'fr', label: t('forms.demo.country.france') }
+  ];
+  const interestOptions = [
+    { value: 'technology', label: t('forms.demo.interest.technology') },
+    { value: 'sports', label: t('forms.demo.interest.sports') },
+    { value: 'music', label: t('forms.demo.interest.music') },
+    { value: 'travel', label: t('forms.demo.interest.travel') },
+    { value: 'cooking', label: t('forms.demo.interest.cooking') },
+    { value: 'reading', label: t('forms.demo.interest.reading') }
+  ];
+  const genderOptions = [
+    { value: 'male', label: t('forms.demo.gender.male') },
+    { value: 'female', label: t('forms.demo.gender.female') },
+    { value: 'other', label: t('forms.demo.gender.other') },
+    { value: 'prefer-not-to-say', label: t('forms.demo.gender.preferNot') }
+  ];
+
   const form = useAppForm({
     defaultValues: {
       name: '',
@@ -141,7 +149,7 @@ export default function DemoForm() {
       onSubmit: demoFormSchema
     },
     onSubmit: () => {
-      alert('Form submitted successfully!');
+      alert(t('forms.demo.success'));
     }
   });
 
@@ -152,10 +160,8 @@ export default function DemoForm() {
     <div className='grid grid-cols-1 gap-6 xl:grid-cols-[1fr_320px]'>
       <Card>
         <CardHeader>
-          <CardTitle className='text-2xl font-bold'>All Form Inputs Demo</CardTitle>
-          <p className='text-muted-foreground'>
-            Every possible form input — built with TanStack Form + shadcn/ui
-          </p>
+          <CardTitle className='text-2xl font-bold'>{t('forms.demo.title')}</CardTitle>
+          <p className='text-muted-foreground'>{t('forms.demo.description')}</p>
         </CardHeader>
         <CardContent>
           <form
@@ -168,13 +174,17 @@ export default function DemoForm() {
             }}
           >
             {/* ─── TEXT INPUTS ─── */}
-            <SectionTitle>Text Inputs</SectionTitle>
+            <SectionTitle>{t('forms.demo.section.text')}</SectionTitle>
 
             <FieldGroup className='grid grid-cols-1 gap-4 md:grid-cols-2'>
               <form.AppField
                 name='name'
                 children={(field) => (
-                  <field.TextField label='Full Name' required placeholder='John Doe' />
+                  <field.TextField
+                    label={t('forms.demo.field.name')}
+                    required
+                    placeholder={t('forms.demo.placeholder.name')}
+                  />
                 )}
               />
 
@@ -187,14 +197,14 @@ export default function DemoForm() {
                     if (!value || value.length < 3) return undefined;
                     await new Promise((r) => setTimeout(r, 500));
                     if (value === 'taken@example.com') {
-                      return { message: 'This email is already registered' };
+                      return { message: t('forms.demo.validation.emailTaken') };
                     }
                     return undefined;
                   }
                 }}
                 children={(field) => (
                   <field.TextField
-                    label='Email'
+                    label={t('forms.demo.field.email')}
                     required
                     type='email'
                     placeholder='john@example.com'
@@ -206,10 +216,10 @@ export default function DemoForm() {
                 name='password'
                 children={(field) => (
                   <field.TextField
-                    label='Password'
+                    label={t('forms.demo.field.password')}
                     required
                     type='password'
-                    placeholder='Min 8 characters'
+                    placeholder={t('forms.demo.placeholder.password')}
                   />
                 )}
               />
@@ -218,7 +228,7 @@ export default function DemoForm() {
                 name='age'
                 children={(field) => (
                   <field.TextField
-                    label='Age'
+                    label={t('forms.demo.field.age')}
                     required
                     type='number'
                     min={18}
@@ -232,7 +242,7 @@ export default function DemoForm() {
                 name='phone'
                 children={(field) => (
                   <field.TextField
-                    label='Phone'
+                    label={t('forms.demo.field.phone')}
                     required
                     type='tel'
                     placeholder='+1 (555) 000-0000'
@@ -243,7 +253,11 @@ export default function DemoForm() {
               <form.AppField
                 name='website'
                 children={(field) => (
-                  <field.TextField label='Website' type='url' placeholder='https://example.com' />
+                  <field.TextField
+                    label={t('forms.demo.field.website')}
+                    type='url'
+                    placeholder='https://example.com'
+                  />
                 )}
               />
             </FieldGroup>
@@ -253,9 +267,9 @@ export default function DemoForm() {
               name='bio'
               children={(field) => (
                 <field.TextareaField
-                  label='Bio'
+                  label={t('forms.demo.field.bio')}
                   required
-                  placeholder='Tell us about yourself...'
+                  placeholder={t('forms.demo.placeholder.bio')}
                   maxLength={500}
                   rows={4}
                   showCount
@@ -264,17 +278,17 @@ export default function DemoForm() {
             />
 
             {/* ─── SELECT & COMBOBOX ─── */}
-            <SectionTitle>Select & Combobox</SectionTitle>
+            <SectionTitle>{t('forms.demo.section.select')}</SectionTitle>
 
             <FieldGroup className='grid grid-cols-1 gap-4 md:grid-cols-2'>
               <form.AppField
                 name='country'
                 children={(field) => (
                   <field.SelectField
-                    label='Country'
+                    label={t('forms.demo.field.country')}
                     required
                     options={countryOptions}
-                    placeholder='Select your country'
+                    placeholder={t('forms.demo.placeholder.country')}
                   />
                 )}
               />
@@ -283,27 +297,27 @@ export default function DemoForm() {
                 name='framework'
                 children={(field) => (
                   <field.ComboboxField
-                    label='Framework'
+                    label={t('forms.demo.field.framework')}
                     required
-                    description='Searchable dropdown'
+                    description={t('forms.demo.description.searchable')}
                     options={frameworkOptions}
-                    placeholder='Search frameworks...'
+                    placeholder={t('forms.demo.placeholder.framework')}
                   />
                 )}
               />
             </FieldGroup>
 
             {/* ─── CHECKBOX & RADIO ─── */}
-            <SectionTitle>Checkbox & Radio</SectionTitle>
+            <SectionTitle>{t('forms.demo.section.checkbox')}</SectionTitle>
 
             <form.AppField
               name='interests'
               mode='array'
               children={(field) => (
                 <field.CheckboxGroupField
-                  label='Interests'
+                  label={t('forms.demo.field.interests')}
                   required
-                  description='Select all that apply'
+                  description={t('forms.demo.description.selectAll')}
                   options={interestOptions}
                   className='grid grid-cols-2 gap-3 md:grid-cols-3'
                 />
@@ -322,19 +336,23 @@ export default function DemoForm() {
             <form.AppField
               name='gender'
               children={(field) => (
-                <field.RadioGroupField label='Gender' required options={genderOptions} />
+                <field.RadioGroupField
+                  label={t('forms.demo.field.gender')}
+                  required
+                  options={genderOptions}
+                />
               )}
             />
 
             {/* ─── TOGGLE & SWITCH ─── */}
-            <SectionTitle>Toggle & Switch</SectionTitle>
+            <SectionTitle>{t('forms.demo.section.toggle')}</SectionTitle>
 
             <form.AppField
               name='newsletter'
               children={(field) => (
                 <field.SwitchField
-                  label='Subscribe to Newsletter'
-                  description='Receive updates about new features and products'
+                  label={t('forms.demo.field.newsletter')}
+                  description={t('forms.demo.description.newsletter')}
                 />
               )}
             />
@@ -344,16 +362,16 @@ export default function DemoForm() {
               mode='array'
               children={(field) => (
                 <field.ToggleGroupField
-                  label='Text Formatting'
-                  description='Multi-select toggle group'
+                  label={t('forms.demo.field.formatting')}
+                  description={t('forms.demo.description.formatting')}
                 >
-                  <ToggleGroupItem value='bold' aria-label='Bold'>
+                  <ToggleGroupItem value='bold' aria-label={t('forms.demo.format.bold')}>
                     <Icons.bold className='h-4 w-4' />
                   </ToggleGroupItem>
-                  <ToggleGroupItem value='italic' aria-label='Italic'>
+                  <ToggleGroupItem value='italic' aria-label={t('forms.demo.format.italic')}>
                     <Icons.italic className='h-4 w-4' />
                   </ToggleGroupItem>
-                  <ToggleGroupItem value='underline' aria-label='Underline'>
+                  <ToggleGroupItem value='underline' aria-label={t('forms.demo.format.underline')}>
                     <Icons.underline className='h-4 w-4' />
                   </ToggleGroupItem>
                 </field.ToggleGroupField>
@@ -363,19 +381,19 @@ export default function DemoForm() {
             <form.AppField
               name='terms'
               children={(field) => (
-                <field.CheckboxField label='I agree to the Terms and Conditions' required />
+                <field.CheckboxField label={t('forms.demo.field.terms')} required />
               )}
             />
 
             {/* ─── SLIDER ─── */}
-            <SectionTitle>Slider</SectionTitle>
+            <SectionTitle>{t('forms.demo.section.slider')}</SectionTitle>
 
             <form.AppField
               name='rating'
               children={(field) => (
                 <field.SliderField
-                  label='Overall Rating'
-                  description='Rate your experience (0-10)'
+                  label={t('forms.demo.field.rating')}
+                  description={t('forms.demo.description.rating')}
                   min={0}
                   max={10}
                   step={0.5}
@@ -384,14 +402,14 @@ export default function DemoForm() {
             />
 
             {/* ─── DATE & TIME ─── */}
-            <SectionTitle>Date & Time</SectionTitle>
+            <SectionTitle>{t('forms.demo.section.dateTime')}</SectionTitle>
 
             <FieldGroup className='grid grid-cols-1 gap-4 md:grid-cols-2'>
               <form.AppField
                 name='birthDate'
                 children={(field) => (
                   <field.DatePickerField
-                    label='Birth Date'
+                    label={t('forms.demo.field.birthDate')}
                     disabledDates={(date) => date > new Date()}
                   />
                 )}
@@ -399,26 +417,28 @@ export default function DemoForm() {
 
               <form.AppField
                 name='eventTime'
-                children={(field) => <field.TextField label='Event Time' type='time' />}
+                children={(field) => (
+                  <field.TextField label={t('forms.demo.field.eventTime')} type='time' />
+                )}
               />
             </FieldGroup>
 
             <form.AppField
               name='dateRange'
-              children={(field) => <field.DateRangeField label='Date Range' />}
+              children={(field) => <field.DateRangeField label={t('forms.demo.field.dateRange')} />}
             />
 
             {/* ─── SPECIAL INPUTS ─── */}
-            <SectionTitle>Special Inputs</SectionTitle>
+            <SectionTitle>{t('forms.demo.section.special')}</SectionTitle>
 
             <FieldGroup className='grid grid-cols-1 gap-4 md:grid-cols-2'>
               <form.AppField
                 name='otp'
                 children={(field) => (
                   <field.OtpField
-                    label='Verification Code'
+                    label={t('forms.demo.field.otp')}
                     required
-                    description='6-digit OTP input'
+                    description={t('forms.demo.description.otp')}
                   />
                 )}
               />
@@ -427,8 +447,8 @@ export default function DemoForm() {
                 name='favoriteColor'
                 children={(field) => (
                   <field.ColorField
-                    label='Favorite Color'
-                    description='Native color picker with hex'
+                    label={t('forms.demo.field.favoriteColor')}
+                    description={t('forms.demo.description.color')}
                   />
                 )}
               />
@@ -439,22 +459,22 @@ export default function DemoForm() {
               mode='array'
               children={(field) => (
                 <field.TagsField
-                  label='Tags'
+                  label={t('forms.demo.field.tags')}
                   required
-                  description='Press Enter or click Add to create tags'
+                  description={t('forms.demo.description.tags')}
                 />
               )}
             />
 
             {/* ─── FILE UPLOAD ─── */}
-            <SectionTitle>File Upload</SectionTitle>
+            <SectionTitle>{t('forms.demo.section.file')}</SectionTitle>
 
             <form.AppField
               name='avatar'
               children={(field) => (
                 <field.FileUploadField
-                  label='Profile Picture'
-                  description='Drag & drop or click to upload (max 5MB)'
+                  label={t('forms.demo.field.avatar')}
+                  description={t('forms.demo.description.avatar')}
                   maxSize={5000000}
                   maxFiles={1}
                 />
@@ -470,10 +490,12 @@ export default function DemoForm() {
                 onClick={() => form.reset()}
                 className='flex-1'
               >
-                Reset
+                {t('forms.action.reset')}
               </Button>
               <form.AppForm>
-                <form.SubmitButton className='flex-1'>Submit Form</form.SubmitButton>
+                <form.SubmitButton className='flex-1'>
+                  {t('forms.demo.action.submit')}
+                </form.SubmitButton>
               </form.AppForm>
             </div>
           </form>
@@ -484,7 +506,7 @@ export default function DemoForm() {
       <div className='xl:sticky xl:top-16 xl:self-start'>
         <Card>
           <CardHeader>
-            <CardTitle>Form Data Preview</CardTitle>
+            <CardTitle>{t('forms.demo.preview')}</CardTitle>
           </CardHeader>
           <CardContent>
             <pre className='bg-muted max-h-[calc(100vh-8rem)] overflow-auto rounded-lg p-4 text-xs'>

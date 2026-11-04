@@ -26,6 +26,7 @@ export function UserNav({ variant = 'sidebar' }: { variant?: 'sidebar' | 'header
         <SidebarMenuButton
           render={<Link href='/login' aria-label={t('auth.signIn')} />}
           tooltip={t('auth.signIn')}
+          className='text-[15px]'
         >
           <Icons.login />
           <span>{t('auth.signIn')}</span>

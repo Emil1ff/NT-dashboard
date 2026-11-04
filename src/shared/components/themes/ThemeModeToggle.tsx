@@ -8,9 +8,11 @@ import { Button } from '@shared/components/ui/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared/components/ui/Tooltip';
 import { Kbd } from '@shared/components/ui/Kbd';
 import { startThemeTransition } from '@shared/lib/themeTransition';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 export function ThemeModeToggle() {
   const { setTheme, resolvedTheme } = useTheme();
+  const { t } = useSharedI18n();
 
   const handleThemeToggle = React.useCallback(
     (e?: React.MouseEvent) => {
@@ -51,15 +53,15 @@ export function ThemeModeToggle() {
             size='icon'
             className='group/toggle size-8 rounded-lg transition-[background-color,color] duration-200 motion-reduce:transition-none'
             onClick={handleThemeToggle}
-            aria-label='Toggle theme'
+            aria-label={t('theme.toggle')}
           />
         }
       >
         <Icons.brightness aria-hidden='true' />
-        <span className='sr-only'>Toggle theme</span>
+        <span className='sr-only'>{t('theme.toggle')}</span>
       </TooltipTrigger>
       <TooltipContent>
-        Toggle theme <Kbd>⌘⇧D</Kbd> <Kbd>D D</Kbd>
+        {t('theme.toggle')} <Kbd>⌘⇧D</Kbd> <Kbd>D D</Kbd>
       </TooltipContent>
     </Tooltip>
   );

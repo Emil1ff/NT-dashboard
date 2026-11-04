@@ -110,7 +110,7 @@ export default function AppSidebar() {
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('nav.search')}
           aria-label={t('nav.searchLabel')}
-          className='group-data-[collapsible=icon]:hidden'
+          className='text-[15px] group-data-[collapsible=icon]:hidden md:text-[15px]'
         />
       </SidebarHeader>
 
@@ -129,7 +129,7 @@ export default function AppSidebar() {
         ) : (
           filteredGroups.map((group) => (
             <SidebarGroup key={group.label}>
-              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+              <SidebarGroupLabel className='text-[13px]'>{group.label}</SidebarGroupLabel>
               <SidebarMenu>
                 {group.items.map((item) => {
                   const Icon = item.icon ? Icons[item.icon] : Icons.circle;
@@ -145,6 +145,7 @@ export default function AppSidebar() {
                           render={<Link href={item.url} aria-label={item.title} />}
                           tooltip={item.title}
                           isActive={sectionIsActive}
+                          className='text-[15px]'
                         >
                           <Icon />
                           <span>{item.title}</span>
@@ -169,7 +170,7 @@ export default function AppSidebar() {
                           <SidebarMenuButton
                             tooltip={item.title}
                             isActive={sectionIsActive}
-                            className='group/collapsible transition-[background-color,color] duration-200 ease-out motion-reduce:transition-none'
+                            className='group/collapsible text-[15px] transition-[background-color,color] duration-200 ease-out motion-reduce:transition-none'
                           />
                         }
                       >

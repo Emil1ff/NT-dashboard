@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/catalog/measurement-units';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function CatalogMeasurementUnitsPage() {
   return <BusinessModuleRoute route={route} />;

@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/accounting/order-sales';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function AccountingOrderSalesPage() {
   return <BusinessModuleRoute route={route} />;

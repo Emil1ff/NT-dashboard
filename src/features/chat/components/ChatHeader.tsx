@@ -4,6 +4,7 @@ import { Icons } from '@shared/components/Icons';
 import { Avatar, AvatarFallback } from '@shared/components/ui/Avatar';
 import { Button } from '@shared/components/ui/Button';
 import { cn } from '@shared/lib/utils';
+import { useI18n } from '@core/i18n/I18nProvider';
 import type { Conversation } from '../utils/chatTypes';
 
 const statusDotColor = {
@@ -16,6 +17,8 @@ interface ChatHeaderProps {
 }
 
 export function ChatHeader({ conversation }: ChatHeaderProps) {
+  const { t } = useI18n();
+
   return (
     <header className='flex flex-wrap items-center justify-between gap-3 sm:gap-4'>
       <div className='flex items-center gap-2 sm:gap-3'>
@@ -30,12 +33,16 @@ export function ChatHeader({ conversation }: ChatHeaderProps) {
               'border-background absolute right-0 bottom-0 inline-flex h-3 w-3 rounded-full border-2 sm:h-3.5 sm:w-3.5',
               statusDotColor[conversation.status]
             )}
-            aria-label={conversation.status === 'online' ? 'Online' : 'Offline'}
+            aria-label={t(
+              conversation.status === 'online' ? 'chat.status.online' : 'chat.status.offline'
+            )}
           />
         </div>
         <div>
-          <p className='text-foreground text-sm font-semibold sm:text-base'>{conversation.name}</p>
-          <p className='text-muted-foreground text-xs sm:text-sm'>{conversation.title}</p>
+          <p className='text-foreground text-sm font-semibold sm:text-base'>
+            {t(conversation.nameKey)}
+          </p>
+          <p className='text-muted-foreground text-xs sm:text-sm'>{t(conversation.titleKey)}</p>
         </div>
       </div>
 
@@ -45,7 +52,7 @@ export function ChatHeader({ conversation }: ChatHeaderProps) {
           variant='ghost'
           size='icon'
           className='border-border/40 bg-background/60 text-muted-foreground hover:bg-muted/60 focus-visible:ring-primary/40 focus-visible:ring-offset-background size-8 rounded-full border transition focus-visible:ring-2 focus-visible:ring-offset-2 sm:size-10'
-          aria-label='Start audio call'
+          aria-label={t('chat.startAudioCall')}
         >
           <Icons.phone className='h-3.5 w-3.5 sm:h-4 sm:w-4' />
         </Button>
@@ -54,7 +61,7 @@ export function ChatHeader({ conversation }: ChatHeaderProps) {
           variant='ghost'
           size='icon'
           className='border-border/40 bg-background/60 text-muted-foreground hover:bg-muted/60 focus-visible:ring-primary/40 focus-visible:ring-offset-background size-8 rounded-full border transition focus-visible:ring-2 focus-visible:ring-offset-2 sm:size-10'
-          aria-label='Start video call'
+          aria-label={t('chat.startVideoCall')}
         >
           <Icons.video className='h-3.5 w-3.5 sm:h-4 sm:w-4' />
         </Button>
@@ -63,7 +70,7 @@ export function ChatHeader({ conversation }: ChatHeaderProps) {
           variant='ghost'
           size='icon'
           className='border-border/40 bg-background/60 text-muted-foreground hover:bg-muted/60 focus-visible:ring-primary/40 focus-visible:ring-offset-background size-8 rounded-full border transition focus-visible:ring-2 focus-visible:ring-offset-2 sm:size-10'
-          aria-label='Open conversation menu'
+          aria-label={t('chat.openMenu')}
         >
           <Icons.ellipsis className='h-3.5 w-3.5 sm:h-4 sm:w-4' />
         </Button>

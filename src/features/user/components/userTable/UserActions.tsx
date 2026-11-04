@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { UserDetailDialog } from './UserDetailDialog';
+import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import {
   closeUserDelete,
@@ -13,7 +13,6 @@ import {
   selectSelectedUser,
   selectUserDeleteStatus
 } from '@core/store/slices/userSlice';
-import type { User } from '@services/api/user/userTypes';
 import { Icons } from '@shared/components/Icons';
 import {
   AlertDialog,
@@ -34,8 +33,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
+import type { User } from '@services/api/user/userTypes';
 import { toast } from 'sonner';
 import { UserFormSheet } from '../UserFormSheet';
+import { UserDetailDialog } from './UserDetailDialog';
 
 interface CellActionProps {
   data: User;
@@ -43,6 +44,7 @@ interface CellActionProps {
 
 export function CellAction({ data }: CellActionProps) {
   const dispatch = useAppDispatch();
+  const { t } = useI18n();
   const [detailOpen, setDetailOpen] = useState(false);
   const deleteUserId = useAppSelector(selectDeleteUserId);
   const selectedUser = useAppSelector(selectSelectedUser);
@@ -50,13 +52,14 @@ export function CellAction({ data }: CellActionProps) {
   const isDeleteOpen = deleteUserId === data.id;
   const isEditOpen = selectedUser?.id === data.id;
   const isDeleting = isDeleteOpen && deleteStatus === 'loading';
+  const fullName = `${data.first_name} ${data.last_name}`.trim();
 
   async function handleDelete() {
     try {
       await dispatch(deleteUser(data.id)).unwrap();
-      toast.success('İstifadəçi silindi');
+      toast.success(t('user.deleted'));
     } catch {
-      toast.error('İstifadəçi silinmədi');
+      toast.error(t('user.deleteError'));
     }
   }
 
@@ -71,14 +74,13 @@ export function CellAction({ data }: CellActionProps) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>İstifadəçini sil?</AlertDialogTitle>
+            <AlertDialogTitle>{t('user.delete.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {data.first_name} {data.last_name} istifadəçisini silmək istədiyinizə əminsiniz? Bu
-              əməliyyatı geri qaytarmaq mümkün deyil.
+              {t('user.delete.description', { name: fullName })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Ləğv et</AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeleting}>{t('customer.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               variant='destructive'
               disabled={isDeleting}
@@ -87,7 +89,7 @@ export function CellAction({ data }: CellActionProps) {
                 void handleDelete();
               }}
             >
-              {isDeleting ? 'Silinir...' : 'Sil'}
+              {isDeleting ? t('user.deleting') : t('customer.actions.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -103,23 +105,25 @@ export function CellAction({ data }: CellActionProps) {
         <DropdownMenuTrigger
           render={<Button variant='outline' size='icon' className='shadow-xs' />}
         >
-          <span className='sr-only'>Fəaliyyət menyusu</span>
-          <Icons.ellipsis className='h-4 w-4' />
+          <span className='sr-only'>{t('customer.actions.openMenu')}</span>
+          <Icons.ellipsis className='h-4 w-4' aria-hidden='true' />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end'>
           <DropdownMenuGroup>
-            <DropdownMenuLabel>Fəaliyyət</DropdownMenuLabel>
+            <DropdownMenuLabel>{t('customer.actions.title')}</DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuGroup>
             <DropdownMenuItem onClick={() => setDetailOpen(true)}>
-              <Icons.eye className='mr-2 h-4 w-4' />
-              Göstər
+              <Icons.eye className='mr-2 h-4 w-4' aria-hidden='true' />
+              {t('customer.actions.view')}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => dispatch(openEditUser(data))}>
-              <Icons.edit className='mr-2 h-4 w-4' /> Redaktə et
+              <Icons.edit className='mr-2 h-4 w-4' aria-hidden='true' />
+              {t('customer.actions.edit')}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => dispatch(openUserDelete(data.id))}>
-              <Icons.trash className='mr-2 h-4 w-4' /> Sil
+              <Icons.trash className='mr-2 h-4 w-4' aria-hidden='true' />
+              {t('customer.actions.delete')}
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>

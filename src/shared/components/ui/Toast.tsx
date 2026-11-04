@@ -5,6 +5,7 @@ import { Toast as ToastPrimitive } from '@base-ui/react/toast';
 
 import { cn } from '@shared/lib/utils';
 import { Button } from '@shared/components/ui/Button';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 import {
   IconX,
   IconCircleCheck,
@@ -118,10 +119,12 @@ function ToastClose({
   render = <Button variant='ghost' size='icon-sm' />,
   ...props
 }: ToastPrimitive.Close.Props) {
+  const { t } = useSharedI18n();
+
   return (
     <ToastPrimitive.Close
       data-slot='toast-close'
-      aria-label='Close toast'
+      aria-label={t('common.close')}
       render={render}
       className={cn(
         "relative shrink-0 text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:text-foreground",

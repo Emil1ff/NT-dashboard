@@ -6,11 +6,13 @@ import PageContainer from '@core/layout/PageContainer';
 import { Input } from '@shared/components/ui/Input';
 import { buttonVariants } from '@shared/components/ui/Button';
 import Link from 'next/link';
+import { useI18n } from '@core/i18n/I18nProvider';
 
 const TABLER_ICONS_URL = 'https://tabler.io/icons';
 
 export default function IconsViewPage() {
   const [search, setSearch] = useState('');
+  const { t } = useI18n();
 
   const iconEntries = Object.entries(Icons).filter(([name]) =>
     name.toLowerCase().includes(search.toLowerCase())
@@ -18,7 +20,7 @@ export default function IconsViewPage() {
 
   return (
     <PageContainer
-      pageTitle='Icons'
+      pageTitle={t('icons.title')}
       pageHeaderAction={
         <Link
           href={TABLER_ICONS_URL}
@@ -27,13 +29,13 @@ export default function IconsViewPage() {
           className={buttonVariants({ variant: 'outline' })}
         >
           <Icons.externalLink className='mr-2 h-4 w-4' />
-          <span className='hidden sm:inline'>Browse</span> Tabler Icons
+          <span className='hidden sm:inline'>{t('icons.browse')}</span> Tabler Icons
         </Link>
       }
     >
       <div className='space-y-4'>
         <Input
-          placeholder='Search icons...'
+          placeholder={t('icons.search')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className='max-w-sm'
@@ -51,7 +53,7 @@ export default function IconsViewPage() {
         </div>
         {iconEntries.length === 0 && (
           <p className='text-muted-foreground py-8 text-center'>
-            No icons found matching &quot;{search}&quot;
+            {t('icons.noResults', { search })}
           </p>
         )}
       </div>

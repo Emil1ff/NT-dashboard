@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 import { getCopyrightYear } from '@features/auth/utils/getCopyrightYear';
 import styles from './loginExperience.module.css';
+import { useI18n } from '@core/i18n/I18nProvider';
 
 export function LoginCopyright({ initialYear }: { initialYear: number }) {
   const [year, setYear] = useState(initialYear);
+  const { t } = useI18n();
 
   useEffect(() => {
     function updateYear() {
@@ -22,10 +24,10 @@ export function LoginCopyright({ initialYear }: { initialYear: number }) {
 
   return (
     <footer className={styles.copyright}>
-      <span>© {year} Bütün hüquqlar qorunur</span>
+      <span>{t('auth.copyright', { year })}</span>
       {' | '}
       <span>
-        Dizayn və Hazırlayan:{' '}
+        {t('auth.designedBy')}:{' '}
         <a href='https://mibs.az/' target='_blank' rel='noopener noreferrer'>
           MİB Solution
         </a>

@@ -3,10 +3,12 @@
 import { Field, FieldDescription, FieldLabel } from '@shared/components/ui/Field';
 import { Input } from '@shared/components/ui/Input';
 import { useFieldContext, type BaseFieldProps } from '@shared/lib/formContext';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 /** Native color picker with a hex text input beside it. */
 export function ColorField({ label, description }: Omit<BaseFieldProps, 'required'>) {
   const field = useFieldContext<string>();
+  const { t } = useSharedI18n();
 
   return (
     <Field>
@@ -25,7 +27,7 @@ export function ColorField({ label, description }: Omit<BaseFieldProps, 'require
           onChange={(e) => field.handleChange(e.target.value)}
           className='w-28 font-mono'
           placeholder='#000000'
-          aria-label={`${label} hex value`}
+          aria-label={t('form.hexValue', { label })}
         />
       </div>
       {description && <FieldDescription>{description}</FieldDescription>}

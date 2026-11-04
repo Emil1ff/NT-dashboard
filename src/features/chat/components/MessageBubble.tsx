@@ -4,15 +4,21 @@ import { Icons } from '@shared/components/Icons';
 import { motion, useReducedMotion } from 'motion/react';
 import { cn } from '@shared/lib/utils';
 import { FilePreview } from '@shared/components/ui/FilePreview';
+import { useI18n } from '@core/i18n/I18nProvider';
 import type { Message } from '../utils/chatTypes';
+import { getMessageAuthor, getMessageText, getMessageTimestamp } from '../utils/chatText';
 
 interface MessageBubbleProps {
   message: Message;
 }
 
 export function MessageBubble({ message }: MessageBubbleProps) {
+  const { t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
   const isUser = message.sender === 'user';
+  const author = getMessageAuthor(message, t);
+  const text = getMessageText(message, t);
+  const timestamp = getMessageTimestamp(message, t);
 
   return (
     <motion.div
@@ -22,7 +28,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
       transition={{ duration: 0.28, ease: 'easeOut' }}
       className='flex flex-col gap-1'
       role='group'
-      aria-label={message.author + ' at ' + message.timestamp}
+      aria-label={t('chat.messageAt', { author, time: timestamp })}
     >
       <div
         className={cn(
@@ -38,16 +44,16 @@ export function MessageBubble({ message }: MessageBubbleProps) {
             isUser ? 'text-primary-foreground/80' : 'text-foreground/80'
           )}
         >
-          {message.author}
+          {author}
         </p>
-        {message.text && (
+        {text && (
           <p
             className={cn(
               'mt-1 text-[0.875rem] sm:text-[0.95rem]',
               isUser ? 'text-primary-foreground/90' : 'text-foreground/90'
             )}
           >
-            {message.text}
+            {text}
           </p>
         )}
         {message.attachments && message.attachments.length > 0 && (
@@ -63,7 +69,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
         )}
         <div className='mt-2 flex items-center justify-end gap-1.5 text-[0.65rem] sm:mt-3 sm:gap-2 sm:text-[0.7rem]'>
           <span className={cn('text-muted-foreground', isUser && 'text-primary-foreground/80')}>
-            {message.timestamp}
+            {timestamp}
           </span>
           {isUser && (
             <Icons.checks

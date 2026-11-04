@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { v4 as uuid } from 'uuid';
+import type { TranslationKey } from '@core/i18n/i18n';
 // import { persist } from 'zustand/middleware';
 
 export type Priority = 'low' | 'medium' | 'high';
@@ -7,6 +8,7 @@ export type Priority = 'low' | 'medium' | 'high';
 export type Task = {
   id: string;
   title: string;
+  titleKey?: TranslationKey;
   priority: Priority;
   description?: string;
   assignee?: string;
@@ -23,28 +25,32 @@ const initialColumns: Record<string, Task[]> = {
   backlog: [
     {
       id: '1',
-      title: 'Migrate to Stripe billing API',
+      title: '',
+      titleKey: 'kanban.mock.migrateStripe',
       priority: 'high',
       assignee: 'Sarah Chen',
       dueDate: '2026-04-08'
     },
     {
       id: '2',
-      title: 'Add CSV export to reports',
+      title: '',
+      titleKey: 'kanban.mock.addCsvExport',
       priority: 'medium',
       assignee: 'Marcus Rivera',
       dueDate: '2026-04-12'
     },
     {
       id: '3',
-      title: 'Update onboarding flow copy',
+      title: '',
+      titleKey: 'kanban.mock.updateOnboarding',
       priority: 'low',
       assignee: 'Priya Sharma',
       dueDate: '2026-04-15'
     },
     {
       id: '9',
-      title: 'Audit RBAC permissions',
+      title: '',
+      titleKey: 'kanban.mock.auditPermissions',
       priority: 'medium',
       assignee: 'Jordan Kim',
       dueDate: '2026-04-10'
@@ -53,21 +59,24 @@ const initialColumns: Record<string, Task[]> = {
   inProgress: [
     {
       id: '4',
-      title: 'Refactor notification service',
+      title: '',
+      titleKey: 'kanban.mock.refactorNotifications',
       priority: 'high',
       assignee: 'Alex Turner',
       dueDate: '2026-04-03'
     },
     {
       id: '5',
-      title: 'Build team invitation flow',
+      title: '',
+      titleKey: 'kanban.mock.buildInvitations',
       priority: 'medium',
       assignee: 'Emily Nakamura',
       dueDate: '2026-04-06'
     },
     {
       id: '10',
-      title: 'Fix timezone handling in scheduler',
+      title: '',
+      titleKey: 'kanban.mock.fixTimezone',
       priority: 'high',
       assignee: 'Sarah Chen',
       dueDate: '2026-04-04'
@@ -76,21 +85,24 @@ const initialColumns: Record<string, Task[]> = {
   done: [
     {
       id: '6',
-      title: 'SSO integration with Okta',
+      title: '',
+      titleKey: 'kanban.mock.oktaSso',
       priority: 'high',
       assignee: 'Jordan Kim',
       dueDate: '2026-03-22'
     },
     {
       id: '7',
-      title: 'Dashboard analytics charts',
+      title: '',
+      titleKey: 'kanban.mock.analyticsCharts',
       priority: 'medium',
       assignee: 'Marcus Rivera',
       dueDate: '2026-03-20'
     },
     {
       id: '8',
-      title: 'Webhook retry mechanism',
+      title: '',
+      titleKey: 'kanban.mock.webhookRetry',
       priority: 'low',
       assignee: 'Alex Turner',
       dueDate: '2026-03-18'

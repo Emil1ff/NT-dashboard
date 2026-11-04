@@ -1,21 +1,22 @@
 'use client';
 
+import * as React from 'react';
 import { Button } from '@shared/components/ui/Button';
 import { Calendar } from '@shared/components/ui/Calendar';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@shared/components/ui/Field';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/components/ui/Popover';
 import { Icons } from '@shared/components/Icons';
 import { cn } from '@shared/lib/utils';
-import { format } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
 import { useFieldContext, useFieldInvalid, type BaseFieldProps } from '@shared/lib/formContext';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 /** Single date — Popover + Calendar per the shadcn date-picker pattern. */
 export function DatePickerField({
   label,
   description,
   required,
-  placeholder = 'Pick a date',
+  placeholder,
   disabledDates
 }: BaseFieldProps & {
   placeholder?: string;
@@ -23,6 +24,11 @@ export function DatePickerField({
 }) {
   const field = useFieldContext<Date | undefined>();
   const isInvalid = useFieldInvalid();
+  const { locale, t } = useSharedI18n();
+  const dateFormatter = React.useMemo(
+    () => new Intl.DateTimeFormat(locale, { dateStyle: 'long' }),
+    [locale]
+  );
 
   return (
     <Field data-invalid={isInvalid}>
@@ -46,7 +52,11 @@ export function DatePickerField({
           }
         >
           <Icons.calendar className='mr-2 h-4 w-4' />
-          {field.state.value ? format(field.state.value, 'PPP') : <span>{placeholder}</span>}
+          {field.state.value ? (
+            dateFormatter.format(field.state.value)
+          ) : (
+            <span>{placeholder ?? t('form.pickDate')}</span>
+          )}
         </PopoverTrigger>
         <PopoverContent className='w-auto p-0' align='start'>
           <Calendar
@@ -69,11 +79,16 @@ export function DateRangeField({
   label,
   description,
   required,
-  placeholder = 'Pick a date range'
+  placeholder
 }: BaseFieldProps & { placeholder?: string }) {
   const field = useFieldContext<DateRange | undefined>();
   const isInvalid = useFieldInvalid();
   const range = field.state.value;
+  const { locale, t } = useSharedI18n();
+  const dateFormatter = React.useMemo(
+    () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }),
+    [locale]
+  );
 
   return (
     <Field data-invalid={isInvalid}>
@@ -100,13 +115,13 @@ export function DateRangeField({
           {range?.from ? (
             range.to ? (
               <>
-                {format(range.from, 'LLL dd, y')} - {format(range.to, 'LLL dd, y')}
+                {dateFormatter.format(range.from)} - {dateFormatter.format(range.to)}
               </>
             ) : (
-              format(range.from, 'LLL dd, y')
+              dateFormatter.format(range.from)
             )
           ) : (
-            <span>{placeholder}</span>
+            <span>{placeholder ?? t('form.pickDateRange')}</span>
           )}
         </PopoverTrigger>
         <PopoverContent className='w-auto p-0' align='start'>

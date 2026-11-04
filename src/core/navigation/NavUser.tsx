@@ -87,11 +87,25 @@ export function NavUser({ user, variant = 'sidebar' }: NavUserProps) {
           className={
             isHeader
               ? 'hidden min-w-0 text-left leading-tight md:grid'
-              : 'grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden'
+              : 'grid min-w-0 flex-1 text-left text-[15px] leading-tight group-data-[collapsible=icon]:hidden'
           }
         >
-          <span className='max-w-36 truncate text-sm font-semibold'>{user.name}</span>
-          <span className='text-muted-foreground mt-0.5 truncate text-xs'>
+          <span
+            className={
+              isHeader
+                ? 'max-w-36 truncate text-sm font-semibold'
+                : 'max-w-36 truncate text-[15px] font-semibold'
+            }
+          >
+            {user.name}
+          </span>
+          <span
+            className={
+              isHeader
+                ? 'text-muted-foreground mt-0.5 truncate text-xs'
+                : 'text-muted-foreground mt-0.5 truncate text-[13px]'
+            }
+          >
             {t(user.isDemo ? 'auth.demoAccount' : 'auth.signedIn')}
           </span>
         </span>

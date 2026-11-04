@@ -32,29 +32,30 @@ import {
   CardTitle
 } from '@shared/components/ui/Card';
 import { Icons } from '@shared/components/Icons';
+import { useI18n } from '@core/i18n/I18nProvider';
+import type { TranslationKey } from '@core/i18n/i18n';
 
 // ---------------------------------------------------------------------------
 // Schemas
 // ---------------------------------------------------------------------------
 
-const sheetFormSchema = z.object({
-  name: z.string().min(2, 'Product name must be at least 2 characters'),
-  category: z.string().min(1, 'Please select a category'),
-  price: z.number({ error: 'Price is required' }).min(0.01, 'Price must be greater than 0'),
-  description: z.string().min(10, 'Description must be at least 10 characters')
-});
+function createSheetFormSchema(t: (key: TranslationKey) => string) {
+  return z.object({
+    name: z.string().min(2, t('product.validation.name')),
+    category: z.string().min(1, t('product.validation.category')),
+    price: z
+      .number({ error: t('product.validation.price') })
+      .min(0.01, t('product.validation.price')),
+    description: z.string().min(10, t('product.validation.description'))
+  });
+}
 
-const dialogFormSchema = z.object({
-  rating: z.number().min(0).max(10),
-  feedback: z.string().min(5, 'Feedback must be at least 5 characters')
-});
-
-const categoryOptions = [
-  { value: 'beauty', label: 'Beauty Products' },
-  { value: 'electronics', label: 'Electronics' },
-  { value: 'home', label: 'Home & Garden' },
-  { value: 'sports', label: 'Sports & Outdoors' }
-];
+function createDialogFormSchema(t: (key: TranslationKey) => string) {
+  return z.object({
+    rating: z.number().min(0).max(10),
+    feedback: z.string().min(5, t('forms.validation.feedback'))
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Sheet Form
@@ -62,6 +63,14 @@ const categoryOptions = [
 
 function SheetFormSection() {
   const [open, setOpen] = useState(false);
+  const { t } = useI18n();
+  const sheetFormSchema = createSheetFormSchema(t);
+  const categoryOptions = [
+    { value: 'beauty', label: t('product.category.beautyProducts') },
+    { value: 'electronics', label: t('product.category.electronics') },
+    { value: 'home', label: t('forms.category.homeGarden') },
+    { value: 'sports', label: t('forms.category.sportsOutdoors') }
+  ];
 
   const form = useAppForm({
     defaultValues: {
@@ -74,8 +83,8 @@ function SheetFormSection() {
       onSubmit: sheetFormSchema
     },
     onSubmit: ({ value }) => {
-      toast.success('Product created successfully!', {
-        description: `${value.name} has been added.`
+      toast.success(t('product.created'), {
+        description: t('forms.product.createdDescription', { name: value.name })
       });
       setOpen(false);
       form.reset();
@@ -85,25 +94,19 @@ function SheetFormSection() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Sheet Form</CardTitle>
-        <CardDescription>
-          A product creation form inside a Sheet. The submit button lives in the SheetFooter,
-          outside the form element, connected via the HTML{' '}
-          <code className='bg-muted rounded px-1 text-sm'>form</code> attribute.
-        </CardDescription>
+        <CardTitle>{t('forms.sheet.title')}</CardTitle>
+        <CardDescription>{t('forms.sheet.description')}</CardDescription>
       </CardHeader>
       <CardContent>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger render={<Button />}>
             <Icons.add className='mr-2 h-4 w-4' />
-            Add Product
+            {t('product.action.add')}
           </SheetTrigger>
           <SheetContent className='flex flex-col'>
             <SheetHeader>
-              <SheetTitle>New Product</SheetTitle>
-              <SheetDescription>
-                Fill in the details below to create a new product.
-              </SheetDescription>
+              <SheetTitle>{t('product.form.createTitle')}</SheetTitle>
+              <SheetDescription>{t('forms.product.createDescription')}</SheetDescription>
             </SheetHeader>
 
             <form
@@ -119,9 +122,9 @@ function SheetFormSection() {
                   name='name'
                   children={(field) => (
                     <field.TextField
-                      label='Product Name'
+                      label={t('product.field.name')}
                       required
-                      placeholder='Enter product name'
+                      placeholder={t('product.placeholder.name')}
                     />
                   )}
                 />
@@ -130,10 +133,10 @@ function SheetFormSection() {
                   name='category'
                   children={(field) => (
                     <field.SelectField
-                      label='Category'
+                      label={t('product.field.category')}
                       required
                       options={categoryOptions}
-                      placeholder='Select a category'
+                      placeholder={t('product.placeholder.category')}
                     />
                   )}
                 />
@@ -142,7 +145,7 @@ function SheetFormSection() {
                   name='price'
                   children={(field) => (
                     <field.TextField
-                      label='Price'
+                      label={t('product.field.price')}
                       required
                       type='number'
                       min={0}
@@ -156,9 +159,9 @@ function SheetFormSection() {
                   name='description'
                   children={(field) => (
                     <field.TextareaField
-                      label='Description'
+                      label={t('product.field.description')}
                       required
-                      placeholder='Enter product description'
+                      placeholder={t('product.placeholder.description')}
                       maxLength={500}
                       rows={4}
                     />
@@ -169,10 +172,10 @@ function SheetFormSection() {
 
             <SheetFooter className='pt-4'>
               <Button type='button' variant='outline' onClick={() => setOpen(false)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button type='submit' form='sheet-form-id'>
-                Create Product
+                {t('forms.product.create')}
               </Button>
             </SheetFooter>
           </SheetContent>
@@ -188,6 +191,8 @@ function SheetFormSection() {
 
 function DialogFormSection() {
   const [open, setOpen] = useState(false);
+  const { t } = useI18n();
+  const dialogFormSchema = createDialogFormSchema(t);
 
   const form = useAppForm({
     defaultValues: {
@@ -198,8 +203,8 @@ function DialogFormSection() {
       onSubmit: dialogFormSchema
     },
     onSubmit: ({ value }) => {
-      toast.success('Feedback submitted!', {
-        description: `Rating: ${value.rating}/10. Thank you!`
+      toast.success(t('forms.feedback.success'), {
+        description: t('forms.feedback.successDescription', { rating: value.rating })
       });
       setOpen(false);
       form.reset();
@@ -209,21 +214,19 @@ function DialogFormSection() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Dialog Form</CardTitle>
-        <CardDescription>
-          A quick feedback form inside a Dialog with the submit button in the DialogFooter.
-        </CardDescription>
+        <CardTitle>{t('forms.dialog.title')}</CardTitle>
+        <CardDescription>{t('forms.dialog.description')}</CardDescription>
       </CardHeader>
       <CardContent>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger render={<Button variant='outline' />}>
             <Icons.send className='mr-2 h-4 w-4' />
-            Send Feedback
+            {t('forms.feedback.send')}
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Quick Feedback</DialogTitle>
-              <DialogDescription>Rate your experience and leave a comment.</DialogDescription>
+              <DialogTitle>{t('forms.feedback.quickTitle')}</DialogTitle>
+              <DialogDescription>{t('forms.feedback.quickDescription')}</DialogDescription>
             </DialogHeader>
 
             <form
@@ -239,8 +242,8 @@ function DialogFormSection() {
                   name='rating'
                   children={(field) => (
                     <field.SliderField
-                      label='Rating'
-                      description='Rate your experience (0-10)'
+                      label={t('forms.feedback.rating')}
+                      description={t('forms.feedback.ratingDescription')}
                       min={0}
                       max={10}
                       step={1}
@@ -252,9 +255,9 @@ function DialogFormSection() {
                   name='feedback'
                   children={(field) => (
                     <field.TextareaField
-                      label='Feedback'
+                      label={t('forms.feedback.field')}
                       required
-                      placeholder='Tell us what you think...'
+                      placeholder={t('forms.feedback.placeholder')}
                       maxLength={300}
                       rows={3}
                     />
@@ -265,10 +268,10 @@ function DialogFormSection() {
 
             <DialogFooter>
               <Button type='button' variant='outline' onClick={() => setOpen(false)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button type='submit' form='dialog-form-id'>
-                Submit Feedback
+                {t('forms.feedback.submit')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -283,46 +286,46 @@ function DialogFormSection() {
 // ---------------------------------------------------------------------------
 
 function ToastDemoSection() {
+  const { t } = useI18n();
+
   return (
     <Card className='md:col-span-2'>
       <CardHeader>
-        <CardTitle>Toast Notifications</CardTitle>
-        <CardDescription>
-          Trigger different toast variants to preview notification styles.
-        </CardDescription>
+        <CardTitle>{t('forms.toast.title')}</CardTitle>
+        <CardDescription>{t('forms.toast.description')}</CardDescription>
       </CardHeader>
       <CardContent className='flex flex-wrap gap-2'>
-        <Button variant='outline' onClick={() => toast('Default toast notification')}>
-          Default
+        <Button variant='outline' onClick={() => toast(t('forms.toast.defaultMessage'))}>
+          {t('forms.toast.defaultLabel')}
         </Button>
-        <Button variant='outline' onClick={() => toast.success('Action completed successfully!')}>
+        <Button variant='outline' onClick={() => toast.success(t('forms.toast.successMessage'))}>
           <Icons.circleCheck className='mr-2 h-4 w-4' />
-          Success
+          {t('forms.toast.successLabel')}
         </Button>
-        <Button variant='outline' onClick={() => toast.error('Something went wrong.')}>
+        <Button variant='outline' onClick={() => toast.error(t('forms.toast.errorMessage'))}>
           <Icons.circleX className='mr-2 h-4 w-4' />
-          Error
+          {t('forms.toast.errorLabel')}
         </Button>
-        <Button variant='outline' onClick={() => toast.warning('Please review before continuing.')}>
+        <Button variant='outline' onClick={() => toast.warning(t('forms.toast.warningMessage'))}>
           <Icons.warning className='mr-2 h-4 w-4' />
-          Warning
+          {t('forms.toast.warningLabel')}
         </Button>
-        <Button variant='outline' onClick={() => toast.info('Here is some useful information.')}>
+        <Button variant='outline' onClick={() => toast.info(t('forms.toast.infoMessage'))}>
           <Icons.info className='mr-2 h-4 w-4' />
-          Info
+          {t('forms.toast.infoLabel')}
         </Button>
         <Button
           variant='outline'
           onClick={() =>
             toast.promise(new Promise((resolve) => setTimeout(resolve, 2000)), {
-              loading: 'Loading...',
-              success: 'Data loaded!',
-              error: 'Failed to load.'
+              loading: t('forms.toast.loading'),
+              success: t('forms.toast.loaded'),
+              error: t('forms.toast.loadFailed')
             })
           }
         >
           <Icons.spinner className='mr-2 h-4 w-4' />
-          Promise
+          {t('forms.toast.promiseLabel')}
         </Button>
       </CardContent>
     </Card>

@@ -14,23 +14,54 @@ import {
   CardFooter
 } from '@shared/components/ui/Card';
 import { Progress } from '@shared/components/ui/Progress';
+import { useI18n } from '@core/i18n/I18nProvider';
+import { localeTags, type TranslationKey } from '@core/i18n/i18n';
 
 const POKEMON_IDS = [25, 1, 4, 7, 6, 150, 133, 39, 143, 94];
+
+const pokemonTypeKeys: Record<string, TranslationKey> = {
+  normal: 'reactQuery.type.normal',
+  fire: 'reactQuery.type.fire',
+  water: 'reactQuery.type.water',
+  electric: 'reactQuery.type.electric',
+  grass: 'reactQuery.type.grass',
+  ice: 'reactQuery.type.ice',
+  fighting: 'reactQuery.type.fighting',
+  poison: 'reactQuery.type.poison',
+  ground: 'reactQuery.type.ground',
+  flying: 'reactQuery.type.flying',
+  psychic: 'reactQuery.type.psychic',
+  bug: 'reactQuery.type.bug',
+  rock: 'reactQuery.type.rock',
+  ghost: 'reactQuery.type.ghost',
+  dragon: 'reactQuery.type.dragon',
+  dark: 'reactQuery.type.dark',
+  steel: 'reactQuery.type.steel',
+  fairy: 'reactQuery.type.fairy'
+};
+
+const pokemonStatKeys: Record<string, TranslationKey> = {
+  hp: 'reactQuery.stat.hp',
+  attack: 'reactQuery.stat.attack',
+  defense: 'reactQuery.stat.defense',
+  'special-attack': 'reactQuery.stat.specialAttack',
+  'special-defense': 'reactQuery.stat.specialDefense',
+  speed: 'reactQuery.stat.speed'
+};
 
 export function PokemonInfo() {
   const [pokemonId, setPokemonId] = useState(25);
   const { data } = useSuspenseQuery(pokemonQueries.detail(pokemonId));
+  const { locale, t } = useI18n();
+  const numberFormatter = new Intl.NumberFormat(localeTags[locale], { maximumFractionDigits: 1 });
 
   return (
     <div className='space-y-6'>
       {/* Pokemon selector */}
       <Card>
         <CardHeader>
-          <CardTitle>Pick a Pokemon</CardTitle>
-          <CardDescription>
-            Each selection triggers <code>useSuspenseQuery</code> — cached results are instant, new
-            fetches show the Suspense fallback.
-          </CardDescription>
+          <CardTitle>{t('reactQuery.pickTitle')}</CardTitle>
+          <CardDescription>{t('reactQuery.pickDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className='flex flex-wrap gap-2'>
@@ -56,13 +87,16 @@ export function PokemonInfo() {
             <div className='flex gap-1'>
               {data.types.map(({ type }) => (
                 <Badge key={type.name} variant='secondary'>
-                  {type.name}
+                  {pokemonTypeKeys[type.name] ? t(pokemonTypeKeys[type.name]) : type.name}
                 </Badge>
               ))}
             </div>
           </div>
           <CardDescription>
-            Height: {data.height / 10}m &middot; Weight: {data.weight / 10}kg
+            {t('reactQuery.measurements', {
+              height: numberFormatter.format(data.height / 10),
+              weight: numberFormatter.format(data.weight / 10)
+            })}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -79,7 +113,9 @@ export function PokemonInfo() {
               {data.stats.map((s) => (
                 <div key={s.stat.name} className='space-y-1'>
                   <div className='flex justify-between text-sm'>
-                    <span className='text-muted-foreground capitalize'>{s.stat.name}</span>
+                    <span className='text-muted-foreground'>
+                      {pokemonStatKeys[s.stat.name] ? t(pokemonStatKeys[s.stat.name]) : s.stat.name}
+                    </span>
                     <span className='font-medium'>{s.base_stat}</span>
                   </div>
                   <Progress value={Math.min(s.base_stat, 150) / 1.5} />
@@ -89,9 +125,7 @@ export function PokemonInfo() {
           </div>
         </CardContent>
         <CardFooter>
-          <p className='text-muted-foreground text-xs'>
-            Data from PokeAPI &middot; Prefetched on server, hydrated on client
-          </p>
+          <p className='text-muted-foreground text-xs'>{t('reactQuery.footer')}</p>
         </CardFooter>
       </Card>
     </div>

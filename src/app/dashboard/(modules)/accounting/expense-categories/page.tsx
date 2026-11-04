@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/accounting/expense-categories';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function AccountingExpenseCategoriesPage() {
   return <BusinessModuleRoute route={route} />;

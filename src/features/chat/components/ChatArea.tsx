@@ -2,7 +2,9 @@
 
 import { FormEvent, useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useI18n } from '@core/i18n/I18nProvider';
 import type { Attachment, Conversation } from '../utils/chatTypes';
+import { getMessageAuthor, getMessageText, getMessageTimestamp } from '../utils/chatText';
 import { ChatHeader } from './ChatHeader';
 import { MessageBubble } from './MessageBubble';
 import { MessageComposer } from './MessageComposer';
@@ -26,12 +28,14 @@ export function ChatArea({
   onAddAttachments,
   onRemoveAttachment
 }: ChatAreaProps) {
+  const { t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
+  const messages = conversation.messages;
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const liveRegionRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!messagesContainerRef.current) return;
+    if (messages.length === 0 || !messagesContainerRef.current) return;
     const container = messagesContainerRef.current;
     const behavior = shouldReduceMotion ? 'auto' : 'smooth';
 
@@ -44,15 +48,18 @@ export function ChatArea({
     } else {
       scrollToBottom();
     }
-  }, [conversation.messages, shouldReduceMotion]);
+  }, [messages.length, shouldReduceMotion]);
 
   useEffect(() => {
     if (!liveRegionRef.current) return;
-    const lastMessage = conversation.messages[conversation.messages.length - 1];
+    const lastMessage = messages[messages.length - 1];
     if (!lastMessage) return;
-    liveRegionRef.current.textContent =
-      lastMessage.author + ' at ' + lastMessage.timestamp + ': ' + lastMessage.text;
-  }, [conversation.messages]);
+    liveRegionRef.current.textContent = t('chat.messageAnnouncement', {
+      author: getMessageAuthor(lastMessage, t),
+      time: getMessageTimestamp(lastMessage, t),
+      message: getMessageText(lastMessage, t)
+    });
+  }, [messages, t]);
 
   return (
     <>
@@ -71,10 +78,10 @@ export function ChatArea({
             ref={messagesContainerRef}
             className='[&::-webkit-scrollbar-thumb]:bg-muted relative min-h-0 flex-1 space-y-3 overflow-y-auto pr-2 sm:space-y-4 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full'
             aria-live='off'
-            aria-label={'Message thread with ' + conversation.name}
+            aria-label={t('chat.threadWith', { name: t(conversation.nameKey) })}
           >
             <AnimatePresence initial={false}>
-              {conversation.messages.map((message) => (
+              {messages.map((message) => (
                 <MessageBubble key={message.id} message={message} />
               ))}
             </AnimatePresence>
@@ -84,8 +91,8 @@ export function ChatArea({
             draft={draft}
             onDraftChange={onDraftChange}
             onSubmit={onSubmit}
-            contactName={conversation.name}
-            quickReplies={conversation.quickReplies}
+            contactName={t(conversation.nameKey)}
+            quickReplyKeys={conversation.quickReplyKeys}
             attachments={attachments}
             onAddAttachments={onAddAttachments}
             onRemoveAttachment={onRemoveAttachment}

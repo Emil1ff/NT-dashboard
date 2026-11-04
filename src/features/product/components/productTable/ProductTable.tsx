@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useMemo } from 'react';
+import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector, useAppStore } from '@core/store/hooks';
 import {
   fetchProducts,
   getProductListKey,
-  selectProductError,
   selectProductListKey,
   selectProductListStatus,
   selectProducts,
@@ -16,7 +16,7 @@ import { DataTableToolbar } from '@shared/components/dataTable/DataTableToolbar'
 import { useDataTable } from '@shared/hooks/useDataTable';
 import { parseAsInteger, parseAsString, useQueryStates } from 'nuqs';
 import { getSortingStateParser } from '@shared/lib/dataTableParsers';
-import { columns } from './ProductColumns';
+import { getProductColumns } from './ProductColumns';
 
 export function ProductTable() {
   const dispatch = useAppDispatch();
@@ -24,7 +24,8 @@ export function ProductTable() {
   const products = useAppSelector(selectProducts);
   const total = useAppSelector(selectProductTotal);
   const listStatus = useAppSelector(selectProductListStatus);
-  const error = useAppSelector(selectProductError);
+  const { t } = useI18n();
+  const columns = useMemo(() => getProductColumns(t), [t]);
   const [params] = useQueryStates({
     page: parseAsInteger.withDefault(1),
     perPage: parseAsInteger.withDefault(10),
@@ -71,11 +72,13 @@ export function ProductTable() {
   }
 
   if (listStatus === 'failed' && products.length === 0) {
-    return <div className='text-destructive py-8 text-center text-sm'>{error}</div>;
+    return (
+      <div className='text-destructive py-8 text-center text-sm'>{t('product.loadError')}</div>
+    );
   }
 
   return (
-    <DataTable table={table}>
+    <DataTable table={table} aria-label={t('product.table.listTitle')}>
       <DataTableToolbar table={table} />
     </DataTable>
   );

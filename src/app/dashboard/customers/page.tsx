@@ -1,11 +1,12 @@
-import type { Metadata } from 'next';
 import { CustomerPage } from '@features/customer/components/CustomerPage';
 import { CustomerProvider } from '@features/customer/components/CustomerProvider';
 import { getCustomers } from '@services/api/customer/customerApi';
+import { getServerI18n } from '@core/i18n/serverI18n';
 
-export const metadata: Metadata = {
-  title: 'Dashboard: Müştərilər'
-};
+export async function generateMetadata() {
+  const { t } = await getServerI18n();
+  return { title: t('metadata.dashboardTitle', { title: t('customer.listTitle') }) };
+}
 
 export default async function CustomersPage() {
   const data = await getCustomers();

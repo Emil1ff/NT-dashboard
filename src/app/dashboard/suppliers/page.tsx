@@ -1,17 +1,14 @@
-import type { Metadata } from 'next';
-import { BusinessModulePage } from '@features/navigation/components/BusinessModulePage';
+import {
+  BusinessModuleRoute,
+  getBusinessModuleMetadata
+} from '@features/navigation/components/BusinessModuleRoute';
 
-export const metadata: Metadata = {
-  title: 'Dashboard: Təchizatçılar'
-};
+const route = '/dashboard/suppliers';
+
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function SuppliersPage() {
-  return (
-    <BusinessModulePage
-      title='Təchizatçılar'
-      section='Alışlar'
-      description='Təchizatçı məlumatları, alış əlaqələri və öhdəliklərin idarə edilməsi.'
-      icon='suppliers'
-    />
-  );
+  return <BusinessModuleRoute route={route} />;
 }

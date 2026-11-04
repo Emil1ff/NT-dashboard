@@ -1,6 +1,11 @@
 import { redirect } from 'next/navigation';
+import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
 
-export const metadata = { title: 'Dashboard: İdarəetmə' };
+const route = '/dashboard/management';
+
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function Page() {
   redirect('/dashboard/users');

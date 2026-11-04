@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/purchases/returns';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function PurchasesReturnsPage() {
   return <BusinessModuleRoute route={route} />;

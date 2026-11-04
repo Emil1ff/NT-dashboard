@@ -1,5 +1,6 @@
 'use client';
 
+import * as React from 'react';
 import { useChat } from '@ai-sdk/react';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
@@ -17,7 +18,8 @@ import {
 import { Message, MessageAvatar, MessageContent } from '@shared/components/ui/Message';
 import { Bubble, BubbleContent } from '@shared/components/ui/Bubble';
 import { Marker, MarkerContent, MarkerIcon } from '@shared/components/ui/Marker';
-import { chatTransport, demoChat, initialMessages, type DemoUIMessage } from '../aiChatData';
+import { createDemoChat, type DemoUIMessage } from '../aiChatData';
+import { useI18n } from '@core/i18n/I18nProvider';
 
 type ToolPart = {
   type: string;
@@ -29,6 +31,7 @@ type ToolPart = {
 };
 
 function ToolMarker({ part }: { part: ToolPart }) {
+  const { t } = useI18n();
   const name = part.toolName ?? part.type.replace(/^tool-/, '');
   const running = part.state === 'input-streaming' || part.state === 'input-available';
   const done = part.state === 'output-available';
@@ -41,10 +44,10 @@ function ToolMarker({ part }: { part: ToolPart }) {
           <Icons.code />
         </MarkerIcon>
         {running ? (
-          <MarkerContent className='shimmer'>Running {name}…</MarkerContent>
+          <MarkerContent className='shimmer'>{t('aiChat.tool.running', { name })}</MarkerContent>
         ) : (
           <MarkerContent>
-            {errored ? 'Failed' : 'Called'}{' '}
+            {t(errored ? 'aiChat.tool.failed' : 'aiChat.tool.called')}{' '}
             <span className='text-foreground font-medium'>{name}</span>
           </MarkerContent>
         )}
@@ -64,6 +67,16 @@ function ToolMarker({ part }: { part: ToolPart }) {
 }
 
 export function AiChatDemo() {
+  const { locale } = useI18n();
+
+  return <LocalizedAiChatDemo key={locale} />;
+}
+
+function LocalizedAiChatDemo() {
+  const { t } = useI18n();
+  const demoChat = React.useMemo(() => createDemoChat(t), [t]);
+  const initialMessages = React.useMemo(() => demoChat.get(0), [demoChat]);
+  const chatTransport = React.useMemo(() => demoChat.transport({ delayMs: 30 }), [demoChat]);
   const { messages, sendMessage, status, setMessages } = useChat<DemoUIMessage>({
     messages: initialMessages,
     transport: chatTransport
@@ -71,6 +84,12 @@ export function AiChatDemo() {
 
   const nextMessage = demoChat.next(messages);
   const isBusy = status === 'submitted' || status === 'streaming';
+  const statusLabel = {
+    ready: t('aiChat.status.ready'),
+    submitted: t('aiChat.status.submitted'),
+    streaming: t('aiChat.status.streaming'),
+    error: t('aiChat.status.error')
+  }[status];
 
   return (
     <div className='relative flex flex-1'>
@@ -80,11 +99,11 @@ export function AiChatDemo() {
             <Icons.sparkles className='size-4' />
           </div>
           <div className='min-w-0'>
-            <p className='text-sm font-medium'>Release Assistant</p>
-            <p className='text-muted-foreground text-xs'>Scripted demo · streamed via useChat</p>
+            <p className='text-sm font-medium'>{t('aiChat.title')}</p>
+            <p className='text-muted-foreground text-xs'>{t('aiChat.description')}</p>
           </div>
           <Badge variant='outline' className='ml-auto capitalize'>
-            {status}
+            {statusLabel}
           </Badge>
         </div>
 
@@ -96,8 +115,9 @@ export function AiChatDemo() {
                   <div className='text-muted-foreground flex flex-1 flex-col items-center justify-center gap-2 text-center text-sm'>
                     <Icons.sparkles className='size-8' />
                     <p>
-                      Press <span className='text-foreground font-medium'>Send</span> to stream the
-                      conversation.
+                      {t('aiChat.emptyPrefix')}{' '}
+                      <span className='text-foreground font-medium'>{t('aiChat.action.send')}</span>{' '}
+                      {t('aiChat.emptySuffix')}
                     </p>
                   </div>
                 ) : (
@@ -170,7 +190,7 @@ export function AiChatDemo() {
                       </MessageAvatar>
                       <MessageContent>
                         <Marker>
-                          <MarkerContent className='shimmer'>Thinking…</MarkerContent>
+                          <MarkerContent className='shimmer'>{t('aiChat.thinking')}</MarkerContent>
                         </Marker>
                       </MessageContent>
                     </Message>
@@ -189,12 +209,12 @@ export function AiChatDemo() {
             onClick={() => setMessages(demoChat.get(0))}
             disabled={isBusy || messages.length === 0}
           >
-            Restart
+            {t('aiChat.action.restart')}
           </Button>
           <LoadingButton
             className='ml-auto'
             loading={isBusy}
-            loadingLabel='Streaming response'
+            loadingLabel={t('aiChat.streamingResponse')}
             disabled={!nextMessage}
             onClick={() => {
               if (nextMessage) void sendMessage(nextMessage);
@@ -202,10 +222,10 @@ export function AiChatDemo() {
           >
             {nextMessage ? (
               <>
-                <Icons.send className='size-4' /> Send next message
+                <Icons.send className='size-4' /> {t('aiChat.action.sendNext')}
               </>
             ) : (
-              'End of demo'
+              t('aiChat.endOfDemo')
             )}
           </LoadingButton>
         </div>

@@ -11,6 +11,7 @@ import { Progress } from '@shared/components/ui/Progress';
 import { ScrollArea } from '@shared/components/ui/ScrollArea';
 import { useControllableState } from '@shared/hooks/useControllableState';
 import { cn, formatBytes } from '@shared/lib/utils';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 export interface FileUploaderProps extends React.HTMLAttributes<HTMLDivElement> {
   /**
@@ -90,6 +91,7 @@ export interface FileUploaderProps extends React.HTMLAttributes<HTMLDivElement> 
 }
 
 export function FileUploader(props: FileUploaderProps) {
+  const { locale, t } = useSharedI18n();
   const {
     value: valueProp,
     onValueChange,
@@ -112,12 +114,12 @@ export function FileUploader(props: FileUploaderProps) {
   const onDrop = React.useCallback(
     (acceptedFiles: File[], rejectedFiles: FileRejection[]) => {
       if (!multiple && maxFiles === 1 && acceptedFiles.length > 1) {
-        toast.error('Cannot upload more than 1 file at a time');
+        toast.error(t('upload.tooMany', { count: 1 }));
         return;
       }
 
       if ((files?.length ?? 0) + acceptedFiles.length > maxFiles) {
-        toast.error(`Cannot upload more than ${maxFiles} files`);
+        toast.error(t('upload.tooMany', { count: maxFiles }));
         return;
       }
 
@@ -133,25 +135,23 @@ export function FileUploader(props: FileUploaderProps) {
 
       if (rejectedFiles.length > 0) {
         rejectedFiles.forEach(({ file }) => {
-          toast.error(`File ${file.name} was rejected`);
+          toast.error(t('upload.fileRejected', { name: file.name }));
         });
       }
 
       if (onUpload && updatedFiles.length > 0 && updatedFiles.length <= maxFiles) {
-        const target = updatedFiles.length > 0 ? `${updatedFiles.length} files` : `file`;
-
         toast.promise(onUpload(updatedFiles), {
-          loading: `Uploading ${target}...`,
+          loading: t('upload.uploading'),
           success: () => {
             setFiles([]);
-            return `${target} uploaded`;
+            return t('upload.uploaded');
           },
-          error: `Failed to upload ${target}`
+          error: t('upload.failed')
         });
       }
     },
 
-    [files, maxFiles, multiple, onUpload, setFiles]
+    [files, maxFiles, multiple, onUpload, setFiles, t]
   );
 
   function onRemove(index: number) {
@@ -198,13 +198,13 @@ export function FileUploader(props: FileUploaderProps) {
             )}
             {...dropzoneProps}
           >
-            <input {...getInputProps()} aria-label='Upload files' />
+            <input {...getInputProps()} aria-label={t('upload.uploadFiles')} />
             {isDragActive ? (
               <div className='flex flex-col items-center justify-center gap-4 sm:px-5'>
                 <div className='rounded-full border border-dashed p-3'>
                   <Icons.upload className='text-muted-foreground size-7' aria-hidden='true' />
                 </div>
-                <p className='text-muted-foreground font-medium'>Drop the files here</p>
+                <p className='text-muted-foreground font-medium'>{t('upload.dropHere')}</p>
               </div>
             ) : (
               <div className='flex flex-col items-center justify-center gap-4 sm:px-5'>
@@ -212,15 +212,20 @@ export function FileUploader(props: FileUploaderProps) {
                   <Icons.upload className='text-muted-foreground size-7' aria-hidden='true' />
                 </div>
                 <div className='space-y-px'>
-                  <p className='text-muted-foreground font-medium'>
-                    Drag {`'n'`} drop files here, or click to select files
-                  </p>
+                  <p className='text-muted-foreground font-medium'>{t('upload.dragOrClick')}</p>
                   <p className='text-muted-foreground/70 text-sm'>
-                    You can upload
                     {maxFiles > 1
-                      ? ` ${maxFiles === Infinity ? 'multiple' : maxFiles}
-                      files (up to ${formatBytes(maxSize)} each)`
-                      : ` a file with ${formatBytes(maxSize)}`}
+                      ? maxFiles === Infinity
+                        ? t('upload.limitMultipleUnlimited', {
+                            size: formatBytes(maxSize, { locale })
+                          })
+                        : t('upload.limitMultiple', {
+                            count: maxFiles,
+                            size: formatBytes(maxSize, { locale })
+                          })
+                      : t('upload.limitSingle', {
+                          size: formatBytes(maxSize, { locale })
+                        })}
                   </p>
                 </div>
               </div>
@@ -253,6 +258,8 @@ interface FileCardProps {
 }
 
 function FileCard({ file, progress, onRemove }: FileCardProps) {
+  const { locale, t } = useSharedI18n();
+
   return (
     <div className='relative flex items-center space-x-4'>
       <div className='flex flex-1 space-x-4'>
@@ -269,7 +276,7 @@ function FileCard({ file, progress, onRemove }: FileCardProps) {
         <div className='flex w-full flex-col gap-2'>
           <div className='space-y-px'>
             <p className='text-foreground/80 line-clamp-1 text-sm font-medium'>{file.name}</p>
-            <p className='text-muted-foreground text-xs'>{formatBytes(file.size)}</p>
+            <p className='text-muted-foreground text-xs'>{formatBytes(file.size, { locale })}</p>
           </div>
           {progress ? <Progress value={progress} /> : null}
         </div>
@@ -284,7 +291,7 @@ function FileCard({ file, progress, onRemove }: FileCardProps) {
           className='size-8 rounded-full'
         >
           <Icons.close className='text-muted-foreground' />
-          <span className='sr-only'>Remove file</span>
+          <span className='sr-only'>{t('upload.remove')}</span>
         </Button>
       </div>
     </div>

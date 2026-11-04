@@ -5,24 +5,27 @@ import { PokemonInfo } from '@features/reactQueryDemo/components/PokemonInfo';
 import PageContainer from '@core/layout/PageContainer';
 import { Suspense } from 'react';
 import { PokemonSkeleton } from '@features/reactQueryDemo/components/PokemonSkeleton';
-import { reactQueryInfoContent } from '@features/reactQueryDemo/infoContent';
+import { getReactQueryInfoContent } from '@features/reactQueryDemo/infoContent';
 import { QueryProvider } from '@features/reactQueryDemo/providers/QueryProvider';
+import { getServerI18n } from '@core/i18n/serverI18n';
 
-export const metadata = {
-  title: 'Dashboard: React Query'
-};
+export async function generateMetadata() {
+  const { t } = await getServerI18n();
+  return { title: t('metadata.dashboardTitle', { title: t('reactQuery.title') }) };
+}
 
 export default async function ReactQueryPage() {
   const queryClient = getQueryClient();
+  const { t } = await getServerI18n();
 
   // Prefetch on the server — data is ready before client JS loads
   void queryClient.prefetchQuery(pokemonQueries.detail(25));
 
   return (
     <PageContainer
-      pageTitle='React Query'
-      pageDescription='Server prefetch + client hydration + suspense query pattern.'
-      infoContent={reactQueryInfoContent}
+      pageTitle={t('reactQuery.title')}
+      pageDescription={t('reactQuery.description')}
+      infoContent={getReactQueryInfoContent(t)}
     >
       <QueryProvider>
         <HydrationBoundary state={dehydrate(queryClient)}>

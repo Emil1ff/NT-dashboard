@@ -1,7 +1,21 @@
 'use client';
 
 import * as Sentry from '@sentry/nextjs';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE, translate, type Locale } from '@core/i18n/i18n';
+
+function subscribeToLocale(): () => void {
+  return () => {};
+}
+
+function getClientLocale(): Locale {
+  const cookieLocale = document.cookie
+    .split('; ')
+    .find((item) => item.startsWith(`${LOCALE_COOKIE}=`))
+    ?.split('=')[1];
+
+  return isLocale(cookieLocale) ? cookieLocale : DEFAULT_LOCALE;
+}
 
 // global-error replaces the root layout when it errors, so globals.css is not
 // loaded here — styles must be inline and self-contained.
@@ -12,12 +26,14 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const locale = useSyncExternalStore(subscribeToLocale, getClientLocale, () => DEFAULT_LOCALE);
+
   useEffect(() => {
     Sentry.captureException(error);
   }, [error]);
 
   return (
-    <html lang='en'>
+    <html lang={locale}>
       <body
         style={{
           margin: 0,
@@ -29,9 +45,11 @@ export default function GlobalError({
         }}
       >
         <div style={{ textAlign: 'center', padding: '1rem' }}>
-          <h1 style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>Something went wrong</h1>
+          <h1 style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>
+            {translate(locale, 'error.global.title')}
+          </h1>
           <p style={{ color: '#6b7280', marginBottom: '1.25rem' }}>
-            An unexpected error occurred. Please try again.
+            {translate(locale, 'error.global.description')}
           </p>
           <button
             onClick={() => reset()}
@@ -44,7 +62,7 @@ export default function GlobalError({
               cursor: 'pointer'
             }}
           >
-            Try again
+            {translate(locale, 'common.tryAgain')}
           </button>
         </div>
       </body>

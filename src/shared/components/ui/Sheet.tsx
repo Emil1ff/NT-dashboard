@@ -6,6 +6,7 @@ import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { cn } from '@shared/lib/utils';
 import { Button } from '@shared/components/ui/Button';
 import { IconX } from '@tabler/icons-react';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
   return <SheetPrimitive.Root data-slot='sheet' {...props} />;
@@ -46,6 +47,8 @@ function SheetContent({
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
 }) {
+  const { t } = useSharedI18n();
+
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -65,7 +68,7 @@ function SheetContent({
             render={<Button variant='ghost' className='absolute top-3 right-3' size='icon-sm' />}
           >
             <IconX />
-            <span className='sr-only'>Close</span>
+            <span className='sr-only'>{t('common.close')}</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Popup>

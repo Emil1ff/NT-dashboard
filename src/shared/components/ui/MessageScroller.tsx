@@ -11,6 +11,7 @@ import {
 import { cn } from '@shared/lib/utils';
 import { Button } from '@shared/components/ui/Button';
 import { IconArrowDown } from '@tabler/icons-react';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 function MessageScrollerProvider(
   props: React.ComponentProps<typeof MessageScrollerPrimitive.Provider>
@@ -91,6 +92,8 @@ function MessageScrollerButton({
   ...props
 }: React.ComponentProps<typeof MessageScrollerPrimitive.Button> &
   Pick<React.ComponentProps<typeof Button>, 'variant' | 'size'>) {
+  const { t } = useSharedI18n();
+
   return (
     <MessageScrollerPrimitive.Button
       data-slot='message-scroller-button'
@@ -109,7 +112,7 @@ function MessageScrollerButton({
         <>
           <IconArrowDown />
           <span className='sr-only'>
-            {direction === 'end' ? 'Scroll to end' : 'Scroll to start'}
+            {t(direction === 'end' ? 'message.scrollEnd' : 'message.scrollStart')}
           </span>
         </>
       )}

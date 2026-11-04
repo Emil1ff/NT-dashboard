@@ -3,16 +3,29 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import {
   LOCALE_COOKIE,
+  localeTags,
   translate,
+  translatePlural,
   translateNavigationLabel,
   type Locale,
+  type PluralTranslationKey,
   type TranslationKey
 } from './i18n';
+import {
+  SharedI18nProvider,
+  type SharedPluralTranslationKey,
+  type SharedTranslationKey
+} from '@shared/components/i18n/SharedI18nProvider';
 
 interface I18nContextValue {
   locale: Locale;
   setLocale: (locale: Locale) => void;
   t: (key: TranslationKey, values?: Record<string, string | number>) => string;
+  tp: (
+    key: PluralTranslationKey,
+    count: number,
+    values?: Record<string, string | number>
+  ) => string;
   translateNavigation: (label: string) => string;
 }
 
@@ -38,17 +51,38 @@ export function I18nProvider({ children, initialLocale }: I18nProviderProps) {
     [locale]
   );
 
+  const tp = useCallback(
+    (key: PluralTranslationKey, count: number, values?: Record<string, string | number>) =>
+      translatePlural(locale, key, count, values),
+    [locale]
+  );
+
   const translateNavigation = useCallback(
     (label: string) => translateNavigationLabel(locale, label),
     [locale]
   );
 
   const value = useMemo(
-    () => ({ locale, setLocale, t, translateNavigation }),
-    [locale, setLocale, t, translateNavigation]
+    () => ({ locale, setLocale, t, tp, translateNavigation }),
+    [locale, setLocale, t, tp, translateNavigation]
   );
 
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+  const sharedT = useCallback(
+    (key: SharedTranslationKey, values?: Record<string, string | number>) =>
+      translate(locale, key as TranslationKey, values),
+    [locale]
+  );
+  const sharedTp = useCallback(
+    (key: SharedPluralTranslationKey, count: number, values?: Record<string, string | number>) =>
+      translatePlural(locale, key as PluralTranslationKey, count, values),
+    [locale]
+  );
+
+  return (
+    <SharedI18nProvider locale={localeTags[locale]} t={sharedT} tp={sharedTp}>
+      <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
+    </SharedI18nProvider>
+  );
 }
 
 export function useI18n(): I18nContextValue {

@@ -48,6 +48,7 @@ import * as ReactDOM from 'react-dom';
 
 import { useComposedRefs } from '@shared/lib/composeRefs';
 import { cn } from '@shared/lib/utils';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 const directions: string[] = [
   KeyboardCode.Down,
@@ -195,6 +196,7 @@ type KanbanProps<T> = Omit<DndContextProps, 'collisionDetection'> &
     strategy?: SortableContextProps['strategy'];
     orientation?: 'horizontal' | 'vertical';
     flatCursor?: boolean;
+    getColumnLabel?: (columnId: UniqueIdentifier) => string;
   };
 
 function Kanban<T>(props: KanbanProps<T>) {
@@ -206,11 +208,13 @@ function Kanban<T>(props: KanbanProps<T>) {
     orientation = 'horizontal',
     onMove,
     getItemValue: getItemValueProp,
+    getColumnLabel: getColumnLabelProp,
     accessibility,
     flatCursor = false,
     ...kanbanProps
   } = props;
 
+  const { t } = useSharedI18n();
   const id = React.useId();
   const [activeId, setActiveId] = React.useState<UniqueIdentifier | null>(null);
   const lastOverIdRef = React.useRef<UniqueIdentifier | null>(null);
@@ -246,6 +250,11 @@ function Kanban<T>(props: KanbanProps<T>) {
       return null;
     },
     [value, getItemValue]
+  );
+
+  const getColumnLabel = React.useCallback(
+    (columnId: UniqueIdentifier) => getColumnLabelProp?.(columnId) ?? String(columnId),
+    [getColumnLabelProp]
   );
 
   const collisionDetection: CollisionDetection = React.useCallback(
@@ -451,7 +460,7 @@ function Kanban<T>(props: KanbanProps<T>) {
     () => ({
       onDragStart({ active }) {
         const isColumn = active.id in value;
-        const itemType = isColumn ? 'column' : 'item';
+        const itemType = t(isColumn ? 'kanban.accessibility.column' : 'kanban.accessibility.item');
         const position = isColumn
           ? Object.keys(value).indexOf(active.id as string) + 1
           : (() => {
@@ -466,13 +475,13 @@ function Kanban<T>(props: KanbanProps<T>) {
               return column ? (value[column]?.length ?? 0) : 0;
             })();
 
-        return `Picked up ${itemType} at position ${position} of ${total}`;
+        return t('kanban.accessibility.pickedUp', { itemType, position, total });
       },
       onDragOver({ active, over }) {
         if (!over) return;
 
         const isColumn = active.id in value;
-        const itemType = isColumn ? 'column' : 'item';
+        const itemType = t(isColumn ? 'kanban.accessibility.column' : 'kanban.accessibility.item');
         const position = isColumn
           ? Object.keys(value).indexOf(over.id as string) + 1
           : (() => {
@@ -490,21 +499,24 @@ function Kanban<T>(props: KanbanProps<T>) {
         const overColumn = getColumn(over.id);
         const activeColumn = getColumn(active.id);
 
-        if (isColumn) {
-          return `${itemType} is now at position ${position} of ${total}`;
+        if (isColumn) return t('kanban.accessibility.moved', { itemType, position, total });
+
+        if (activeColumn !== overColumn && overColumn !== null) {
+          return t('kanban.accessibility.movedIn', {
+            itemType,
+            position,
+            total,
+            column: getColumnLabel(overColumn)
+          });
         }
 
-        if (activeColumn !== overColumn) {
-          return `${itemType} is now at position ${position} of ${total} in ${overColumn}`;
-        }
-
-        return `${itemType} is now at position ${position} of ${total}`;
+        return t('kanban.accessibility.moved', { itemType, position, total });
       },
       onDragEnd({ active, over }) {
         if (!over) return;
 
         const isColumn = active.id in value;
-        const itemType = isColumn ? 'column' : 'item';
+        const itemType = t(isColumn ? 'kanban.accessibility.column' : 'kanban.accessibility.item');
         const position = isColumn
           ? Object.keys(value).indexOf(over.id as string) + 1
           : (() => {
@@ -522,23 +534,26 @@ function Kanban<T>(props: KanbanProps<T>) {
         const overColumn = getColumn(over.id);
         const activeColumn = getColumn(active.id);
 
-        if (isColumn) {
-          return `${itemType} was dropped at position ${position} of ${total}`;
+        if (isColumn) return t('kanban.accessibility.dropped', { itemType, position, total });
+
+        if (activeColumn !== overColumn && overColumn !== null) {
+          return t('kanban.accessibility.droppedIn', {
+            itemType,
+            position,
+            total,
+            column: getColumnLabel(overColumn)
+          });
         }
 
-        if (activeColumn !== overColumn) {
-          return `${itemType} was dropped at position ${position} of ${total} in ${overColumn}`;
-        }
-
-        return `${itemType} was dropped at position ${position} of ${total}`;
+        return t('kanban.accessibility.dropped', { itemType, position, total });
       },
       onDragCancel({ active }) {
         const isColumn = active.id in value;
-        const itemType = isColumn ? 'column' : 'item';
-        return `Dragging was cancelled. ${itemType} was dropped.`;
+        const itemType = t(isColumn ? 'kanban.accessibility.column' : 'kanban.accessibility.item');
+        return t('kanban.accessibility.cancelled', { itemType });
       }
     }),
-    [value, getColumn, getItemValue]
+    [value, getColumn, getColumnLabel, getItemValue, t]
   );
 
   const contextValue = React.useMemo<KanbanContextValue<T>>(
@@ -576,11 +591,7 @@ function Kanban<T>(props: KanbanProps<T>) {
         accessibility={{
           announcements,
           screenReaderInstructions: {
-            draggable: `
-            To pick up a kanban item or column, press space or enter.
-            While dragging, use the arrow keys to move the item.
-            Press space or enter again to drop the item in its new position, or press escape to cancel.
-          `
+            draggable: t('kanban.accessibility.instructions')
           },
           ...accessibility
         }}

@@ -2,18 +2,24 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { findNavigationEntry, findTabbedNavigation } from '@core/config/navConfig';
 import { BusinessModulePage } from './BusinessModulePage';
+import { getServerI18n } from '@core/i18n/serverI18n';
+import { translateNavigationLabel } from '@core/i18n/i18n';
 
 interface BusinessModuleRouteProps {
   route: string;
 }
 
-export function getBusinessModuleMetadata(route: string): Metadata {
+export async function getBusinessModuleMetadata(route: string): Promise<Metadata> {
   const entry = findNavigationEntry(route);
+  const { locale, t } = await getServerI18n();
+  const sourceTitle = findTabbedNavigation(route)?.title ?? entry?.item.title;
 
   return {
-    title: entry
-      ? `Dashboard: ${findTabbedNavigation(route)?.title ?? entry.item.title}`
-      : 'Dashboard'
+    title: sourceTitle
+      ? t('metadata.dashboardTitle', {
+          title: translateNavigationLabel(locale, sourceTitle)
+        })
+      : t('navigation.Dashboard')
   };
 }
 

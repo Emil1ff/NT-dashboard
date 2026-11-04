@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/accounting/receivables';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function AccountingReceivablesPage() {
   return <BusinessModuleRoute route={route} />;

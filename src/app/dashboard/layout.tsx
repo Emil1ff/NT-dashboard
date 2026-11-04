@@ -9,6 +9,7 @@ import { SidebarInset, SidebarProvider } from '@shared/components/ui/Sidebar';
 import { NotificationCenter } from '@features/notifications/components/NotificationCenter';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import { getServerI18n } from '@core/i18n/serverI18n';
 
 export const metadata: Metadata = {
   title: { absolute: 'MIB POS' },
@@ -26,6 +27,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Persisting the sidebar state in the cookie.
   const cookieStore = await cookies();
   const defaultOpen = cookieStore.get('sidebar_state')?.value === 'true';
+  const { t } = await getServerI18n();
   return (
     <KBar>
       <SidebarProvider defaultOpen={defaultOpen} className='h-svh min-h-0 overflow-hidden'>
@@ -33,7 +35,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           href='#main-content'
           className='bg-background ring-ring sr-only rounded-md px-3 py-2 text-sm font-medium shadow focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-50 focus:ring-2'
         >
-          Skip to content
+          {t('common.skipToContent')}
         </a>
         <AppSidebar />
         <SidebarInset

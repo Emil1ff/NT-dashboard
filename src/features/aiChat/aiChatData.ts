@@ -1,5 +1,6 @@
 import { createChat } from '@shadcn/helpers/ai-sdk';
 import type { UIMessage } from 'ai';
+import type { TranslationKey } from '@core/i18n/i18n';
 
 type Tools = {
   getRevenue: {
@@ -21,43 +22,33 @@ export type DemoUIMessage = UIMessage<unknown, Record<string, never>, Tools>;
  * via `transport()` — no model, API route, network request, or API key. The
  * script shows off reasoning, a tool call, and streamed text across two turns.
  */
-export const demoChat = createChat<DemoUIMessage>()
-  .user('How did revenue do last month, and what should I focus on next?')
-  .sleep(500)
-  .assistant(({ writer }) => {
-    writer.reasoning(
-      "The user is asking two things — last month's revenue trend and a recommendation. I'll pull the numbers from the metrics tool first, then base the suggestion on what the data shows."
-    );
-    writer
-      .tool('getRevenue', {
-        title: 'Fetching revenue metrics',
-        input: { period: 'last-month' }
-      })
-      .sleep(900)
-      .output({
-        period: 'last-month',
-        revenue: 1250,
-        changePct: 12.5,
-        topDriver: 'returning customers'
-      });
-    writer.text(
-      'Last month you brought in $1,250 — up 12.5% from the month before, so revenue is clearly trending up. '
-    );
-    writer.text('Most of that growth came from returning customers.');
-  })
-  .user('Great. Where should I put my energy next?')
-  .sleep(500)
-  .assistant(({ writer }) => {
-    writer.reasoning(
-      "Revenue is healthy and driven by retention, so the weak spot is acquisition. I'll point them there with a concrete, low-lift action."
-    );
-    writer.text(
-      "Since returning customers are carrying growth, I'd shift focus to new-customer acquisition — it slipped about 20% this period. A referral incentive or a small targeted campaign would rebalance the funnel without much lift."
-    );
-  });
+type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
-/** Empty initial transcript — the demo streams as the user presses Send. */
-export const initialMessages = demoChat.get(0);
-
-/** Local transport that streams the scripted responses through `useChat`. */
-export const chatTransport = demoChat.transport({ delayMs: 30 });
+export function createDemoChat(t: Translate) {
+  return createChat<DemoUIMessage>()
+    .user(t('aiChat.seed.userRevenue'))
+    .sleep(500)
+    .assistant(({ writer }) => {
+      writer.reasoning(t('aiChat.seed.reasoningRevenue'));
+      writer
+        .tool('getRevenue', {
+          title: t('aiChat.seed.toolTitle'),
+          input: { period: 'last-month' }
+        })
+        .sleep(900)
+        .output({
+          period: 'last-month',
+          revenue: 1250,
+          changePct: 12.5,
+          topDriver: t('aiChat.seed.returningCustomers')
+        });
+      writer.text(t('aiChat.seed.assistantRevenueTrend'));
+      writer.text(t('aiChat.seed.assistantRevenueDriver'));
+    })
+    .user(t('aiChat.seed.userFocus'))
+    .sleep(500)
+    .assistant(({ writer }) => {
+      writer.reasoning(t('aiChat.seed.reasoningFocus'));
+      writer.text(t('aiChat.seed.assistantFocus'));
+    });
+}

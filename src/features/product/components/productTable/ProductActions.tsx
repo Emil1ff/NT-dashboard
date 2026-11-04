@@ -1,5 +1,6 @@
 'use client';
 
+import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import {
   closeProductDelete,
@@ -32,15 +33,16 @@ export function CellAction({ data }: CellActionProps) {
   const deleteProductId = useAppSelector(selectDeleteProductId);
   const deleteStatus = useAppSelector(selectProductDeleteStatus);
   const router = useRouter();
+  const { t } = useI18n();
   const isDeleteOpen = deleteProductId === data.id;
   const isDeleting = isDeleteOpen && deleteStatus === 'loading';
 
-  async function handleDelete() {
+  async function handleDelete(): Promise<void> {
     try {
       await dispatch(deleteProduct(data.id)).unwrap();
-      toast.success('Product deleted successfully');
+      toast.success(t('product.deleted'));
     } catch {
-      toast.error('Failed to delete product');
+      toast.error(t('product.deleteError'));
     }
   }
 
@@ -51,22 +53,32 @@ export function CellAction({ data }: CellActionProps) {
         onClose={() => dispatch(closeProductDelete())}
         onConfirm={handleDelete}
         loading={isDeleting}
+        title={t('product.delete.title')}
+        description={t('product.delete.description', { name: data.name })}
+        confirmLabel={t('product.action.delete')}
       />
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger render={<Button variant='ghost' className='h-8 w-8 p-0' />}>
-          <span className='sr-only'>Open menu</span>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant='ghost'
+              className='h-8 w-8 p-0'
+              aria-label={t('product.action.openMenu')}
+            />
+          }
+        >
           <Icons.ellipsis className='h-4 w-4' />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end'>
           <DropdownMenuGroup>
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+            <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuGroup>
             <DropdownMenuItem onClick={() => router.push(`/dashboard/product/${data.id}`)}>
-              <Icons.edit className='mr-2 h-4 w-4' /> Update
+              <Icons.edit className='mr-2 h-4 w-4' /> {t('product.action.update')}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => dispatch(openProductDelete(data.id))}>
-              <Icons.trash className='mr-2 h-4 w-4' /> Delete
+              <Icons.trash className='mr-2 h-4 w-4' /> {t('product.action.delete')}
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>

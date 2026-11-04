@@ -1,4 +1,3 @@
-import { InfoButton } from '@shared/components/ui/InfoButton';
 import type { InfobarContent } from '@shared/components/ui/Infobar';
 
 interface HeadingProps {
@@ -7,16 +6,11 @@ interface HeadingProps {
   infoContent?: InfobarContent;
 }
 
-export function Heading({ title, description, infoContent }: HeadingProps) {
+export function Heading({ title, description }: HeadingProps) {
   return (
     <div>
       <div className='flex items-center gap-2'>
         <h2 className='text-3xl font-bold tracking-tight'>{title}</h2>
-        {infoContent && (
-          <div className='pt-1'>
-            <InfoButton content={infoContent} />
-          </div>
-        )}
       </div>
       <p className='text-muted-foreground text-sm'>{description}</p>
     </div>

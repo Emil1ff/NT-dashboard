@@ -1,18 +1,23 @@
 import { create } from 'zustand';
 // import { persist } from 'zustand/middleware';
+import type { TranslationKey } from '@core/i18n/i18n';
 import type {
-  NotificationStatus,
-  NotificationAction
+  NotificationAction,
+  NotificationStatus
 } from '@shared/components/ui/NotificationCard';
 
-export type Notification = {
+export interface LocalizedNotificationAction extends Omit<NotificationAction, 'label'> {
+  label: TranslationKey;
+}
+
+export interface Notification {
   id: string;
-  title: string;
-  body: string;
+  title: TranslationKey;
+  body: TranslationKey;
   status: NotificationStatus;
   createdAt: string;
-  actions?: NotificationAction[];
-};
+  actions?: LocalizedNotificationAction[];
+}
 
 type NotificationState = {
   notifications: Notification[];
@@ -26,14 +31,14 @@ type NotificationState = {
 const mockNotifications: Notification[] = [
   {
     id: '1',
-    title: 'New team member joined',
-    body: 'Sarah Connor has joined the Engineering workspace.',
+    title: 'notifications.mock.teamMemberJoined.title',
+    body: 'notifications.mock.teamMemberJoined.body',
     status: 'unread',
     createdAt: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
     actions: [
       {
         id: 'view',
-        label: 'View workspace',
+        label: 'notifications.actions.viewWorkspace',
         type: 'redirect',
         style: 'primary'
       }
@@ -41,14 +46,14 @@ const mockNotifications: Notification[] = [
   },
   {
     id: '2',
-    title: 'New product added',
-    body: 'A new product "Dashboard Pro" has been added to the catalog.',
+    title: 'notifications.mock.productAdded.title',
+    body: 'notifications.mock.productAdded.body',
     status: 'unread',
     createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
     actions: [
       {
         id: 'view-product',
-        label: 'View products',
+        label: 'notifications.actions.viewProducts',
         type: 'redirect',
         style: 'primary'
       }
@@ -56,14 +61,14 @@ const mockNotifications: Notification[] = [
   },
   {
     id: '3',
-    title: 'Billing cycle updated',
-    body: 'Your Pro plan has been renewed. Next invoice on April 24, 2026.',
+    title: 'notifications.mock.billingUpdated.title',
+    body: 'notifications.mock.billingUpdated.body',
     status: 'unread',
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
     actions: [
       {
         id: 'billing',
-        label: 'View billing',
+        label: 'notifications.actions.viewBilling',
         type: 'redirect',
         style: 'primary'
       }
@@ -71,14 +76,14 @@ const mockNotifications: Notification[] = [
   },
   {
     id: '4',
-    title: 'Task assigned to you',
-    body: 'You have been assigned "Update dashboard analytics" on the Kanban board.',
+    title: 'notifications.mock.taskAssigned.title',
+    body: 'notifications.mock.taskAssigned.body',
     status: 'read',
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
     actions: [
       {
         id: 'open',
-        label: 'Open kanban',
+        label: 'notifications.actions.openKanban',
         type: 'redirect',
         style: 'primary'
       }
@@ -86,14 +91,14 @@ const mockNotifications: Notification[] = [
   },
   {
     id: '5',
-    title: 'New message from Alex',
-    body: 'Alex sent you a message: "Hey, can we sync on the overview dashboard?"',
+    title: 'notifications.mock.messageFromAlex.title',
+    body: 'notifications.mock.messageFromAlex.body',
     status: 'read',
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
     actions: [
       {
         id: 'open-chat',
-        label: 'Open chat',
+        label: 'notifications.actions.openChat',
         type: 'redirect',
         style: 'primary'
       }

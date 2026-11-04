@@ -18,6 +18,7 @@ import {
 } from '@shared/components/ui/Command';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/components/ui/Popover';
 import { IconChevronDown, IconSearch, IconCheck } from '@tabler/icons-react';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 type FacetedSelectedValue<Multiple extends boolean> = Multiple extends true ? string[] : string;
 
@@ -255,8 +256,9 @@ interface FacetedValueProps {
   children?: React.ReactNode | ((selected: FacetedOption[]) => React.ReactNode);
 }
 
-function FacetedValue({ placeholder = 'Select options...', children }: FacetedValueProps) {
+function FacetedValue({ placeholder, children }: FacetedValueProps) {
   const store = useFacetedStore('FacetedValue');
+  const { t } = useSharedI18n();
   const value = useFacetedStoreSelector(store, (state) => state.value);
   const items = useFacetedStoreSelector(store, (state) => state.items);
   const multiple = useFacetedStoreSelector(store, (state) => state.multiple);
@@ -281,7 +283,7 @@ function FacetedValue({ placeholder = 'Select options...', children }: FacetedVa
       {multiple && values.length > 0 ? (
         <FacetedBadgeList>
           {values.length > 2 ? (
-            <FacetedBadge>{values.length} selected</FacetedBadge>
+            <FacetedBadge>{t('table.selectedCount', { count: values.length })}</FacetedBadge>
           ) : (
             selected.map((selectedItem) => (
               <FacetedBadge key={selectedItem.value}>
@@ -291,7 +293,7 @@ function FacetedValue({ placeholder = 'Select options...', children }: FacetedVa
           )}
         </FacetedBadgeList>
       ) : (
-        <span className='truncate'>{item ? item.label : placeholder}</span>
+        <span className='truncate'>{item ? item.label : (placeholder ?? t('common.select'))}</span>
       )}
       <IconChevronDown className='ml-auto size-4 shrink-0 text-muted-foreground' />
     </span>
@@ -523,11 +525,12 @@ function FacetedItemIndicator({ className, children, ...props }: React.Component
 
 function FacetedClear({
   className,
-  children = 'Clear',
+  children,
   onSelect,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Item>) {
   const store = useFacetedStore('FacetedClear');
+  const { t } = useSharedI18n();
   const hasSelection = useFacetedStoreSelector(
     store,
     (state) => getSelectedValues(state.value).length > 0
@@ -548,7 +551,7 @@ function FacetedClear({
           }}
           {...props}
         >
-          {children}
+          {children ?? t('common.clear')}
         </FacetedCommandItem>
       </FacetedGroup>
     </>

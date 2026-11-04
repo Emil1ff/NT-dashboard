@@ -13,26 +13,24 @@ import {
   InfobarTrigger,
   useInfobar
 } from '@shared/components/ui/Infobar';
-
-// Default/fallback data when no content is set
-const defaultData = {
-  title: 'Documentation',
-  sections: [
-    {
-      title: 'Getting Started',
-      description: 'Learn how to get started with this application.',
-      links: [
-        {
-          title: 'Installation Guide',
-          url: '#'
-        }
-      ]
-    }
-  ]
-};
+import { useI18n } from '@core/i18n/I18nProvider';
 
 export function InfoSidebar({ ...props }: React.ComponentProps<typeof Infobar>) {
   const { content } = useInfobar();
+  const { t } = useI18n();
+  const defaultData = React.useMemo(
+    () => ({
+      title: t('info.documentation'),
+      sections: [
+        {
+          title: t('info.gettingStarted'),
+          description: t('info.gettingStartedDescription'),
+          links: [{ title: t('info.installationGuide'), url: '#' }]
+        }
+      ]
+    }),
+    [t]
+  );
   const data = content || defaultData;
 
   return (
@@ -63,7 +61,7 @@ export function InfoSidebar({ ...props }: React.ComponentProps<typeof Infobar>) 
                     {section.links && section.links.length > 0 && (
                       <div className='flex flex-col gap-2'>
                         <h4 className='text-muted-foreground text-xs font-medium tracking-wide uppercase'>
-                          Learn more
+                          {t('common.learnMore')}
                         </h4>
                         <ul className='flex flex-col gap-1.5'>
                           {section.links.map((link) => (
@@ -86,7 +84,7 @@ export function InfoSidebar({ ...props }: React.ComponentProps<typeof Infobar>) 
                 ))
               ) : (
                 <div className='text-muted-foreground px-2 py-4 text-center text-sm'>
-                  No content available
+                  {t('common.noContent')}
                 </div>
               )}
             </div>

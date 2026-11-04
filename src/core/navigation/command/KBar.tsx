@@ -7,10 +7,12 @@ import { useMemo } from 'react';
 import RenderResults from './RenderResult';
 import useThemeSwitching from './useThemeSwitching';
 import { useFilteredNavGroups } from '@core/navigation/useNav';
+import { useI18n } from '@core/i18n/I18nProvider';
 
 export default function KBar({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const filteredGroups = useFilteredNavGroups(navGroups);
+  const { t, translateNavigation } = useI18n();
 
   // These action are for the navigation
   const actions = useMemo(() => {
@@ -22,16 +24,17 @@ export default function KBar({ children }: { children: React.ReactNode }) {
     const allItems = filteredGroups.flatMap((group) => group.items);
 
     return allItems.flatMap((navItem) => {
+      const navTitle = translateNavigation(navItem.title);
       // Only include base action if the navItem has a real URL and is not just a container
       const baseAction =
         navItem.url !== '#'
           ? {
               id: `navigation:${navItem.url}`,
-              name: navItem.title,
+              name: navTitle,
               shortcut: navItem.shortcut,
-              keywords: navItem.title.toLowerCase(),
-              section: 'Navigation',
-              subtitle: `Go to ${navItem.title}`,
+              keywords: navTitle.toLowerCase(),
+              section: t('command.navigation'),
+              subtitle: t('command.goTo', { destination: navTitle }),
               perform: () => navigateTo(navItem.url)
             }
           : null;
@@ -40,20 +43,23 @@ export default function KBar({ children }: { children: React.ReactNode }) {
       const childActions =
         navItem.items
           ?.filter((childItem) => childItem.url !== navItem.url)
-          .map((childItem) => ({
-            id: `navigation:${childItem.url}`,
-            name: childItem.title,
-            shortcut: childItem.shortcut,
-            keywords: childItem.title.toLowerCase(),
-            section: navItem.title,
-            subtitle: `Go to ${childItem.title}`,
-            perform: () => navigateTo(childItem.url)
-          })) ?? [];
+          .map((childItem) => {
+            const childTitle = translateNavigation(childItem.title);
+            return {
+              id: `navigation:${childItem.url}`,
+              name: childTitle,
+              shortcut: childItem.shortcut,
+              keywords: childTitle.toLowerCase(),
+              section: navTitle,
+              subtitle: t('command.goTo', { destination: childTitle }),
+              perform: () => navigateTo(childItem.url)
+            };
+          }) ?? [];
 
       // Return only valid actions (ignoring null base actions for containers)
       return baseAction ? [baseAction, ...childActions] : childActions;
     });
-  }, [router, filteredGroups]);
+  }, [filteredGroups, router, t, translateNavigation]);
 
   return (
     <KBarProvider actions={actions}>
@@ -61,8 +67,9 @@ export default function KBar({ children }: { children: React.ReactNode }) {
     </KBarProvider>
   );
 }
-const KBarComponent = ({ children }: { children: React.ReactNode }) => {
+function KBarComponent({ children }: { children: React.ReactNode }) {
   useThemeSwitching();
+  const { t } = useI18n();
 
   return (
     <>
@@ -70,7 +77,11 @@ const KBarComponent = ({ children }: { children: React.ReactNode }) => {
         <KBarPositioner className='bg-black/10 supports-backdrop-filter:backdrop-blur-xs fixed inset-0 z-99999 flex items-start! justify-center p-4! pt-[14vh]!'>
           <KBarAnimator className='bg-popover text-popover-foreground ring-foreground/10 relative mx-auto w-full max-w-[600px] overflow-hidden rounded-xl shadow-lg ring-1'>
             <div className='bg-popover sticky top-0 z-10 border-b'>
-              <KBarSearch className='placeholder:text-muted-foreground w-full border-none bg-transparent px-4 py-3.5 text-sm outline-hidden focus:ring-0 focus:outline-hidden' />
+              <KBarSearch
+                placeholder={t('command.searchPlaceholder')}
+                aria-label={t('command.searchPlaceholder')}
+                className='placeholder:text-muted-foreground w-full border-none bg-transparent px-4 py-3.5 text-sm outline-hidden focus:ring-0 focus:outline-hidden'
+              />
             </div>
             <div className='h-[400px]'>
               <RenderResults />
@@ -78,13 +89,13 @@ const KBarComponent = ({ children }: { children: React.ReactNode }) => {
             <div className='text-muted-foreground flex items-center gap-3 border-t px-3 py-2 text-xs'>
               <span className='flex items-center gap-1'>
                 <Kbd>↑</Kbd>
-                <Kbd>↓</Kbd> navigate
+                <Kbd>↓</Kbd> {t('command.navigate')}
               </span>
               <span className='flex items-center gap-1'>
-                <Kbd>↵</Kbd> open
+                <Kbd>↵</Kbd> {t('command.open')}
               </span>
               <span className='flex items-center gap-1'>
-                <Kbd>esc</Kbd> close
+                <Kbd>esc</Kbd> {t('command.close')}
               </span>
             </div>
           </KBarAnimator>
@@ -93,4 +104,4 @@ const KBarComponent = ({ children }: { children: React.ReactNode }) => {
       {children}
     </>
   );
-};
+}

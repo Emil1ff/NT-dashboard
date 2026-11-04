@@ -1,15 +1,19 @@
 import PageContainer from '@core/layout/PageContainer';
 import SheetFormDemo from '@features/forms/components/SheetFormDemo';
+import { getServerI18n } from '@core/i18n/serverI18n';
 
-export const metadata = {
-  title: 'Dashboard: Sheet Form'
-};
+export async function generateMetadata() {
+  const { t } = await getServerI18n();
+  return { title: t('metadata.dashboardTitle', { title: t('forms.sheet.title') }) };
+}
 
 export default async function Page() {
+  const { t } = await getServerI18n();
+
   return (
     <PageContainer
-      pageTitle='Sheet & Dialog Forms'
-      pageDescription='Form patterns inside sheets and dialogs with external submit buttons.'
+      pageTitle={t('forms.sheet.title')}
+      pageDescription={t('forms.sheet.description')}
     >
       <SheetFormDemo />
     </PageContainer>

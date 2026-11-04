@@ -1,3 +1,5 @@
+'use client';
+
 import type * as React from 'react';
 
 import { cn } from '@shared/lib/utils';
@@ -11,6 +13,7 @@ import {
   TableHeader,
   TableRow
 } from '@shared/components/ui/Table';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 interface DataTableSkeletonProps extends React.ComponentProps<'div'> {
   columnCount: number;
@@ -33,6 +36,7 @@ export function DataTableSkeleton({
   className,
   ...props
 }: DataTableSkeletonProps) {
+  const { t } = useSharedI18n();
   const cozyCellWidths = Array.from(
     { length: columnCount },
     (_, index) => cellWidths[index % cellWidths.length] ?? 'auto'
@@ -45,7 +49,7 @@ export function DataTableSkeleton({
       className={cn('flex flex-1 flex-col space-y-4', className)}
       {...props}
     >
-      <span className='sr-only'>Loading table…</span>
+      <span className='sr-only'>{t('table.loading')}</span>
       <div
         aria-hidden='true'
         className='flex w-full items-center justify-between gap-2 overflow-auto p-1'

@@ -311,24 +311,6 @@
   font-size: 12px;
   background: var(--background);
 }
-.cursorGlow {
-  position: absolute;
-  z-index: 3;
-  top: 0;
-  left: 0;
-  width: 480px;
-  height: 480px;
-  pointer-events: none;
-  border-radius: 50%;
-  background: radial-gradient(circle, #82d7b71a, transparent 68%);
-  opacity: 0;
-  transition: opacity 0.4s;
-  will-change: transform;
-  contain: strict;
-}
-.page[data-pointer-active='true'] .cursorGlow {
-  opacity: 1;
-}
 @media (min-width: 1600px) {
   .heroCopy {
     padding-left: 64px;
@@ -446,7 +428,6 @@
     animation: none !important;
     transition: none !important;
   }
-  .cursorGlow,
   .waveCanvas {
     display: none;
   }

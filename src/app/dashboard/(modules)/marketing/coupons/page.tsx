@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/marketing/coupons';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function MarketingCouponsPage() {
   return <BusinessModuleRoute route={route} />;

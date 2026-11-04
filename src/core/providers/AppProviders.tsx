@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
+import { CursorGlow } from '@shared/components/CursorGlow';
 import { ActiveThemeProvider } from '@shared/components/themes/ActiveTheme';
 import ThemeProvider from '@shared/components/themes/ThemeProvider';
 import { StoreProvider } from '@core/store/provider';
@@ -33,7 +34,10 @@ export function AppProviders({
           enableColorScheme
         >
           <ActiveThemeProvider initialTheme={activeTheme}>
-            <StoreProvider initialUser={initialUser}>{children}</StoreProvider>
+            <StoreProvider initialUser={initialUser}>
+              <CursorGlow />
+              {children}
+            </StoreProvider>
           </ActiveThemeProvider>
         </ThemeProvider>
       </NuqsAdapter>

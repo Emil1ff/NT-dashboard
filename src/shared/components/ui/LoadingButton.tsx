@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Button } from '@shared/components/ui/Button';
 import { Spinner } from '@shared/components/ui/Spinner';
 import { cn } from '@shared/lib/utils';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 export interface LoadingButtonProps extends Omit<React.ComponentProps<typeof Button>, 'className'> {
   /** When true, overlays a spinner and disables the button. */
@@ -21,12 +22,13 @@ export interface LoadingButtonProps extends Omit<React.ComponentProps<typeof But
  */
 export function LoadingButton({
   loading = false,
-  loadingLabel = 'Loading…',
+  loadingLabel,
   disabled,
   className,
   children,
   ...props
 }: LoadingButtonProps) {
+  const { t } = useSharedI18n();
   const gap = props.size === 'sm' || props.size === 'xs' ? 'gap-1' : 'gap-1.5';
   return (
     <>
@@ -42,7 +44,7 @@ export function LoadingButton({
         </span>
       </Button>
       <span role='status' aria-live='polite' className='sr-only'>
-        {loading ? loadingLabel : ''}
+        {loading ? (loadingLabel ?? t('common.loading')) : ''}
       </span>
     </>
   );

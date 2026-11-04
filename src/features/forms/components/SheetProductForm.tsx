@@ -15,23 +15,25 @@ import {
 } from '@shared/components/ui/Sheet';
 import { Icons } from '@shared/components/Icons';
 import { useState } from 'react';
-
-const productSchema = z.object({
-  name: z.string().min(2, 'Product name must be at least 2 characters'),
-  category: z.string().min(1, 'Please select a category'),
-  price: z.number({ error: 'Price is required' }).min(0.01, 'Price must be greater than 0'),
-  description: z.string().min(10, 'Description must be at least 10 characters')
-});
-
-const categoryOptions = [
-  { value: 'beauty', label: 'Beauty Products' },
-  { value: 'electronics', label: 'Electronics' },
-  { value: 'home', label: 'Home & Garden' },
-  { value: 'sports', label: 'Sports & Outdoors' }
-];
+import { useI18n } from '@core/i18n/I18nProvider';
 
 export default function SheetProductForm() {
   const [open, setOpen] = useState(false);
+  const { t } = useI18n();
+  const productSchema = z.object({
+    name: z.string().min(2, t('product.validation.name')),
+    category: z.string().min(1, t('product.validation.category')),
+    price: z
+      .number({ error: t('product.validation.price') })
+      .min(0.01, t('product.validation.price')),
+    description: z.string().min(10, t('product.validation.description'))
+  });
+  const categoryOptions = [
+    { value: 'beauty', label: t('product.category.beautyProducts') },
+    { value: 'electronics', label: t('product.category.electronics') },
+    { value: 'home', label: t('forms.category.homeGarden') },
+    { value: 'sports', label: t('forms.category.sportsOutdoors') }
+  ];
 
   const form = useAppForm({
     defaultValues: {
@@ -44,7 +46,7 @@ export default function SheetProductForm() {
       onSubmit: productSchema
     },
     onSubmit: () => {
-      alert('Product created successfully!');
+      alert(t('product.created'));
       setOpen(false);
       form.reset();
     }
@@ -54,12 +56,12 @@ export default function SheetProductForm() {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger render={<Button />}>
         <Icons.add className='mr-2 h-4 w-4' />
-        Add Product
+        {t('product.action.add')}
       </SheetTrigger>
       <SheetContent className='flex flex-col'>
         <SheetHeader>
-          <SheetTitle>New Product</SheetTitle>
-          <SheetDescription>Fill in the details to create a new product.</SheetDescription>
+          <SheetTitle>{t('product.form.createTitle')}</SheetTitle>
+          <SheetDescription>{t('forms.product.createDescription')}</SheetDescription>
         </SheetHeader>
 
         <div className='flex-1 overflow-auto'>
@@ -75,7 +77,11 @@ export default function SheetProductForm() {
               <form.AppField
                 name='name'
                 children={(field) => (
-                  <field.TextField label='Product Name' required placeholder='Enter product name' />
+                  <field.TextField
+                    label={t('product.field.name')}
+                    required
+                    placeholder={t('product.placeholder.name')}
+                  />
                 )}
               />
 
@@ -83,10 +89,10 @@ export default function SheetProductForm() {
                 name='category'
                 children={(field) => (
                   <field.SelectField
-                    label='Category'
+                    label={t('product.field.category')}
                     required
                     options={categoryOptions}
-                    placeholder='Select category'
+                    placeholder={t('product.placeholder.category')}
                   />
                 )}
               />
@@ -95,12 +101,12 @@ export default function SheetProductForm() {
                 name='price'
                 children={(field) => (
                   <field.TextField
-                    label='Price'
+                    label={t('product.field.price')}
                     required
                     type='number'
                     min={0}
                     step='0.01'
-                    placeholder='Enter price'
+                    placeholder={t('product.placeholder.price')}
                   />
                 )}
               />
@@ -109,9 +115,9 @@ export default function SheetProductForm() {
                 name='description'
                 children={(field) => (
                   <field.TextareaField
-                    label='Description'
+                    label={t('product.field.description')}
                     required
-                    placeholder='Enter product description'
+                    placeholder={t('product.placeholder.description')}
                     maxLength={500}
                     rows={4}
                     showCount
@@ -124,10 +130,10 @@ export default function SheetProductForm() {
 
         <SheetFooter>
           <Button type='button' variant='outline' onClick={() => setOpen(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type='submit' form='sheet-product-form'>
-            Create Product
+            {t('forms.product.create')}
           </Button>
         </SheetFooter>
       </SheetContent>

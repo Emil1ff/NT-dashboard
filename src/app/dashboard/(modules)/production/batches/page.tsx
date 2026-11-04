@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/production/batches';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function ProductionBatchesPage() {
   return <BusinessModuleRoute route={route} />;

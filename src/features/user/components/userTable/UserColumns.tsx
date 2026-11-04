@@ -1,4 +1,5 @@
 'use client';
+
 import type { TranslationKey } from '@core/i18n/i18n';
 import { Icons } from '@shared/components/Icons';
 import { Avatar, AvatarFallback, AvatarImage } from '@shared/components/ui/Avatar';
@@ -8,8 +9,10 @@ import type { User } from '@services/api/user/userTypes';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { CellAction } from './UserActions';
-import { ROLE_OPTIONS } from './UserOptions';
+import { getRoleLabel, getRoleOptions } from './UserOptions';
+
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
+
 export function getUserColumns(t: Translate): ColumnDef<DataTableFeatures, User>[] {
   return [
     {
@@ -67,8 +70,9 @@ export function getUserColumns(t: Translate): ColumnDef<DataTableFeatures, User>
     {
       accessorKey: 'role',
       header: ({ column }) => <DataTableColumnHeader column={column} label={t('user.role')} />,
+      cell: ({ row }) => getRoleLabel(row.original.role, t),
       enableColumnFilter: true,
-      meta: { label: t('user.role'), variant: 'multiSelect', options: ROLE_OPTIONS }
+      meta: { label: t('user.role'), variant: 'multiSelect', options: getRoleOptions(t) }
     },
     {
       accessorKey: 'status',

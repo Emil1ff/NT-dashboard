@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/settings/countries';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function SettingsCountriesPage() {
   return <BusinessModuleRoute route={route} />;

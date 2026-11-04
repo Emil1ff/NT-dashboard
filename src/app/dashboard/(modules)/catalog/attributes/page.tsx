@@ -5,7 +5,9 @@ import {
 
 const route = '/dashboard/catalog/attributes';
 
-export const metadata = getBusinessModuleMetadata(route);
+export async function generateMetadata() {
+  return getBusinessModuleMetadata(route);
+}
 
 export default function CatalogAttributesPage() {
   return <BusinessModuleRoute route={route} />;

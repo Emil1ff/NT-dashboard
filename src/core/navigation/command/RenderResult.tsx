@@ -1,13 +1,15 @@
 import { KBarResults, useMatches } from 'kbar';
 import ResultItem from './ResultItem';
+import { useI18n } from '@core/i18n/I18nProvider';
 
 export default function RenderResults() {
   const { results, rootActionId } = useMatches();
+  const { t } = useI18n();
 
   if (!results.length) {
     return (
       <div className='text-muted-foreground flex h-full items-center justify-center px-4 text-center text-sm'>
-        No results found.
+        {t('common.noResults')}
       </div>
     );
   }

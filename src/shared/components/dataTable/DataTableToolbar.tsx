@@ -13,6 +13,7 @@ import { DataTableViewOptions } from '@shared/components/dataTable/DataTableView
 import { Button } from '@shared/components/ui/Button';
 import { Input } from '@shared/components/ui/Input';
 import { IconX } from '@tabler/icons-react';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 interface DataTableToolbarProps<TData extends RowData> extends React.ComponentProps<'div'> {
   table: ReactTable<DataTableFeatures, TData, unknown>;
@@ -24,6 +25,7 @@ export function DataTableToolbar<TData extends RowData>({
   className,
   ...props
 }: DataTableToolbarProps<TData>) {
+  const { t } = useSharedI18n();
   const columns = React.useMemo(
     () => table.getAllColumns().filter((column) => column.getCanFilter()),
     [table]
@@ -48,13 +50,13 @@ export function DataTableToolbar<TData extends RowData>({
           {(isFiltered) =>
             isFiltered && (
               <Button
-                aria-label='Reset filters'
+                aria-label={t('table.clearFilters')}
                 variant='outline'
                 className='border-dashed'
                 onClick={onReset}
               >
                 <IconX />
-                Reset
+                {t('table.reset')}
               </Button>
             )
           }

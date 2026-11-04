@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n } from '@core/i18n/I18nProvider';
-import { formatCurrency } from '@core/i18n/i18n';
+import { formatCurrency, formatNumber } from '@core/i18n/i18n';
 import {
   Card,
   CardContent,
@@ -52,7 +52,9 @@ export function TopProductsTable({ products }: TopProductsTableProps) {
                   <TableCell className='font-mono text-xs'>{product.code}</TableCell>
                   <TableCell className='font-medium'>{product.name}</TableCell>
                   <TableCell>{product.category}</TableCell>
-                  <TableCell className='text-right tabular-nums'>{product.quantity}</TableCell>
+                  <TableCell className='text-right tabular-nums'>
+                    {formatNumber(locale, product.quantity)}
+                  </TableCell>
                   <TableCell className='text-right tabular-nums'>
                     {formatCurrency(locale, product.purchasePrice)}
                   </TableCell>

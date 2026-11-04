@@ -10,12 +10,13 @@ import {
   SelectValue
 } from '@shared/components/ui/Select';
 import { useFieldContext, useFieldInvalid, type BaseFieldProps } from '@shared/lib/formContext';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 export function SelectField({
   label,
   description,
   required,
-  placeholder = 'Select',
+  placeholder,
   alignItemWithTrigger = true,
   options
 }: BaseFieldProps & {
@@ -25,6 +26,7 @@ export function SelectField({
 }) {
   const field = useFieldContext<string>();
   const isInvalid = useFieldInvalid();
+  const { t } = useSharedI18n();
 
   return (
     <Field data-invalid={isInvalid}>
@@ -42,7 +44,7 @@ export function SelectField({
           aria-invalid={isInvalid}
           aria-describedby={isInvalid ? `${field.name}-error` : undefined}
         >
-          <SelectValue placeholder={placeholder} />
+          <SelectValue placeholder={placeholder ?? t('common.select')} />
         </SelectTrigger>
         <SelectContent align='start' alignItemWithTrigger={alignItemWithTrigger}>
           <SelectGroup>

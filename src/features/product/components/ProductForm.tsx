@@ -1,33 +1,40 @@
 'use client';
 
+import { useMemo } from 'react';
+import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import {
   createProduct,
   selectProductSaveStatus,
   updateProduct
 } from '@core/store/slices/productSlice';
+import { getProductCategoryOptions } from '@features/product/constants/productOptions';
+import {
+  createProductSchema,
+  type ProductFormValues
+} from '@features/product/schemas/productSchema';
 import { Button } from '@shared/components/ui/Button';
 import { LoadingButton } from '@shared/components/ui/LoadingButton';
 import { Card, CardContent, CardHeader, CardTitle } from '@shared/components/ui/Card';
 import { FieldGroup } from '@shared/components/ui/Field';
 import { useAppForm } from '@shared/lib/form';
-import { categoryOptions } from '@features/product/constants/productOptions';
-import { productSchema, type ProductFormValues } from '@features/product/schemas/productSchema';
 import type { Product } from '@services/api/product/productTypes';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
-export default function ProductForm({
-  initialData,
-  pageTitle
-}: {
+interface ProductFormProps {
   initialData: Product | null;
-  pageTitle: string;
-}) {
+}
+
+export default function ProductForm({ initialData }: ProductFormProps) {
   const dispatch = useAppDispatch();
   const saveStatus = useAppSelector(selectProductSaveStatus);
   const router = useRouter();
-  const isEdit = !!initialData;
+  const { t } = useI18n();
+  const isEdit = initialData !== null;
+  const categoryOptions = useMemo(() => getProductCategoryOptions(t), [t]);
+  const productSchema = useMemo(() => createProductSchema(t), [t]);
+  const pageTitle = isEdit ? t('product.form.editTitle') : t('product.form.createTitle');
 
   const form = useAppForm({
     defaultValues: {
@@ -51,14 +58,14 @@ export default function ProductForm({
       try {
         if (isEdit) {
           await dispatch(updateProduct({ id: initialData.id, values: payload })).unwrap();
-          toast.success('Product updated');
+          toast.success(t('product.updated'));
         } else {
           await dispatch(createProduct(payload)).unwrap();
-          toast.success('Product created');
+          toast.success(t('product.created'));
         }
         router.push('/dashboard/product');
       } catch {
-        toast.error(`Couldn't ${isEdit ? 'update' : 'create'} product. Try again.`);
+        toast.error(isEdit ? t('product.updateError') : t('product.createError'));
       }
     }
   });
@@ -83,8 +90,8 @@ export default function ProductForm({
               name='image'
               children={(field) => (
                 <field.FileUploadField
-                  label='Product Image'
-                  description='Upload a product image'
+                  label={t('product.field.image')}
+                  description={t('product.field.imageDescription')}
                   maxSize={5 * 1024 * 1024}
                   maxFiles={4}
                 />
@@ -95,7 +102,11 @@ export default function ProductForm({
               <form.AppField
                 name='name'
                 children={(field) => (
-                  <field.TextField label='Product Name' required placeholder='Enter product name' />
+                  <field.TextField
+                    label={t('product.field.name')}
+                    required
+                    placeholder={t('product.placeholder.name')}
+                  />
                 )}
               />
 
@@ -103,10 +114,10 @@ export default function ProductForm({
                 name='category'
                 children={(field) => (
                   <field.SelectField
-                    label='Category'
+                    label={t('product.field.category')}
                     required
                     options={categoryOptions}
-                    placeholder='Select category'
+                    placeholder={t('product.placeholder.category')}
                   />
                 )}
               />
@@ -115,12 +126,12 @@ export default function ProductForm({
                 name='price'
                 children={(field) => (
                   <field.TextField
-                    label='Price'
+                    label={t('product.field.price')}
                     required
                     type='number'
                     min={0}
                     step={0.01}
-                    placeholder='Enter price'
+                    placeholder={t('product.placeholder.price')}
                   />
                 )}
               />
@@ -130,9 +141,9 @@ export default function ProductForm({
               name='description'
               children={(field) => (
                 <field.TextareaField
-                  label='Description'
+                  label={t('product.field.description')}
                   required
-                  placeholder='Enter product description'
+                  placeholder={t('product.placeholder.description')}
                   maxLength={500}
                   rows={4}
                 />
@@ -142,10 +153,10 @@ export default function ProductForm({
 
           <div className='flex justify-end gap-2'>
             <Button type='button' variant='outline' onClick={() => router.back()}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <LoadingButton loading={isPending} type='submit'>
-              {isEdit ? 'Update Product' : 'Add Product'}
+              {isEdit ? t('product.action.update') : t('product.action.add')}
             </LoadingButton>
           </div>
         </form>

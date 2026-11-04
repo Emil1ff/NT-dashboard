@@ -1,13 +1,22 @@
+'use client';
+
 import * as React from 'react';
 import { mergeProps } from '@base-ui/react/merge-props';
 import { useRender } from '@base-ui/react/use-render';
 
 import { cn } from '@shared/lib/utils';
 import { IconChevronRight, IconDots } from '@tabler/icons-react';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 function Breadcrumb({ className, ...props }: React.ComponentProps<'nav'>) {
+  const { t } = useSharedI18n();
   return (
-    <nav aria-label='breadcrumb' data-slot='breadcrumb' className={cn(className)} {...props} />
+    <nav
+      aria-label={t('breadcrumb.label')}
+      data-slot='breadcrumb'
+      className={cn(className)}
+      {...props}
+    />
   );
 }
 
@@ -78,6 +87,7 @@ function BreadcrumbSeparator({ children, className, ...props }: React.ComponentP
 }
 
 function BreadcrumbEllipsis({ className, ...props }: React.ComponentProps<'span'>) {
+  const { t } = useSharedI18n();
   return (
     <span
       data-slot='breadcrumb-ellipsis'
@@ -87,7 +97,7 @@ function BreadcrumbEllipsis({ className, ...props }: React.ComponentProps<'span'
       {...props}
     >
       <IconDots />
-      <span className='sr-only'>More</span>
+      <span className='sr-only'>{t('common.more')}</span>
     </span>
   );
 }

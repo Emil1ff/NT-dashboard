@@ -26,6 +26,7 @@ import {
 } from '@shared/components/ui/Faceted';
 import { Separator } from '@shared/components/ui/Separator';
 import { IconCircleX, IconCirclePlus } from '@tabler/icons-react';
+import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 interface DataTableFacetedFilterProps<TData extends RowData, TValue> {
   column?: Column<DataTableFeatures, TData, TValue>;
@@ -66,6 +67,7 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
   columnFilterValue
 }: DataTableFacetedFilterContentProps<TData, TValue>) {
   const dir = useDirection();
+  const { locale, t } = useSharedI18n();
   const selectedValues = Array.isArray(columnFilterValue)
     ? columnFilterValue.filter((value): value is string => typeof value === 'string')
     : [];
@@ -111,7 +113,9 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
               {(selected) => (
                 <FacetedBadgeList>
                   {selected.length > 2 ? (
-                    <FacetedBadge>{selected.length} selected</FacetedBadge>
+                    <FacetedBadge>
+                      {t('table.selectedCount', { count: selected.length })}
+                    </FacetedBadge>
                   ) : (
                     selected.map((item) => (
                       <FacetedBadge key={item.value}>
@@ -125,20 +129,28 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
           </>
         )}
       </FacetedTrigger>
-      <FacetedContent aria-label={`${title} filter`} dir={dir} className='w-50'>
+      <FacetedContent
+        aria-label={t('table.filter', { title: title ?? '' })}
+        dir={dir}
+        className='w-50'
+      >
         <FacetedInput placeholder={title} />
         <FacetedList className='max-h-full'>
-          <FacetedEmpty>No results found.</FacetedEmpty>
+          <FacetedEmpty>{t('table.noResults')}</FacetedEmpty>
           <FacetedGroup className='max-h-75 scroll-py-1 overflow-x-hidden overflow-y-auto'>
             {options.map((option) => (
               <FacetedItem key={option.value} value={option.value}>
                 {option.icon && <option.icon />}
                 <span className='flex-1 truncate'>{option.label}</span>
-                <FacetedItemIndicator>{option.count}</FacetedItemIndicator>
+                <FacetedItemIndicator>
+                  {option.count === undefined
+                    ? null
+                    : new Intl.NumberFormat(locale).format(option.count)}
+                </FacetedItemIndicator>
               </FacetedItem>
             ))}
           </FacetedGroup>
-          <FacetedClear>Clear filters</FacetedClear>
+          <FacetedClear>{t('table.clearFilters')}</FacetedClear>
         </FacetedList>
       </FacetedContent>
     </Faceted>

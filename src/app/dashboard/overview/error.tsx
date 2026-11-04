@@ -6,10 +6,12 @@ import { StatsErrorAlert } from '@features/overview/components/StatsError';
 import { useRouter } from 'next/navigation';
 import { useEffect, useTransition } from 'react';
 import * as Sentry from '@sentry/nextjs';
+import { useI18n } from '@core/i18n/I18nProvider';
 
 export default function OverviewError({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const { t } = useI18n();
 
   useEffect(() => {
     Sentry.captureException(error);
@@ -25,21 +27,21 @@ export default function OverviewError({ error, reset }: { error: Error; reset: (
 
   return (
     <StatsErrorAlert
-      message={`Failed to load statistics: ${error.message}`}
+      message={t('overview.loadError')}
       action={
         <>
           <Button variant='outline' size='sm' onClick={retry} disabled={isPending}>
             {isPending ? (
               <>
                 <Icons.spinner className='mr-2 h-4 w-4 animate-spin' aria-hidden='true' />
-                Retrying...
+                {t('common.retrying')}
               </>
             ) : (
-              'Try again'
+              t('common.tryAgain')
             )}
           </Button>
           <span role='status' aria-live='polite' className='sr-only'>
-            {isPending ? 'Retrying' : ''}
+            {isPending ? t('common.retrying') : ''}
           </span>
         </>
       }
