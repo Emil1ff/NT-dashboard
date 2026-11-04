@@ -1,0 +1,223 @@
+'use client';
+
+import { useMemo } from 'react';
+import Link from 'next/link';
+import { useI18n } from '@core/i18n/I18nProvider';
+import { formatCurrency, formatNumber, type TranslationKey } from '@core/i18n/i18n';
+import { Icons } from '@shared/components/Icons';
+import { Badge } from '@shared/components/ui/Badge';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle
+} from '@shared/components/ui/Card';
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle
+} from '@shared/components/ui/Item';
+import type { OverviewMetric, OverviewMetricId } from '@services/api/overview/overviewTypes';
+
+interface MetricPresentation {
+  label: TranslationKey;
+  icon: keyof typeof Icons;
+}
+
+const metricPresentation: Record<OverviewMetricId, MetricPresentation> = {
+  totalProducts: { label: 'overview.metric.totalProducts', icon: 'product' },
+  totalSuppliers: { label: 'overview.metric.totalSuppliers', icon: 'suppliers' },
+  totalCustomers: { label: 'overview.metric.totalCustomers', icon: 'customers' },
+  totalSales: { label: 'overview.metric.totalSales', icon: 'reports' },
+  totalPurchases: { label: 'overview.metric.totalPurchases', icon: 'purchases' },
+  totalIncome: { label: 'overview.metric.totalIncome', icon: 'trendingUp' },
+  salesAmount: { label: 'overview.metric.salesAmount', icon: 'billing' },
+  purchaseAmount: { label: 'overview.metric.purchaseAmount', icon: 'inventory' },
+  expenseAmount: { label: 'overview.metric.expenseAmount', icon: 'accounting' },
+  salesReturns: { label: 'overview.metric.salesReturns', icon: 'salesReturn' },
+  returnAmount: { label: 'overview.metric.returnAmount', icon: 'salesReturn' },
+  pendingReturns: { label: 'overview.metric.pendingReturns', icon: 'clock' },
+  totalDebt: { label: 'overview.metric.totalDebt', icon: 'creditCard' },
+  expiredProducts: { label: 'overview.metric.expiredProducts', icon: 'warning' },
+  outOfStock: { label: 'overview.metric.outOfStock', icon: 'eyeOff' },
+  lowStock: { label: 'overview.metric.lowStock', icon: 'alertCircle' },
+  totalWarehouses: { label: 'overview.metric.totalWarehouses', icon: 'warehouse' },
+  totalDiscounts: { label: 'overview.metric.totalDiscounts', icon: 'marketing' },
+  customerCards: { label: 'overview.metric.customerCards', icon: 'account' },
+  giftCards: { label: 'overview.metric.giftCards', icon: 'billing' },
+  activeCustomerCards: { label: 'overview.metric.activeCustomerCards', icon: 'badgeCheck' },
+  receivables: { label: 'overview.metric.receivables', icon: 'trendingUp' }
+};
+
+const primaryMetrics: Array<{ id: OverviewMetricId; href: string }> = [
+  { id: 'salesAmount', href: '/dashboard/accounting/sales' },
+  { id: 'purchaseAmount', href: '/dashboard/purchases/list' },
+  { id: 'totalIncome', href: '/dashboard/reports/profit-loss' },
+  { id: 'receivables', href: '/dashboard/accounting/receivables' }
+];
+
+const metricGroups: Array<{
+  title: TranslationKey;
+  description: TranslationKey;
+  href: string;
+  metrics: OverviewMetricId[];
+}> = [
+  {
+    title: 'overview.group.inventory',
+    description: 'overview.group.inventoryDescription',
+    href: '/dashboard/product',
+    metrics: [
+      'totalProducts',
+      'totalWarehouses',
+      'lowStock',
+      'outOfStock',
+      'expiredProducts',
+      'totalDiscounts'
+    ]
+  },
+  {
+    title: 'overview.group.partners',
+    description: 'overview.group.partnersDescription',
+    href: '/dashboard/customers',
+    metrics: [
+      'totalCustomers',
+      'totalSuppliers',
+      'customerCards',
+      'activeCustomerCards',
+      'giftCards',
+      'totalDebt'
+    ]
+  },
+  {
+    title: 'overview.group.operations',
+    description: 'overview.group.operationsDescription',
+    href: '/dashboard/accounting/sales',
+    metrics: [
+      'totalSales',
+      'totalPurchases',
+      'salesReturns',
+      'returnAmount',
+      'pendingReturns',
+      'expenseAmount'
+    ]
+  }
+];
+
+interface OverviewStatsProps {
+  metrics: OverviewMetric[];
+}
+
+export function OverviewStats({ metrics }: OverviewStatsProps) {
+  const { locale, t } = useI18n();
+  const metricsById = useMemo(
+    () => new Map(metrics.map((metric) => [metric.id, metric])),
+    [metrics]
+  );
+
+  function getValue(metric: OverviewMetric): string {
+    return metric.format === 'currency'
+      ? formatCurrency(locale, metric.value)
+      : formatNumber(locale, metric.value);
+  }
+
+  return (
+    <div className='flex flex-col gap-4'>
+      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'>
+        {primaryMetrics.map(({ id: metricId, href }, index) => {
+          const metric = metricsById.get(metricId);
+          if (!metric) return null;
+
+          const presentation = metricPresentation[metricId];
+          const Icon = Icons[presentation.icon];
+
+          return (
+            <Link
+              key={metricId}
+              href={href}
+              aria-label={t(presentation.label)}
+              className='group/stat block cursor-pointer rounded-xl outline-none transition-transform duration-300 ease-out active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500 motion-reduce:transform-none motion-reduce:transition-none'
+              style={{ animationDelay: `${index * 70}ms`, animationFillMode: 'both' }}
+            >
+              <Card className='h-full min-w-0 will-change-transform transition-[transform,box-shadow,background-color] duration-300 ease-out group-hover/stat:-translate-y-1 group-hover/stat:bg-muted/20 group-hover/stat:shadow-lg group-hover/stat:ring-primary/25 motion-reduce:transform-none motion-reduce:transition-none'>
+                <CardHeader>
+                  <CardDescription>{t(presentation.label)}</CardDescription>
+                  <CardTitle className='truncate text-2xl font-semibold tabular-nums transition-colors duration-300 ease-out group-hover/stat:text-primary motion-reduce:transition-none'>
+                    {getValue(metric)}
+                  </CardTitle>
+                  <CardAction>
+                    <Badge
+                      variant='secondary'
+                      className='size-9 p-0 transition-transform duration-300 ease-out group-hover/stat:-rotate-6 group-hover/stat:scale-110 motion-reduce:transform-none motion-reduce:transition-none'
+                    >
+                      <Icon aria-hidden='true' />
+                    </Badge>
+                  </CardAction>
+                </CardHeader>
+              </Card>
+            </Link>
+          );
+        })}
+      </div>
+
+      <div className='grid grid-cols-1 gap-4 lg:grid-cols-3'>
+        {metricGroups.map((group, index) => (
+          <Link
+            key={group.title}
+            href={group.href}
+            aria-label={t(group.title)}
+            className='group/stat block cursor-pointer rounded-xl outline-none transition-transform duration-300 ease-out active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500 motion-reduce:transform-none motion-reduce:transition-none'
+            style={{
+              animationDelay: `${(primaryMetrics.length + index) * 70}ms`,
+              animationFillMode: 'both'
+            }}
+          >
+            <Card className='h-full will-change-transform transition-[transform,box-shadow,background-color] duration-300 ease-out group-hover/stat:-translate-y-1 group-hover/stat:bg-muted/20 group-hover/stat:shadow-lg group-hover/stat:ring-primary/25 motion-reduce:transform-none motion-reduce:transition-none'>
+              <CardHeader>
+                <CardTitle>{t(group.title)}</CardTitle>
+                <CardDescription>{t(group.description)}</CardDescription>
+                <CardAction>
+                  <Icons.arrowRight
+                    aria-hidden='true'
+                    className='text-muted-foreground transition-[transform,color] duration-300 ease-out group-hover/stat:translate-x-1.5 group-hover/stat:text-primary motion-reduce:transform-none motion-reduce:transition-none'
+                  />
+                </CardAction>
+              </CardHeader>
+              <CardContent>
+                <ItemGroup className='gap-1'>
+                  {group.metrics.map((metricId) => {
+                    const metric = metricsById.get(metricId);
+                    if (!metric) return null;
+
+                    const presentation = metricPresentation[metricId];
+                    const Icon = Icons[presentation.icon];
+
+                    return (
+                      <Item key={metricId} size='sm' variant='default' className='px-0'>
+                        <ItemMedia variant='icon'>
+                          <Badge variant='secondary' className='size-7 p-0'>
+                            <Icon aria-hidden='true' />
+                          </Badge>
+                        </ItemMedia>
+                        <ItemContent className='min-w-0'>
+                          <ItemTitle className='line-clamp-1'>{t(presentation.label)}</ItemTitle>
+                        </ItemContent>
+                        <ItemActions>
+                          <span className='font-semibold tabular-nums'>{getValue(metric)}</span>
+                        </ItemActions>
+                      </Item>
+                    );
+                  })}
+                </ItemGroup>
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}

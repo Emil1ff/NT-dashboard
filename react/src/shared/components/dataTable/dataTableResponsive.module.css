@@ -1,0 +1,44 @@
+.root {
+  container: data-table / inline-size;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mobileOnly {
+  display: block;
+}
+
+.tableViewport,
+.desktopOnly {
+  display: none;
+}
+
+@container data-table (min-width: 42rem) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container data-table (min-width: 60rem) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container data-table (min-width: 70rem) {
+  .cards,
+  .mobileOnly {
+    display: none;
+  }
+
+  .tableViewport {
+    display: flex;
+  }
+
+  .desktopOnly {
+    display: block;
+  }
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Məhsul şəkli">
+  <rect width="160" height="160" rx="20" fill="#e9edf3"/>
+  <rect x="38" y="54" width="84" height="70" rx="8" fill="#bdc8d8"/>
+  <path d="M38 68 80 85l42-17M80 85v39" fill="none" stroke="#71829c" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M56 43h48" stroke="#71829c" stroke-width="6" stroke-linecap="round"/>
+</svg>
