@@ -1,14 +1,18 @@
-import {
-  BusinessModuleRoute,
-  getBusinessModuleMetadata
-} from '@features/navigation/components/BusinessModuleRoute';
-
-const route = '/dashboard/catalog/weight-units';
+import { getServerI18n } from '@core/i18n/serverI18n';
+import { CatalogUnitPage } from '@features/catalog/components/CatalogUnitPage';
+import { getCatalogUnits } from '@services/api/catalog/catalogApi';
 
 export async function generateMetadata() {
-  return getBusinessModuleMetadata(route);
+  const { t } = await getServerI18n();
+  return { title: t('metadata.dashboardTitle', { title: t('catalog.units.weight.title') }) };
 }
 
-export default function CatalogWeightUnitsPage() {
-  return <BusinessModuleRoute route={route} />;
+export default async function CatalogWeightUnitsPage() {
+  return (
+    <CatalogUnitPage
+      key='catalog-weight-units'
+      kind='weight'
+      data={await getCatalogUnits('weight')}
+    />
+  );
 }

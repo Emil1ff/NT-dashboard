@@ -84,7 +84,7 @@ function DataTablePaginationContent<TData extends RowData>({
   ...props
 }: DataTablePaginationContentProps<TData>) {
   const pageSizeLabelId = React.useId();
-  const pageCount = table.getPageCount();
+  const pageCount = Math.max(table.getPageCount(), 1);
   const canPreviousPage = table.getCanPreviousPage();
   const canNextPage = table.getCanNextPage();
   const dir = useDirection();

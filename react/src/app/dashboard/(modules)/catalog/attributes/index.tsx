@@ -1,14 +1,12 @@
-import {
-  BusinessModuleRoute,
-  getBusinessModuleMetadata
-} from '@features/navigation/components/BusinessModuleRoute';
-
-const route = '/dashboard/catalog/attributes';
+import { getServerI18n } from '@core/i18n/serverI18n';
+import { CatalogAttributePage } from '@features/catalog/components/CatalogAttributePage';
+import { getCatalogAttributes } from '@services/api/catalog/catalogApi';
 
 export async function generateMetadata() {
-  return getBusinessModuleMetadata(route);
+  const { t } = await getServerI18n();
+  return { title: t('metadata.dashboardTitle', { title: t('catalog.attributes.title') }) };
 }
 
-export default function CatalogAttributesPage() {
-  return <BusinessModuleRoute route={route} />;
+export default async function CatalogAttributesPage() {
+  return <CatalogAttributePage data={await getCatalogAttributes()} />;
 }
