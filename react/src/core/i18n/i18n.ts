@@ -1,6 +1,4 @@
 import azMessages from './locales/az.json';
-import enMessages from './locales/en.json';
-import ruMessages from './locales/ru.json';
 
 export const LOCALES = ['az', 'en', 'ru'] as const;
 
@@ -27,11 +25,27 @@ export const localeLabels: Record<Locale, string> = {
   ru: 'Русский'
 };
 
-const dictionaries: Record<Locale, Record<TranslationKey, string>> = {
-  az: azMessages,
-  en: enMessages,
-  ru: ruMessages
+type Dictionary = Record<TranslationKey, string>;
+
+const dictionaries: Partial<Record<Locale, Dictionary>> = { az: azMessages };
+
+const dictionaryLoaders: Record<Exclude<Locale, 'az'>, () => Promise<Dictionary>> = {
+  en: () => import('./locales/en.json').then(({ default: messages }) => messages as Dictionary),
+  ru: () => import('./locales/ru.json').then(({ default: messages }) => messages as Dictionary)
 };
+
+export function hasLocaleMessages(locale: Locale): boolean {
+  return Boolean(dictionaries[locale]);
+}
+
+export async function loadLocaleMessages(locale: Locale): Promise<void> {
+  if (dictionaries[locale] || locale === 'az') return;
+  dictionaries[locale] = await dictionaryLoaders[locale]();
+}
+
+function dictionary(locale: Locale): Dictionary {
+  return dictionaries[locale] ?? dictionaries.az!;
+}
 
 export function isLocale(value: string | undefined): value is Locale {
   return LOCALES.includes(value as Locale);
@@ -42,7 +56,7 @@ export function translate(
   key: TranslationKey,
   values?: Record<string, string | number>
 ): string {
-  const template = dictionaries[locale][key];
+  const template = dictionary(locale)[key];
   if (!values) return template;
 
   return Object.entries(values).reduce(
@@ -60,7 +74,8 @@ export function translatePlural(
   const category = new Intl.PluralRules(localeTags[locale]).select(count);
   const categoryKey = `${key}.${category}` as TranslationKey;
   const fallbackKey = `${key}.other` as TranslationKey;
-  const template = dictionaries[locale][categoryKey] ?? dictionaries[locale][fallbackKey];
+  const messages = dictionary(locale);
+  const template = messages[categoryKey] ?? messages[fallbackKey];
 
   return Object.entries({ count, ...values }).reduce(
     (result, [name, value]) => result.replaceAll(`{${name}}`, String(value)),
@@ -70,7 +85,7 @@ export function translatePlural(
 
 export function translateNavigationLabel(locale: Locale, label: string): string {
   const key = `navigation.${label}` as TranslationKey;
-  return dictionaries[locale][key] ?? label;
+  return dictionary(locale)[key] ?? label;
 }
 
 const numberSeparators: Record<Locale, { decimal: string; group: string }> = {

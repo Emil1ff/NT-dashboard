@@ -1,10 +1,4 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import {
-  createProduct as createProductRequest,
-  deleteProduct as deleteProductRequest,
-  getProducts,
-  updateProduct as updateProductRequest
-} from '@services/api/product/productApi';
 import type {
   Product,
   ProductFilters,
@@ -26,6 +20,10 @@ interface ProductState {
   saveStatus: ProductRequestStatus;
   deleteStatus: ProductRequestStatus;
   deleteProductId: number | null;
+  formOpen: boolean;
+  formProductId: number | null;
+  importOpen: boolean;
+  transferOpen: boolean;
   error: string | null;
 }
 
@@ -45,6 +43,10 @@ const initialState: ProductState = {
   saveStatus: 'idle',
   deleteStatus: 'idle',
   deleteProductId: null,
+  formOpen: false,
+  formProductId: null,
+  importOpen: false,
+  transferOpen: false,
   error: null
 };
 
@@ -62,6 +64,7 @@ export const fetchProducts = createAsyncThunk<
   { rejectValue: string }
 >('product/fetchProducts', async (filters, { rejectWithValue }) => {
   try {
+    const { getProducts } = await import('@services/api/product/productApi');
     const response = await getProducts(filters);
     return response.success ? response : rejectWithValue(response.message);
   } catch (error) {
@@ -75,6 +78,8 @@ export const createProduct = createAsyncThunk<
   { rejectValue: string }
 >('product/createProduct', async (values, { rejectWithValue }) => {
   try {
+    const { createProduct: createProductRequest } =
+      await import('@services/api/product/productApi');
     const response = await createProductRequest(values);
     if (!response.success || !response.product) {
       return rejectWithValue(response.message);
@@ -91,6 +96,8 @@ export const updateProduct = createAsyncThunk<
   { rejectValue: string }
 >('product/updateProduct', async (payload, { rejectWithValue }) => {
   try {
+    const { updateProduct: updateProductRequest } =
+      await import('@services/api/product/productApi');
     const response = await updateProductRequest(payload);
     if (!response.success || !response.product) {
       return rejectWithValue(response.message);
@@ -105,6 +112,8 @@ export const deleteProduct = createAsyncThunk<number, number, { rejectValue: str
   'product/deleteProduct',
   async (id, { rejectWithValue }) => {
     try {
+      const { deleteProduct: deleteProductRequest } =
+        await import('@services/api/product/productApi');
       const response = await deleteProductRequest(id);
       return response.success ? id : rejectWithValue(response.message);
     } catch (error) {
@@ -134,6 +143,31 @@ const productSlice = createSlice({
     closeProductDelete(state) {
       state.deleteProductId = null;
       state.deleteStatus = 'idle';
+    },
+    openProductCreate(state) {
+      state.formOpen = true;
+      state.formProductId = null;
+    },
+    openProductEdit(state, action: PayloadAction<number>) {
+      state.formOpen = true;
+      state.formProductId = action.payload;
+    },
+    closeProductForm(state) {
+      state.formOpen = false;
+      state.formProductId = null;
+      state.saveStatus = 'idle';
+    },
+    openProductImport(state) {
+      state.importOpen = true;
+    },
+    closeProductImport(state) {
+      state.importOpen = false;
+    },
+    openProductTransfer(state) {
+      state.transferOpen = true;
+    },
+    closeProductTransfer(state) {
+      state.transferOpen = false;
     },
     clearProductError(state) {
       state.error = null;
@@ -170,6 +204,7 @@ const productSlice = createSlice({
         state.items.unshift(action.payload);
         state.total += 1;
         state.saveStatus = 'succeeded';
+        state.formOpen = false;
       })
       .addCase(createProduct.rejected, (state, action) => {
         state.saveStatus = 'failed';
@@ -183,6 +218,8 @@ const productSlice = createSlice({
         const index = state.items.findIndex((product) => product.id === action.payload.id);
         if (index !== -1) state.items[index] = action.payload;
         state.saveStatus = 'succeeded';
+        state.formOpen = false;
+        state.formProductId = null;
       })
       .addCase(updateProduct.rejected, (state, action) => {
         state.saveStatus = 'failed';
@@ -211,20 +248,40 @@ const productSlice = createSlice({
     selectProductSaveStatus: (state) => state.saveStatus,
     selectProductDeleteStatus: (state) => state.deleteStatus,
     selectDeleteProductId: (state) => state.deleteProductId,
+    selectProductFormOpen: (state) => state.formOpen,
+    selectProductFormRecord: (state) =>
+      state.items.find((product) => product.id === state.formProductId) ?? null,
+    selectProductImportOpen: (state) => state.importOpen,
+    selectProductTransferOpen: (state) => state.transferOpen,
     selectProductError: (state) => state.error
   }
 });
 
 export const productReducer = productSlice.reducer;
-export const { clearProductError, closeProductDelete, hydrateProducts, openProductDelete } =
-  productSlice.actions;
+export const {
+  clearProductError,
+  closeProductDelete,
+  closeProductForm,
+  closeProductImport,
+  closeProductTransfer,
+  hydrateProducts,
+  openProductCreate,
+  openProductDelete,
+  openProductEdit,
+  openProductImport,
+  openProductTransfer
+} = productSlice.actions;
 export const {
   selectDeleteProductId,
   selectProductDeleteStatus,
   selectProductError,
+  selectProductFormOpen,
+  selectProductFormRecord,
+  selectProductImportOpen,
   selectProductListKey,
   selectProductListStatus,
   selectProducts,
   selectProductSaveStatus,
-  selectProductTotal
+  selectProductTotal,
+  selectProductTransferOpen
 } = productSlice.selectors;

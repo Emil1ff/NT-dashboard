@@ -1,14 +1,18 @@
-import {
-  BusinessModuleRoute,
-  getBusinessModuleMetadata
-} from '@features/navigation/components/BusinessModuleRoute';
-
-const route = '/dashboard/warehouse/transfers';
+import { getServerI18n } from '@core/i18n/serverI18n';
+import { WarehouseProvider } from '@features/warehouse/components/WarehouseProvider';
+import { WarehouseTransferPage } from '@features/warehouse/components/WarehouseTransferPage';
+import { getWarehouseData } from '@services/api/warehouse/warehouseApi';
 
 export async function generateMetadata() {
-  return getBusinessModuleMetadata(route);
+  const { t } = await getServerI18n();
+  return { title: t('metadata.dashboardTitle', { title: t('warehouse.transfer.title') }) };
 }
 
-export default function WarehouseTransfersPage() {
-  return <BusinessModuleRoute route={route} />;
+export default async function WarehouseTransfersPage() {
+  const data = await getWarehouseData();
+  return (
+    <WarehouseProvider data={data}>
+      <WarehouseTransferPage />
+    </WarehouseProvider>
+  );
 }

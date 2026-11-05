@@ -1,11 +1,4 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import {
-  createCustomer as createCustomerRequest,
-  deleteCustomer as deleteCustomerRequest,
-  getCustomers,
-  setCustomerVerified as setCustomerVerifiedRequest,
-  updateCustomer as updateCustomerRequest
-} from '@services/api/customer/customerApi';
 import type {
   CreateCustomerPayload,
   Customer,
@@ -52,6 +45,9 @@ export const createCustomer = createAsyncThunk<
   { rejectValue: string }
 >('customer/createCustomer', async (values, { rejectWithValue }) => {
   try {
+    const { createCustomer: createCustomerRequest } = await import(
+      '@services/api/customer/customerApi'
+    );
     const response = await createCustomerRequest(values);
     if (!response.success || !response.customer) return rejectWithValue(response.message);
     return response.customer;
@@ -66,6 +62,9 @@ export const updateCustomer = createAsyncThunk<
   { rejectValue: string }
 >('customer/updateCustomer', async (request, { rejectWithValue }) => {
   try {
+    const { updateCustomer: updateCustomerRequest } = await import(
+      '@services/api/customer/customerApi'
+    );
     const response = await updateCustomerRequest(request);
     if (!response.success || !response.customer) return rejectWithValue(response.message);
     return response.customer;
@@ -78,6 +77,7 @@ export const fetchCustomers = createAsyncThunk<CustomersResponse, void, { reject
   'customer/fetchCustomers',
   async (_, { rejectWithValue }) => {
     try {
+      const { getCustomers } = await import('@services/api/customer/customerApi');
       const response = await getCustomers();
       return response.success ? response : rejectWithValue(response.message);
     } catch (error) {
@@ -90,6 +90,9 @@ export const deleteCustomer = createAsyncThunk<number, number, { rejectValue: st
   'customer/deleteCustomer',
   async (id, { rejectWithValue }) => {
     try {
+      const { deleteCustomer: deleteCustomerRequest } = await import(
+        '@services/api/customer/customerApi'
+      );
       const response = await deleteCustomerRequest(id);
       return response.success ? response.id : rejectWithValue(response.message);
     } catch (error) {
@@ -104,6 +107,9 @@ export const setCustomerVerified = createAsyncThunk<
   { rejectValue: string }
 >('customer/setCustomerVerified', async (request, { rejectWithValue }) => {
   try {
+    const { setCustomerVerified: setCustomerVerifiedRequest } = await import(
+      '@services/api/customer/customerApi'
+    );
     const response = await setCustomerVerifiedRequest(request);
     if (!response.success || !response.customer) return rejectWithValue(response.message);
     return response.customer;

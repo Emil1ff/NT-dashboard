@@ -1,8 +1,18 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode
+} from 'react';
 import {
   LOCALE_COOKIE,
+  hasLocaleMessages,
+  loadLocaleMessages,
   localeTags,
   translate,
   translatePlural,
@@ -38,11 +48,24 @@ interface I18nProviderProps {
 
 export function I18nProvider({ children, initialLocale }: I18nProviderProps) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
+  const [ready, setReady] = useState(() => hasLocaleMessages(initialLocale));
+
+  useEffect(() => {
+    let active = true;
+    void loadLocaleMessages(initialLocale).then(() => {
+      if (active) setReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [initialLocale]);
 
   const setLocale = useCallback((nextLocale: Locale) => {
-    setLocaleState(nextLocale);
-    document.documentElement.lang = nextLocale;
-    document.cookie = `${LOCALE_COOKIE}=${nextLocale}; Path=/; Max-Age=31536000; SameSite=Lax`;
+    void loadLocaleMessages(nextLocale).then(() => {
+      setLocaleState(nextLocale);
+      document.documentElement.lang = nextLocale;
+      document.cookie = `${LOCALE_COOKIE}=${nextLocale}; Path=/; Max-Age=31536000; SameSite=Lax`;
+    });
   }, []);
 
   const t = useCallback(
@@ -77,6 +100,8 @@ export function I18nProvider({ children, initialLocale }: I18nProviderProps) {
       translatePlural(locale, key as PluralTranslationKey, count, values),
     [locale]
   );
+
+  if (!ready) return null;
 
   return (
     <SharedI18nProvider locale={localeTags[locale]} t={sharedT} tp={sharedTp}>

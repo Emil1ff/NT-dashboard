@@ -5,6 +5,7 @@ import { fileURLToPath, URL } from 'node:url';
 const src = (path: string) => fileURLToPath(new URL(`./src/${path}`, import.meta.url));
 
 export default defineConfig({
+  base: '/',
   plugins: [react()],
   resolve: {
     alias: {
@@ -17,5 +18,12 @@ export default defineConfig({
       'next/navigation': src('shared/compat/NextNavigation.ts')
     }
   },
-  build: { outDir: 'dist' }
+  build: {
+    outDir: 'dist',
+    assetsDir: 'assets',
+    target: 'es2022',
+    modulePreload: {
+      polyfill: false
+    }
+  }
 });

@@ -6,6 +6,7 @@ import {
   IconAddressBook,
   IconBooks,
   IconBell,
+  IconBarcode,
   IconBold,
   IconBox,
   IconBuildingFactory2,
@@ -156,6 +157,7 @@ export const Icons = {
   // Business modules
   management: IconUserCog,
   warehouse: IconBuildingWarehouse,
+  barcode: IconBarcode,
   inventory: IconPackage,
   catalog: IconBooks,
   salesReturn: IconReceiptRefund,

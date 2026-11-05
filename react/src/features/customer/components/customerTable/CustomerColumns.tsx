@@ -19,11 +19,13 @@ function getInitials(firstName: string, lastName: string): string {
 export function getCustomerColumns(t: Translate): ColumnDef<DataTableFeatures, Customer>[] {
   return [
     {
-      id: 'number',
-      header: '#',
+      accessorKey: 'id',
+      header: 'ID',
       enableSorting: false,
       enableHiding: false,
-      cell: ({ row }) => <span className='text-muted-foreground tabular-nums'>{row.index + 1}</span>
+      cell: ({ row }) => (
+        <span className='text-muted-foreground tabular-nums'>{row.original.id}</span>
+      )
     },
     {
       id: 'avatar',

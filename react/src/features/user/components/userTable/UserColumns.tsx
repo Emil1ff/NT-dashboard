@@ -16,11 +16,13 @@ type Translate = (key: TranslationKey, values?: Record<string, string | number>)
 export function getUserColumns(t: Translate): ColumnDef<DataTableFeatures, User>[] {
   return [
     {
-      id: 'number',
-      header: '#',
+      accessorKey: 'id',
+      header: 'ID',
       enableSorting: false,
       enableHiding: false,
-      cell: ({ row }) => <span className='text-muted-foreground tabular-nums'>{row.index + 1}</span>
+      cell: ({ row }) => (
+        <span className='text-muted-foreground tabular-nums'>{row.original.id}</span>
+      )
     },
     {
       id: 'avatar',

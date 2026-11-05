@@ -1,14 +1,20 @@
-import {
-  BusinessModuleRoute,
-  getBusinessModuleMetadata
-} from '@features/navigation/components/BusinessModuleRoute';
-
-const route = '/dashboard/product/manufacturers';
+import { getServerI18n } from '@core/i18n/serverI18n';
+import { ProductCatalogPage } from '@features/productCatalog/components/ProductCatalogPage';
+import { getProductCatalog } from '@services/api/productCatalog/productCatalogApi';
 
 export async function generateMetadata() {
-  return getBusinessModuleMetadata(route);
+  const { t } = await getServerI18n();
+  return {
+    title: t('metadata.dashboardTitle', { title: t('product.catalog.manufacturers.title') })
+  };
 }
 
-export default function ProductManufacturersPage() {
-  return <BusinessModuleRoute route={route} />;
+export default async function ProductManufacturersPage() {
+  return (
+    <ProductCatalogPage
+      key='product-manufacturers'
+      kind='manufacturers'
+      data={await getProductCatalog('manufacturers')}
+    />
+  );
 }

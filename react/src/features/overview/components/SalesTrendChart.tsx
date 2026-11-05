@@ -39,15 +39,17 @@ export function SalesTrendChart({ data }: SalesTrendChartProps) {
   } satisfies ChartConfig;
 
   return (
-    <Card className='h-full transition-shadow duration-300 ease-out hover:shadow-md motion-reduce:transition-none'>
+    <Card className='group/chart h-full will-change-[translate] transition-[translate,box-shadow,background-color,border-color] duration-300 ease-out hover:-translate-y-0.5 hover:border-primary/25 hover:bg-muted/10 hover:shadow-lg motion-reduce:translate-none motion-reduce:transition-none'>
       <CardHeader>
-        <CardTitle>{t('overview.salesTrend')}</CardTitle>
+        <CardTitle className='transition-colors duration-300 group-hover/chart:text-primary motion-reduce:transition-none'>
+          {t('overview.salesTrend')}
+        </CardTitle>
         <CardDescription>{t('overview.salesTrendDescription')}</CardDescription>
       </CardHeader>
       <CardContent>
         <ChartContainer
           config={config}
-          className='h-[320px] min-h-[280px] w-full cursor-crosshair aspect-auto'
+          className='h-[320px] min-h-[280px] w-full cursor-crosshair aspect-auto [&_.recharts-area-area]:transition-opacity [&_.recharts-area-area]:duration-300 group-hover/chart:[&_.recharts-area-area]:opacity-90 [&_.recharts-active-dot]:transition-transform [&_.recharts-active-dot]:duration-200 motion-reduce:[&_.recharts-area-area]:transition-none motion-reduce:[&_.recharts-active-dot]:transition-none'
         >
           <AreaChart accessibilityLayer data={localizedData} margin={{ left: 4, right: 4 }}>
             <CartesianGrid vertical={false} />

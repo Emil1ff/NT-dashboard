@@ -1,10 +1,4 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import {
-  createUser as createUserRequest,
-  deleteUser as deleteUserRequest,
-  getUsers,
-  updateUser as updateUserRequest
-} from '@services/api/user/userApi';
 import type {
   UpdateUserPayload,
   User,
@@ -65,6 +59,7 @@ export const fetchUsers = createAsyncThunk<UsersResponse, UserFilters, { rejectV
   'user/fetchUsers',
   async (filters, { rejectWithValue }) => {
     try {
+      const { getUsers } = await import('@services/api/user/userApi');
       const response = await getUsers(filters);
       return response.success ? response : rejectWithValue(response.message);
     } catch (error) {
@@ -77,6 +72,7 @@ export const createUser = createAsyncThunk<User, UserMutationPayload, { rejectVa
   'user/createUser',
   async (values, { rejectWithValue }) => {
     try {
+      const { createUser: createUserRequest } = await import('@services/api/user/userApi');
       const response = await createUserRequest(values);
       if (!response.success || !response.user) return rejectWithValue(response.message);
       return response.user;
@@ -90,6 +86,7 @@ export const updateUser = createAsyncThunk<User, UpdateUserPayload, { rejectValu
   'user/updateUser',
   async (payload, { rejectWithValue }) => {
     try {
+      const { updateUser: updateUserRequest } = await import('@services/api/user/userApi');
       const response = await updateUserRequest(payload);
       if (!response.success || !response.user) return rejectWithValue(response.message);
       return response.user;
@@ -103,6 +100,7 @@ export const deleteUser = createAsyncThunk<number, number, { rejectValue: string
   'user/deleteUser',
   async (id, { rejectWithValue }) => {
     try {
+      const { deleteUser: deleteUserRequest } = await import('@services/api/user/userApi');
       const response = await deleteUserRequest(id);
       return response.success ? id : rejectWithValue(response.message);
     } catch (error) {

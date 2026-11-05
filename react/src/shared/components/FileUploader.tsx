@@ -269,7 +269,6 @@ function FileCard({ file, progress, onRemove }: FileCardProps) {
             alt={file.name}
             width={48}
             height={48}
-            loading='lazy'
             className='aspect-square shrink-0 rounded-md object-cover'
           />
         ) : null}

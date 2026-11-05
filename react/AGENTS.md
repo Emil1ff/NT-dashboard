@@ -14,3 +14,7 @@ This is the standalone React/Vite copy of the sibling `NT-dashboard` project. Ke
 ## Verification
 
 Run `npm run typecheck`, `npm run lint`, and `npm run build` after structural changes. `npm run build` must create `dist/index.html`; only `dist` is uploaded to the static host. Preserve deep-route fallback to `index.html` in server configuration.
+
+## Project UI skill
+
+For dashboard UI, page, card, chart, table, loading, motion, hover, or appearance-setting work, read and follow [`.agents/skills/nt-dashboard-design-system/SKILL.md`](./.agents/skills/nt-dashboard-design-system/SKILL.md). It is the React application's visual continuity contract. Do not apply it to the sibling `next` template unless the user explicitly asks.

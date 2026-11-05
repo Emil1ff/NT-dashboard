@@ -4,6 +4,8 @@ import { productReducer } from './slices/productSlice';
 import { userReducer } from './slices/userSlice';
 import { overviewReducer } from './slices/overviewSlice';
 import { customerReducer } from './slices/customerSlice';
+import { supplierReducer } from './slices/supplierSlice';
+import { warehouseReducer } from './slices/warehouseSlice';
 
 /** Creates an isolated Redux store for the browser app. */
 export function makeStore() {
@@ -13,7 +15,9 @@ export function makeStore() {
       product: productReducer,
       user: userReducer,
       overview: overviewReducer,
-      customer: customerReducer
+      customer: customerReducer,
+      supplier: supplierReducer,
+      warehouse: warehouseReducer
     },
     devTools: import.meta.env.DEV
   });

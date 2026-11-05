@@ -1,16 +1,35 @@
-import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type ReactNode
+} from 'react';
+import {
+  BrowserRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useParams
+} from 'react-router-dom';
 import { AppProviders } from '@core/providers/AppProviders';
 import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE } from '@core/i18n/i18n';
-import { Toaster } from '@shared/components/ui/Sonner';
+import { useAppSelector } from '@core/store/hooks';
+import { selectCurrentUser } from '@core/store/slices/authSlice';
 import { DEFAULT_THEME, THEMES } from '@shared/components/themes/themeConfig';
 import { fontVariables } from '@shared/components/themes/fontConfig';
-import NotFound from './not-found';
 import HomePage from './index';
-import LoginPage from './login';
-import DashboardHomePage from './dashboard';
-import { DashboardLayout } from './DashboardLayout';
 import '@shared/styles/globals.css';
+
+const NotFound = lazy(() => import('./not-found'));
+const LoginPage = lazy(() => import('./login'));
+const DashboardLayout = lazy(() =>
+  import('./DashboardLayout').then(({ DashboardLayout: Component }) => ({ default: Component }))
+);
 
 type RoutePageProps = {
   params: Promise<Record<string, string>>;
@@ -39,6 +58,14 @@ const redirects: Record<string, string> = {
   'sales-returns': '/dashboard/sales-returns/list',
   warehouse: '/dashboard/warehouse/warehouses'
 };
+
+function routerBasename(): string {
+  const configuredBase = import.meta.env.BASE_URL;
+  if (configuredBase !== './') return configuredBase.replace(/\/$/, '') || '/';
+
+  const documentDirectory = new URL('.', document.baseURI).pathname;
+  return documentDirectory.replace(/\/$/, '') || '/';
+}
 
 function routePath(modulePath: string): string {
   return modulePath
@@ -149,22 +176,30 @@ function RoutedPage({ load }: { load: () => Promise<PageModule> }) {
   return <Page {...props} />;
 }
 
+function RequireAuthentication() {
+  const user = useAppSelector(selectCurrentUser);
+  return user ? <Outlet /> : <Navigate to='/login' replace />;
+}
+
 function AppRoutes() {
   return (
     <Routes>
+      <Route path='/index.html' element={<Navigate to='/' replace />} />
       <Route path='/' element={<HomePage />} />
       <Route path='/login' element={<LoginPage />} />
-      <Route path='/dashboard' element={<DashboardLayout />}>
-        <Route index element={<DashboardHomePage />} />
-        {Object.entries(redirects)
-          .filter(([path]) => path)
-          .map(([path, target]) => (
-            <Route key={path} path={path} element={<Navigate to={target} replace />} />
+      <Route path='/dashboard' element={<RequireAuthentication />}>
+        <Route element={<DashboardLayout />}>
+          <Route index element={<Navigate to='/dashboard/overview' replace />} />
+          {Object.entries(redirects)
+            .filter(([path]) => path)
+            .map(([path, target]) => (
+              <Route key={path} path={path} element={<Navigate to={target} replace />} />
+            ))}
+          {dashboardPages.map(({ path, load }) => (
+            <Route key={path} path={path} element={<RoutedPage key={path} load={load} />} />
           ))}
-        {dashboardPages.map(({ path, load }) => (
-          <Route key={path} path={path} element={<RoutedPage load={load} />} />
-        ))}
-        <Route path='*' element={<NotFound />} />
+          <Route path='*' element={<NotFound />} />
+        </Route>
       </Route>
       <Route path='*' element={<NotFound />} />
     </Routes>
@@ -186,10 +221,11 @@ export function ReactApp() {
   }, [activeTheme, locale]);
 
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={routerBasename()}>
       <AppProviders activeTheme={activeTheme} initialLocale={locale} initialUser={null}>
-        <Toaster />
-        <AppRoutes />
+        <Suspense fallback={null}>
+          <AppRoutes />
+        </Suspense>
       </AppProviders>
     </BrowserRouter>
   );

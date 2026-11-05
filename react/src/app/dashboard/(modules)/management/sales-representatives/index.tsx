@@ -1,14 +1,5 @@
-import {
-  BusinessModuleRoute,
-  getBusinessModuleMetadata
-} from '@features/navigation/components/BusinessModuleRoute';
-
-const route = '/dashboard/management/sales-representatives';
-
-export async function generateMetadata() {
-  return getBusinessModuleMetadata(route);
-}
+import { SalesRepresentativesPage } from '@features/management/components/ManagementPages';
 
 export default function ManagementSalesRepresentativesPage() {
-  return <BusinessModuleRoute route={route} />;
+  return <SalesRepresentativesPage />;
 }

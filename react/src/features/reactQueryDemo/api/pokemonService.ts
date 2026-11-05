@@ -1,3 +1,4 @@
+import pokemonPlaceholderUrl from '@shared/assets/images/pokemon-placeholder.svg';
 import type { Pokemon } from './pokemonTypes';
 
 const samplePokemon: Record<
@@ -27,7 +28,7 @@ export async function getPokemon(id: number): Promise<Pokemon> {
     name: sample.name,
     height: sample.height,
     weight: sample.weight,
-    sprites: { front_default: '/pokemon-placeholder.svg', front_shiny: '/pokemon-placeholder.svg' },
+    sprites: { front_default: pokemonPlaceholderUrl, front_shiny: pokemonPlaceholderUrl },
     types: sample.types.map((name) => ({ type: { name } })),
     stats: statNames.map((name, index) => ({
       stat: { name },

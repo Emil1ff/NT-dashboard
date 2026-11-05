@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useTheme } from 'next-themes';
+import { useTheme } from '@shared/components/themes/ThemeProvider';
 
 export function ThemeColorMeta() {
   const { resolvedTheme } = useTheme();

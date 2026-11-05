@@ -1,14 +1,19 @@
-import {
-  BusinessModuleRoute,
-  getBusinessModuleMetadata
-} from '@features/navigation/components/BusinessModuleRoute';
-
-const route = '/dashboard/product/low-stock-products';
+import { getServerI18n } from '@core/i18n/serverI18n';
+import { ProductLowStockPage } from '@features/product/components/ProductLowStockPage';
+import { ProductProvider } from '@features/product/components/ProductProvider';
+import { getProducts } from '@services/api/product/productApi';
 
 export async function generateMetadata() {
-  return getBusinessModuleMetadata(route);
+  const { t } = await getServerI18n();
+  return { title: t('metadata.dashboardTitle', { title: t('product.health.lowStock.title') }) };
 }
 
-export default function ProductLowStockProductsPage() {
-  return <BusinessModuleRoute route={route} />;
+export default async function ProductLowStockProductsPage() {
+  const filters = { page: 1, limit: 100 };
+  const data = await getProducts(filters);
+  return (
+    <ProductProvider filters={filters} data={data}>
+      <ProductLowStockPage />
+    </ProductProvider>
+  );
 }

@@ -27,9 +27,11 @@ export function TopProductsTable({ products }: TopProductsTableProps) {
   const { locale, t } = useI18n();
 
   return (
-    <Card className='transition-shadow duration-300 ease-out hover:shadow-md motion-reduce:transition-none'>
+    <Card className='group/table will-change-[translate] transition-[translate,box-shadow,background-color,border-color] duration-300 ease-out hover:-translate-y-0.5 hover:border-primary/25 hover:bg-muted/10 hover:shadow-lg motion-reduce:translate-none motion-reduce:transition-none'>
       <CardHeader>
-        <CardTitle>{t('overview.topProducts')}</CardTitle>
+        <CardTitle className='transition-colors duration-300 group-hover/table:text-primary motion-reduce:transition-none'>
+          {t('overview.topProducts')}
+        </CardTitle>
         <CardDescription>{t('overview.topProductsDescription')}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -48,9 +50,14 @@ export function TopProductsTable({ products }: TopProductsTableProps) {
           <TableBody>
             {products.length ? (
               products.map((product) => (
-                <TableRow key={product.id}>
+                <TableRow
+                  key={product.id}
+                  className='group/row transition-[background-color,box-shadow] duration-200 ease-out hover:bg-muted/60 hover:shadow-[inset_3px_0_0_var(--primary)] motion-reduce:transition-none'
+                >
                   <TableCell className='font-mono text-xs'>{product.code}</TableCell>
-                  <TableCell className='font-medium'>{product.name}</TableCell>
+                  <TableCell className='font-medium transition-colors duration-200 group-hover/row:text-primary motion-reduce:transition-none'>
+                    {product.name}
+                  </TableCell>
                   <TableCell>{product.category}</TableCell>
                   <TableCell className='text-right tabular-nums'>
                     {formatNumber(locale, product.quantity)}
@@ -61,7 +68,7 @@ export function TopProductsTable({ products }: TopProductsTableProps) {
                   <TableCell className='text-right tabular-nums'>
                     {formatCurrency(locale, product.salePrice)}
                   </TableCell>
-                  <TableCell className='text-right font-medium tabular-nums'>
+                  <TableCell className='text-right font-medium tabular-nums transition-[translate,color] duration-200 group-hover/row:translate-x-0.5 group-hover/row:text-primary motion-reduce:translate-none motion-reduce:transition-none'>
                     {formatCurrency(locale, product.salePrice * product.quantity)}
                   </TableCell>
                 </TableRow>

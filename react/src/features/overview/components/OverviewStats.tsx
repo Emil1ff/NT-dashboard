@@ -140,10 +140,10 @@ export function OverviewStats({ metrics }: OverviewStatsProps) {
               key={metricId}
               href={href}
               aria-label={t(presentation.label)}
-              className='group/stat block cursor-pointer rounded-xl outline-none transition-transform duration-300 ease-out active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500 motion-reduce:transform-none motion-reduce:transition-none'
+              className='group/stat block cursor-pointer rounded-xl outline-none transition-[scale] duration-300 ease-out active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500 motion-reduce:scale-100 motion-reduce:transition-none'
               style={{ animationDelay: `${index * 70}ms`, animationFillMode: 'both' }}
             >
-              <Card className='h-full min-w-0 will-change-transform transition-[transform,box-shadow,background-color] duration-300 ease-out group-hover/stat:-translate-y-1 group-hover/stat:bg-muted/20 group-hover/stat:shadow-lg group-hover/stat:ring-primary/25 motion-reduce:transform-none motion-reduce:transition-none'>
+              <Card className='h-full min-w-0 will-change-[translate] transition-[translate,box-shadow,background-color,border-color] duration-300 ease-out group-hover/stat:-translate-y-1 group-hover/stat:border-primary/25 group-hover/stat:bg-muted/20 group-hover/stat:shadow-lg group-hover/stat:ring-primary/25 motion-reduce:translate-none motion-reduce:transition-none'>
                 <CardHeader>
                   <CardDescription>{t(presentation.label)}</CardDescription>
                   <CardTitle className='truncate text-2xl font-semibold tabular-nums transition-colors duration-300 ease-out group-hover/stat:text-primary motion-reduce:transition-none'>
@@ -152,7 +152,7 @@ export function OverviewStats({ metrics }: OverviewStatsProps) {
                   <CardAction>
                     <Badge
                       variant='secondary'
-                      className='size-9 p-0 transition-transform duration-300 ease-out group-hover/stat:-rotate-6 group-hover/stat:scale-110 motion-reduce:transform-none motion-reduce:transition-none'
+                      className='size-9 p-0 transition-[scale,rotate] duration-300 ease-out group-hover/stat:-rotate-6 group-hover/stat:scale-110 motion-reduce:scale-100 motion-reduce:rotate-0 motion-reduce:transition-none'
                     >
                       <Icon aria-hidden='true' />
                     </Badge>
@@ -170,20 +170,20 @@ export function OverviewStats({ metrics }: OverviewStatsProps) {
             key={group.title}
             href={group.href}
             aria-label={t(group.title)}
-            className='group/stat block cursor-pointer rounded-xl outline-none transition-transform duration-300 ease-out active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500 motion-reduce:transform-none motion-reduce:transition-none'
+            className='group/stat block cursor-pointer rounded-xl outline-none transition-[scale] duration-300 ease-out active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500 motion-reduce:scale-100 motion-reduce:transition-none'
             style={{
               animationDelay: `${(primaryMetrics.length + index) * 70}ms`,
               animationFillMode: 'both'
             }}
           >
-            <Card className='h-full will-change-transform transition-[transform,box-shadow,background-color] duration-300 ease-out group-hover/stat:-translate-y-1 group-hover/stat:bg-muted/20 group-hover/stat:shadow-lg group-hover/stat:ring-primary/25 motion-reduce:transform-none motion-reduce:transition-none'>
+            <Card className='h-full will-change-[translate] transition-[translate,box-shadow,background-color,border-color] duration-300 ease-out group-hover/stat:-translate-y-1 group-hover/stat:border-primary/25 group-hover/stat:bg-muted/20 group-hover/stat:shadow-lg group-hover/stat:ring-primary/25 motion-reduce:translate-none motion-reduce:transition-none'>
               <CardHeader>
                 <CardTitle>{t(group.title)}</CardTitle>
                 <CardDescription>{t(group.description)}</CardDescription>
                 <CardAction>
                   <Icons.arrowRight
                     aria-hidden='true'
-                    className='text-muted-foreground transition-[transform,color] duration-300 ease-out group-hover/stat:translate-x-1.5 group-hover/stat:text-primary motion-reduce:transform-none motion-reduce:transition-none'
+                    className='text-muted-foreground transition-[translate,color] duration-300 ease-out group-hover/stat:translate-x-1.5 group-hover/stat:text-primary motion-reduce:translate-none motion-reduce:transition-none'
                   />
                 </CardAction>
               </CardHeader>
@@ -197,17 +197,29 @@ export function OverviewStats({ metrics }: OverviewStatsProps) {
                     const Icon = Icons[presentation.icon];
 
                     return (
-                      <Item key={metricId} size='sm' variant='default' className='px-0'>
+                      <Item
+                        key={metricId}
+                        size='sm'
+                        variant='default'
+                        className='group/item rounded-lg px-2 transition-[translate,background-color] duration-200 ease-out hover:translate-x-1 hover:bg-muted/70 motion-reduce:translate-none motion-reduce:transition-none'
+                      >
                         <ItemMedia variant='icon'>
-                          <Badge variant='secondary' className='size-7 p-0'>
+                          <Badge
+                            variant='secondary'
+                            className='size-7 p-0 transition-[scale,rotate,background-color,color] duration-200 ease-out group-hover/item:rotate-3 group-hover/item:scale-110 group-hover/item:bg-primary group-hover/item:text-primary-foreground motion-reduce:scale-100 motion-reduce:rotate-0 motion-reduce:transition-none'
+                          >
                             <Icon aria-hidden='true' />
                           </Badge>
                         </ItemMedia>
                         <ItemContent className='min-w-0'>
-                          <ItemTitle className='line-clamp-1'>{t(presentation.label)}</ItemTitle>
+                          <ItemTitle className='line-clamp-1 transition-colors duration-200 group-hover/item:text-primary motion-reduce:transition-none'>
+                            {t(presentation.label)}
+                          </ItemTitle>
                         </ItemContent>
                         <ItemActions>
-                          <span className='font-semibold tabular-nums'>{getValue(metric)}</span>
+                          <span className='font-semibold tabular-nums transition-[translate,color] duration-200 group-hover/item:translate-x-0.5 group-hover/item:text-primary motion-reduce:translate-none motion-reduce:transition-none'>
+                            {getValue(metric)}
+                          </span>
                         </ItemActions>
                       </Item>
                     );

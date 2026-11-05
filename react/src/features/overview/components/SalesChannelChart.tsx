@@ -40,15 +40,17 @@ export function SalesChannelChart({ data }: SalesChannelChartProps) {
   }));
 
   return (
-    <Card className='h-full transition-shadow duration-300 ease-out hover:shadow-md motion-reduce:transition-none'>
+    <Card className='group/chart h-full will-change-[translate] transition-[translate,box-shadow,background-color,border-color] duration-300 ease-out hover:-translate-y-0.5 hover:border-primary/25 hover:bg-muted/10 hover:shadow-lg motion-reduce:translate-none motion-reduce:transition-none'>
       <CardHeader>
-        <CardTitle>{t('overview.salesByChannel')}</CardTitle>
+        <CardTitle className='transition-colors duration-300 group-hover/chart:text-primary motion-reduce:transition-none'>
+          {t('overview.salesByChannel')}
+        </CardTitle>
         <CardDescription>{t('overview.salesByChannelDescription')}</CardDescription>
       </CardHeader>
       <CardContent>
         <ChartContainer
           config={config}
-          className='mx-auto h-[320px] min-h-[280px] w-full max-w-md cursor-crosshair aspect-auto'
+          className='mx-auto h-[320px] min-h-[280px] w-full max-w-md cursor-crosshair aspect-auto [&_.recharts-sector]:transition-[opacity,filter] [&_.recharts-sector]:duration-300 [&_.recharts-sector:hover]:opacity-80 [&_.recharts-sector:hover]:brightness-110 motion-reduce:[&_.recharts-sector]:transition-none'
         >
           <PieChart accessibilityLayer>
             <ChartTooltip

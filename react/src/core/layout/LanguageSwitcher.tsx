@@ -3,6 +3,9 @@
 import { useTransition } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import flagAzUrl from '@shared/assets/images/flag-az.svg';
+import flagRuUrl from '@shared/assets/images/flag-ru.svg';
+import flagUsUrl from '@shared/assets/images/flag-us.svg';
 import { Icons } from '@shared/components/Icons';
 import { Button } from '@shared/components/ui/Button';
 import {
@@ -17,9 +20,9 @@ import { LOCALES, localeLabels, type Locale } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
 
 const localeFlags: Record<Locale, string> = {
-  az: '/flag-az.svg',
-  en: '/flag-us.svg',
-  ru: '/flag-ru.svg'
+  az: flagAzUrl,
+  en: flagUsUrl,
+  ru: flagRuUrl
 };
 
 export function LanguageSwitcher() {

@@ -1,16 +1,26 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTheme } from '@shared/components/themes/ThemeProvider';
+import { LOCALES, localeLabels, type Locale } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
-import { LanguageSwitcher } from '@core/layout/LanguageSwitcher';
-import { ThemeModeToggle } from '@shared/components/themes/ThemeModeToggle';
+import flagAzUrl from '@shared/assets/images/flag-az.svg';
+import flagRuUrl from '@shared/assets/images/flag-ru.svg';
+import flagUsUrl from '@shared/assets/images/flag-us.svg';
 import { Button } from '@shared/components/ui/Button';
 import { Icons } from '@shared/components/Icons';
 import type { LoginWaveScene } from '@features/auth/utils/createLoginWaveScene';
 import styles from './loginExperience.module.css';
 
+const localeFlags: Record<Locale, string> = {
+  az: flagAzUrl,
+  en: flagUsUrl,
+  ru: flagRuUrl
+};
+
 export function LoginExperience({ children }: { children: ReactNode }) {
-  const { t } = useI18n();
+  const { locale, setLocale, t } = useI18n();
+  const { resolvedTheme, setTheme } = useTheme();
   const rootRef = useRef<HTMLElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<LoginWaveScene | null>(null);
@@ -29,10 +39,12 @@ export function LoginExperience({ children }: { children: ReactNode }) {
       .connection;
     let disposed = false;
     let loading = false;
+    let sceneEligible = false;
     let inView = true;
     let typing = false;
     let idleId: number | undefined;
     let timerId: number | undefined;
+    let activationTimerId: number | undefined;
     let pointerFrame = 0;
     let bounds = root.getBoundingClientRect();
     let boundsScrollX = window.scrollX;
@@ -45,7 +57,9 @@ export function LoginExperience({ children }: { children: ReactNode }) {
     }
 
     async function loadScene() {
-      if (disposed || loading || connection?.saveData || shouldPause()) return;
+      if (disposed || loading || !finePointer.matches || connection?.saveData || shouldPause()) {
+        return;
+      }
       loading = true;
       try {
         const { createLoginWaveScene } = await import('@features/auth/utils/createLoginWaveScene');
@@ -59,13 +73,13 @@ export function LoginExperience({ children }: { children: ReactNode }) {
     }
 
     function sync() {
-      if (!controllerRef.current && !loading) {
+      if (sceneEligible && !controllerRef.current && !loading) {
         if (typeof window.requestIdleCallback === 'function') {
           if (idleId !== undefined) window.cancelIdleCallback(idleId);
-          idleId = window.requestIdleCallback(() => void loadScene(), { timeout: 1200 });
+          idleId = window.requestIdleCallback(() => void loadScene(), { timeout: 3000 });
         } else {
           if (timerId !== undefined) window.clearTimeout(timerId);
-          timerId = window.setTimeout(() => void loadScene(), 200);
+          timerId = window.setTimeout(() => void loadScene(), 500);
         }
       }
       controllerRef.current?.setPaused(shouldPause());
@@ -119,12 +133,23 @@ export function LoginExperience({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', sync);
     motion.addEventListener('change', sync);
     syncRef.current = sync;
-    sync();
+
+    function enableScene() {
+      activationTimerId = window.setTimeout(() => {
+        sceneEligible = true;
+        sync();
+      }, 2000);
+    }
+
+    if (document.readyState === 'complete') enableScene();
+    else window.addEventListener('load', enableScene, { once: true });
 
     return () => {
       disposed = true;
+      window.removeEventListener('load', enableScene);
       if (idleId !== undefined) window.cancelIdleCallback(idleId);
       if (timerId !== undefined) window.clearTimeout(timerId);
+      if (activationTimerId !== undefined) window.clearTimeout(activationTimerId);
       cancelAnimationFrame(pointerFrame);
       root.removeEventListener('pointermove', move);
       root.removeEventListener('pointerleave', leave);
@@ -178,8 +203,38 @@ export function LoginExperience({ children }: { children: ReactNode }) {
       </aside>
       <div className={styles.formSide}>
         <div className={styles.preferences}>
-          <LanguageSwitcher />
-          <ThemeModeToggle />
+          <div className={styles.languageControl}>
+            <img
+              src={localeFlags[locale]}
+              alt=''
+              width={24}
+              height={16}
+              className={styles.languageFlag}
+            />
+            <Icons.chevronDown className={styles.languageChevron} aria-hidden='true' />
+            <select
+              className={styles.languageSelect}
+              value={locale}
+              onChange={(event) => void setLocale(event.target.value as Locale)}
+              aria-label={`${t('common.language')}: ${localeLabels[locale]}`}
+            >
+              {LOCALES.map((item) => (
+                <option key={item} value={item}>
+                  {localeLabels[item]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button
+            variant='ghost'
+            size='icon'
+            className={styles.themeButton}
+            onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+            aria-label={t('theme.toggle')}
+            title={t('theme.toggle')}
+          >
+            <Icons.brightness aria-hidden='true' />
+          </Button>
         </div>
         {children}
       </div>

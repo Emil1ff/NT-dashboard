@@ -33,7 +33,7 @@ const NextImage = forwardRef<HTMLImageElement, NextImageProps>(function NextImag
       style={
         fill ? { position: 'absolute', inset: 0, width: '100%', height: '100%', ...style } : style
       }
-      loading={loading ?? (preload || priority ? 'eager' : 'lazy')}
+      loading={loading ?? (preload || priority ? 'eager' : undefined)}
       fetchPriority={preload || priority ? 'high' : fetchPriority}
       {...props}
     />

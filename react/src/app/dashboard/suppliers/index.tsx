@@ -1,14 +1,19 @@
-import {
-  BusinessModuleRoute,
-  getBusinessModuleMetadata
-} from '@features/navigation/components/BusinessModuleRoute';
-
-const route = '/dashboard/suppliers';
+import { getServerI18n } from '@core/i18n/serverI18n';
+import { SupplierPage } from '@features/supplier/components/SupplierPage';
+import { SupplierProvider } from '@features/supplier/components/SupplierProvider';
+import { getSuppliers } from '@services/api/supplier/supplierApi';
 
 export async function generateMetadata() {
-  return getBusinessModuleMetadata(route);
+  const { t } = await getServerI18n();
+  return { title: t('metadata.dashboardTitle', { title: t('supplier.listTitle') }) };
 }
 
-export default function SuppliersPage() {
-  return <BusinessModuleRoute route={route} />;
+export default async function SuppliersPage() {
+  const data = await getSuppliers();
+
+  return (
+    <SupplierProvider data={data}>
+      <SupplierPage />
+    </SupplierProvider>
+  );
 }

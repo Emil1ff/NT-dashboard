@@ -1,5 +1,5 @@
 import { useRegisterActions } from 'kbar';
-import { useTheme } from 'next-themes';
+import { useTheme } from '@shared/components/themes/ThemeProvider';
 import { useThemeConfig } from '@shared/components/themes/ActiveTheme';
 import { THEMES } from '@shared/components/themes/themeConfig';
 import { useI18n } from '@core/i18n/I18nProvider';

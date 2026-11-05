@@ -1,7 +1,7 @@
 'use client';
 
 import { Icons } from '@shared/components/Icons';
-import { useTheme } from 'next-themes';
+import { useTheme } from '@shared/components/themes/ThemeProvider';
 import * as React from 'react';
 
 import { Button } from '@shared/components/ui/Button';

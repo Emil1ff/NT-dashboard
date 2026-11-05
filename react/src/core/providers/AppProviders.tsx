@@ -1,8 +1,6 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
-import { CursorGlow } from '@shared/components/CursorGlow';
 import { ActiveThemeProvider } from '@shared/components/themes/ActiveTheme';
 import ThemeProvider from '@shared/components/themes/ThemeProvider';
 import { ThemeColorMeta } from '@shared/components/themes/ThemeColorMeta';
@@ -26,23 +24,18 @@ export function AppProviders({
 }: AppProvidersProps) {
   return (
     <I18nProvider initialLocale={initialLocale}>
-      <NuqsAdapter>
-        <ThemeProvider
-          attribute='class'
-          defaultTheme='system'
-          enableSystem
-          disableTransitionOnChange
-          enableColorScheme
-        >
-          <ThemeColorMeta />
-          <ActiveThemeProvider initialTheme={activeTheme}>
-            <StoreProvider initialUser={initialUser}>
-              <CursorGlow />
-              {children}
-            </StoreProvider>
-          </ActiveThemeProvider>
-        </ThemeProvider>
-      </NuqsAdapter>
+      <ThemeProvider
+        attribute='class'
+        defaultTheme='system'
+        enableSystem
+        disableTransitionOnChange
+        enableColorScheme
+      >
+        <ThemeColorMeta />
+        <ActiveThemeProvider initialTheme={activeTheme}>
+          <StoreProvider initialUser={initialUser}>{children}</StoreProvider>
+        </ActiveThemeProvider>
+      </ThemeProvider>
     </I18nProvider>
   );
 }

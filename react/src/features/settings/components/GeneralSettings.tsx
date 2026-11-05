@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { useTheme } from 'next-themes';
+import { useTheme } from '@shared/components/themes/ThemeProvider';
 import PageContainer from '@core/layout/PageContainer';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { Icons } from '@shared/components/Icons';

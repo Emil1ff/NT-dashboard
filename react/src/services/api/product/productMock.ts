@@ -1,78 +1,122 @@
-////////////////////////////////////////////////////////////////////////////////
-// 🛑 Nothing in here has anything to do with Nextjs, it's just a fake database
-////////////////////////////////////////////////////////////////////////////////
-
-import { faker } from '@faker-js/faker';
-import { matchSorter } from 'match-sorter'; // For filtering
-import type { Product } from '@services/api/product/productTypes';
+import { matchSorter } from 'match-sorter';
+import productPlaceholderUrl from '@shared/assets/images/product-placeholder.svg';
 import { readLocalRecords, saveLocalRecords } from '@services/api/localRecords';
+import type { Product, ProductMutationPayload } from './productTypes';
 
-const STORAGE_KEY = 'nt_dashboard_products';
+const STORAGE_KEY = 'nt_dashboard_products_v2';
 
-export const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const initialProducts: Product[] = [
+  {
+    id: 1,
+    photo_url: productPlaceholderUrl,
+    imageName: null,
+    name: 'Apple iPhone 15 128GB Black',
+    muk: 'DEMO-TECH-001',
+    sku: 'TECH-0001',
+    barcode: '1793861692',
+    category: 'Smartfonlar',
+    brand: 'Apple',
+    manufacturer: 'Apple',
+    model: 'iPhone 15',
+    salesType: 'Pərakəndə',
+    stockQuantity: 18,
+    packageCount: 18,
+    measure: '-',
+    salePrice: 1849.99,
+    purchasePrice: 1899.99,
+    price: 1849.99,
+    alertQuantity: 3,
+    vatIncluded: true,
+    taxRate: 18,
+    notes: '',
+    description: 'Apple iPhone 15, 128 GB yaddaş, qara rəng.',
+    status: 'active',
+    availability: 'both',
+    installment: true,
+    variant: false,
+    partial: false,
+    created_at: new Date(Date.UTC(2026, 0, 1)).toISOString(),
+    updated_at: new Date(Date.UTC(2026, 0, 1)).toISOString()
+  },
+  {
+    id: 2,
+    photo_url: productPlaceholderUrl,
+    imageName: null,
+    name: 'Apple MacBook Air 13 M3 8/256GB',
+    muk: 'DEMO-TECH-004',
+    sku: 'TECH-0004',
+    barcode: '1793861695',
+    category: 'Noutbuklar',
+    brand: 'Apple',
+    manufacturer: 'Apple',
+    model: 'MacBook Air 13 M3',
+    salesType: 'Pərakəndə',
+    stockQuantity: 9,
+    packageCount: 9,
+    measure: '-',
+    salePrice: 2399.99,
+    purchasePrice: 2499.99,
+    price: 2399.99,
+    alertQuantity: 2,
+    vatIncluded: true,
+    taxRate: 18,
+    notes: '',
+    description: 'Apple MacBook Air 13 M3, 8 GB RAM və 256 GB SSD.',
+    status: 'active',
+    availability: 'both',
+    installment: true,
+    variant: false,
+    partial: false,
+    created_at: new Date(Date.UTC(2026, 0, 2)).toISOString(),
+    updated_at: new Date(Date.UTC(2026, 0, 2)).toISOString()
+  }
+];
 
-function generateRandomProductData(id: number): Product {
-  const categories = [
-    'Electronics',
-    'Furniture',
-    'Clothing',
-    'Toys',
-    'Groceries',
-    'Books',
-    'Jewelry',
-    'Beauty Products'
-  ];
-
+function fromValues(values: ProductMutationPayload, id: number): Product {
+  const salePrice = values.salePrice ?? values.price;
+  const now = new Date().toISOString();
   return {
     id,
-    name: faker.commerce.productName(),
-    description: faker.commerce.productDescription(),
-    created_at: faker.date.between({ from: '2022-01-01', to: '2023-12-31' }).toISOString(),
-    price: parseFloat(faker.commerce.price({ min: 5, max: 500, dec: 2 })),
-    photo_url: '/product-placeholder.svg',
-    category: faker.helpers.arrayElement(categories),
-    updated_at: faker.date.recent().toISOString()
+    photo_url: productPlaceholderUrl,
+    imageName: values.imageName ?? null,
+    name: values.name,
+    muk: values.muk || `MUK-${String(id).padStart(4, '0')}`,
+    sku: values.sku || `SKU-${String(id).padStart(4, '0')}`,
+    barcode: values.barcode || `179${String(Date.now()).slice(-7)}`,
+    category: values.category,
+    brand: values.brand ?? '',
+    manufacturer: values.manufacturer ?? '',
+    model: values.model ?? '',
+    salesType: values.salesType ?? '',
+    stockQuantity: values.stockQuantity ?? 0,
+    packageCount: values.packageCount ?? 1,
+    measure: values.measure ?? '-',
+    salePrice,
+    purchasePrice: values.purchasePrice ?? 0,
+    price: salePrice,
+    alertQuantity: values.alertQuantity ?? 0,
+    vatIncluded: values.vatIncluded ?? true,
+    taxRate: values.taxRate ?? 0,
+    notes: values.notes ?? '',
+    description: values.description,
+    status: values.status ?? 'active',
+    availability: values.availability ?? 'both',
+    installment: values.installment ?? false,
+    variant: values.variant ?? false,
+    partial: values.partial ?? false,
+    created_at: now,
+    updated_at: now
   };
 }
 
-// Mock product data store
+const records = readLocalRecords(STORAGE_KEY, initialProducts);
+
 export const fakeProducts = {
-  records: [] as Product[], // Holds the list of product objects
+  records,
 
-  // Initialize with sample data
-  initialize() {
-    const sampleProducts: Product[] = [];
-    // Generate remaining records
-    for (let i = 1; i <= 20; i++) {
-      sampleProducts.push(generateRandomProductData(i));
-    }
-
-    this.records = readLocalRecords(STORAGE_KEY, sampleProducts);
-  },
-
-  // Get all products with optional category filtering and search
-  async getAll({ categories = [], search }: { categories?: string[]; search?: string }) {
-    let products = [...this.records];
-
-    // Filter products based on selected categories
-    if (categories.length > 0) {
-      products = products.filter((product) => categories.includes(product.category));
-    }
-
-    // Search functionality across multiple fields
-    if (search) {
-      products = matchSorter(products, search, {
-        keys: ['name', 'description', 'category']
-      });
-    }
-
-    return products;
-  },
-
-  // Get paginated results with optional category filtering, search, and sorting
   async getProducts({
     page = 1,
-    limit = 10,
+    limit = 100,
     categories,
     search,
     sort
@@ -83,150 +127,87 @@ export const fakeProducts = {
     search?: string;
     sort?: string;
   }) {
-    const categoriesArray = categories
+    let products = [...this.records];
+    const categoryValues = categories
       ? Array.isArray(categories)
         ? categories
         : String(categories).split(/[.,]/)
       : [];
-    const allProducts = await this.getAll({
-      categories: categoriesArray,
-      search
-    });
-
-    // Sorting
+    if (categoryValues.length) {
+      products = products.filter((product) => categoryValues.includes(product.category));
+    }
+    if (search) {
+      products = matchSorter(products, search, {
+        keys: ['name', 'muk', 'sku', 'barcode', 'category', 'brand']
+      });
+    }
     if (sort) {
       try {
-        const sortItems = JSON.parse(sort) as {
-          id: string;
-          desc: boolean;
-        }[];
-        if (sortItems.length > 0) {
-          const { id, desc } = sortItems[0];
-          allProducts.sort((a, b) => {
-            const aVal = a[id as keyof Product];
-            const bVal = b[id as keyof Product];
-            if (typeof aVal === 'number' && typeof bVal === 'number') {
-              return desc ? bVal - aVal : aVal - bVal;
-            }
-            const aStr = String(aVal ?? '').toLowerCase();
-            const bStr = String(bVal ?? '').toLowerCase();
-            return desc ? bStr.localeCompare(aStr) : aStr.localeCompare(bStr);
+        const [{ id, desc }] = JSON.parse(sort) as Array<{ id: keyof Product; desc: boolean }>;
+        if (id) {
+          products = products.toSorted((a, b) => {
+            const first = a[id];
+            const second = b[id];
+            const comparison =
+              typeof first === 'number' && typeof second === 'number'
+                ? first - second
+                : String(first ?? '').localeCompare(String(second ?? ''));
+            return desc ? -comparison : comparison;
           });
         }
       } catch {
-        // Invalid sort param — ignore
+        // Ignore malformed client-side sort state.
       }
     }
-
-    const totalProducts = allProducts.length;
-
-    // Pagination logic
     const offset = (page - 1) * limit;
-    const paginatedProducts = allProducts.slice(offset, offset + limit);
-
-    // Mock current time
-    const currentTime = new Date().toISOString();
-
-    // Return paginated response
     return {
       success: true,
-      time: currentTime,
-      message: 'Sample data for testing and learning purposes',
-      total_products: totalProducts,
+      time: new Date().toISOString(),
+      message: 'Products loaded',
+      total_products: products.length,
       offset,
       limit,
-      products: paginatedProducts
+      products: products.slice(offset, offset + limit)
     };
   },
 
-  // Get a specific product by its ID
   async getProductById(id: number) {
-    // Find the product by its ID
-    const product = this.records.find((product) => product.id === id);
-
-    if (!product) {
-      return {
-        success: false,
-        message: `Product with ID ${id} not found`
-      };
-    }
-
-    // Mock current time
-    const currentTime = new Date().toISOString();
-
-    return {
-      success: true,
-      time: currentTime,
-      message: `Product with ID ${id} found`,
-      product
-    };
+    const product = this.records.find((item) => item.id === id);
+    return product
+      ? { success: true, message: 'Product found', product: { ...product } }
+      : { success: false, message: 'Product not found' };
   },
 
-  // Create a new product
-  async createProduct(data: Omit<Product, 'id' | 'created_at' | 'updated_at' | 'photo_url'>) {
-    const newProduct: Product = {
-      ...data,
-      id: Math.max(0, ...this.records.map((product) => product.id)) + 1,
-      photo_url: '/product-placeholder.svg',
-      created_at: new Date().toISOString(),
+  async createProduct(values: ProductMutationPayload) {
+    const id = this.records.reduce((largest, item) => Math.max(largest, item.id), 0) + 1;
+    const product = fromValues(values, id);
+    this.records.unshift(product);
+    saveLocalRecords(STORAGE_KEY, this.records);
+    return { success: true, message: 'Product created', product: { ...product } };
+  },
+
+  async updateProduct(id: number, values: ProductMutationPayload) {
+    const index = this.records.findIndex((item) => item.id === id);
+    if (index === -1) return { success: false, message: 'Product not found' };
+    const current = this.records[index];
+    const updated: Product = {
+      ...current,
+      ...values,
+      imageName: values.imageName ?? current.imageName,
+      salePrice: values.salePrice ?? values.price,
+      price: values.salePrice ?? values.price,
       updated_at: new Date().toISOString()
     };
-
-    this.records.push(newProduct);
+    this.records[index] = updated;
     saveLocalRecords(STORAGE_KEY, this.records);
-
-    return {
-      success: true,
-      message: 'Product created successfully',
-      product: newProduct
-    };
+    return { success: true, message: 'Product updated', product: { ...updated } };
   },
 
-  // Update an existing product
-  async updateProduct(
-    id: number,
-    data: Omit<Product, 'id' | 'created_at' | 'updated_at' | 'photo_url'>
-  ) {
-    const index = this.records.findIndex((product) => product.id === id);
-
-    if (index === -1) {
-      return {
-        success: false,
-        message: `Product with ID ${id} not found`
-      };
-    }
-
-    this.records[index] = {
-      ...this.records[index],
-      ...data,
-      updated_at: new Date().toISOString()
-    };
-    saveLocalRecords(STORAGE_KEY, this.records);
-
-    return {
-      success: true,
-      message: 'Product updated successfully',
-      product: this.records[index]
-    };
-  },
-
-  // Delete a product
   async deleteProduct(id: number) {
-    const index = this.records.findIndex((product) => product.id === id);
-
-    if (index === -1) {
-      return { success: false, message: `Product with ID ${id} not found` };
-    }
-
+    const index = this.records.findIndex((item) => item.id === id);
+    if (index === -1) return { success: false, message: 'Product not found' };
     this.records.splice(index, 1);
     saveLocalRecords(STORAGE_KEY, this.records);
-
-    return {
-      success: true,
-      message: 'Product deleted successfully'
-    };
+    return { success: true, message: 'Product deleted' };
   }
 };
-
-// Initialize sample products
-fakeProducts.initialize();

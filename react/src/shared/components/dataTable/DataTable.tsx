@@ -64,7 +64,12 @@ export function DataTable<TData extends RowData>({
       {children}
       <DataTableMobileCards table={table} />
       {/* Local layout patch: table fills the remaining page height and scrolls on both axes */}
-      <div className={cn('relative min-w-0 flex-1', styles.tableViewport)}>
+      <div
+        className={cn(
+          'relative min-w-0 flex-1 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-500',
+          styles.tableViewport
+        )}
+      >
         <div className='absolute inset-0 isolate flex overflow-hidden rounded-lg border'>
           {/* ui/table's overflow-x wrapper would trap the sticky header; let ScrollArea own both axes */}
           <ScrollArea className='h-full w-full [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:z-40 [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:w-3 [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:rounded-full [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:bg-muted/80 [&_[data-slot=scroll-area-thumb]]:bg-muted-foreground/55 [&_[data-slot=table-container]]:overflow-visible'>
@@ -295,7 +300,11 @@ function DataTableHeadCell<TData extends RowData>({
         <TableHead
           aria-sort={ariaSort}
           colSpan={header.colSpan}
-          className={cn('overflow-hidden', pinned && 'bg-muted')}
+          className={cn(
+            'overflow-hidden',
+            pinned && 'bg-muted',
+            header.column.id === 'actions' && 'pe-8 text-right'
+          )}
           style={getColumnPinningStyle(header.column)}
         >
           {header.isPlaceholder ? null : <FlexRender header={header} />}
@@ -379,7 +388,10 @@ const DataTableCell = React.memo(DataTableCellImpl) as typeof DataTableCellImpl;
 
 function DataTableCellImpl<TData extends RowData>({ cell, pinned }: DataTableCellProps<TData>) {
   return (
-    <TableCell className={getCellClassName(pinned)} style={getColumnPinningStyle(cell.column)}>
+    <TableCell
+      className={cn(getCellClassName(pinned), cell.column.id === 'actions' && 'pe-15 text-right')}
+      style={getColumnPinningStyle(cell.column)}
+    >
       <FlexRender cell={cell} />
     </TableCell>
   );

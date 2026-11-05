@@ -1,14 +1,5 @@
-import {
-  BusinessModuleRoute,
-  getBusinessModuleMetadata
-} from '@features/navigation/components/BusinessModuleRoute';
-
-const route = '/dashboard/management/roles';
-
-export async function generateMetadata() {
-  return getBusinessModuleMetadata(route);
-}
+import { RolesPage } from '@features/management/components/ManagementPages';
 
 export default function ManagementRolesPage() {
-  return <BusinessModuleRoute route={route} />;
+  return <RolesPage />;
 }
