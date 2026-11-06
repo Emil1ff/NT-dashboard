@@ -18,12 +18,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@shared/components/ui/Select';
-import {
-  IconChevronsLeft,
-  IconChevronLeft,
-  IconChevronRight,
-  IconChevronsRight
-} from '@tabler/icons-react';
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 interface DataTablePaginationProps<TData extends RowData> extends React.ComponentProps<'div'> {
@@ -42,15 +37,17 @@ export function DataTablePagination<TData extends RowData>({
       selector={(state) => ({
         pageIndex: state.pagination.pageIndex,
         pageSize: state.pagination.pageSize,
+        pageCount: table.getPageCount(),
         selectedRowCount: table.getSelectedRowIds().length,
         visibleSelectedRowCount: getVisibleSelectedRows(table).length
       })}
     >
-      {({ pageIndex, pageSize, selectedRowCount, visibleSelectedRowCount }) => (
+      {({ pageIndex, pageSize, pageCount, selectedRowCount, visibleSelectedRowCount }) => (
         <DataTablePaginationContent
           table={table}
           pageIndex={pageIndex}
           pageSize={pageSize}
+          pageCount={pageCount}
           selectedRowCount={selectedRowCount}
           visibleSelectedRowCount={visibleSelectedRowCount}
           pageSizeOptions={pageSizeOptions}
@@ -68,15 +65,34 @@ interface DataTablePaginationContentProps<
   table: ReactTable<DataTableFeatures, TData, unknown>;
   pageIndex: number;
   pageSize: number;
+  pageCount: number;
   selectedRowCount: number;
   visibleSelectedRowCount: number;
   pageSizeOptions: number[];
+}
+
+type PaginationItem = number | 'start-ellipsis' | 'end-ellipsis';
+
+function getPaginationItems(currentPage: number, pageCount: number): PaginationItem[] {
+  if (pageCount <= 7) {
+    return Array.from({ length: pageCount }, (_, index) => index + 1);
+  }
+
+  const items: PaginationItem[] = [1, 2];
+
+  if (currentPage > 3) items.push('start-ellipsis');
+  if (currentPage > 2 && currentPage < pageCount - 1) items.push(currentPage);
+  if (currentPage < pageCount - 2) items.push('end-ellipsis');
+
+  items.push(pageCount - 1, pageCount);
+  return items;
 }
 
 function DataTablePaginationContent<TData extends RowData>({
   table,
   pageIndex,
   pageSize,
+  pageCount,
   selectedRowCount,
   visibleSelectedRowCount,
   pageSizeOptions,
@@ -84,11 +100,14 @@ function DataTablePaginationContent<TData extends RowData>({
   ...props
 }: DataTablePaginationContentProps<TData>) {
   const pageSizeLabelId = React.useId();
-  const pageCount = Math.max(table.getPageCount(), 1);
+  const currentPage = Math.min(pageIndex + 1, pageCount);
   const canPreviousPage = table.getCanPreviousPage();
   const canNextPage = table.getCanNextPage();
   const dir = useDirection();
   const { t, tp } = useSharedI18n();
+
+  if (pageCount <= 1) return null;
+  const paginationItems = getPaginationItems(currentPage, pageCount);
 
   return (
     <div
@@ -106,7 +125,7 @@ function DataTablePaginationContent<TData extends RowData>({
           : ''}
         .
       </div>
-      <div className='flex min-w-0 flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-6 lg:gap-8'>
+      <div className='flex min-w-0 flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-6'>
         <div className='hidden items-center gap-2 sm:flex'>
           <p id={pageSizeLabelId} className='text-sm font-medium whitespace-nowrap'>
             {t('table.rowsPerPage')}
@@ -135,23 +154,10 @@ function DataTablePaginationContent<TData extends RowData>({
             </SelectContent>
           </Select>
         </div>
-        <div
-          role='status'
-          className='flex items-center justify-center text-sm font-medium whitespace-nowrap'
+        <nav
+          aria-label={t('table.pageOf', { page: currentPage, total: pageCount })}
+          className='flex items-center gap-1'
         >
-          {t('table.pageOf', { page: pageIndex + 1, total: pageCount })}
-        </div>
-        <div className='flex items-center gap-1'>
-          <Button
-            aria-label={t('table.firstPage')}
-            variant='outline'
-            size='icon'
-            className='hidden size-8 lg:flex'
-            onClick={() => table.setPageIndex(0)}
-            disabled={!canPreviousPage}
-          >
-            <IconChevronsLeft className='rtl:rotate-180' />
-          </Button>
           <Button
             aria-label={t('table.previousPage')}
             variant='outline'
@@ -162,6 +168,29 @@ function DataTablePaginationContent<TData extends RowData>({
           >
             <IconChevronLeft className='rtl:rotate-180' />
           </Button>
+          {paginationItems.map((item) =>
+            typeof item === 'number' ? (
+              <Button
+                key={item}
+                aria-label={t('table.pageOf', { page: item, total: pageCount })}
+                aria-current={item === currentPage ? 'page' : undefined}
+                variant={item === currentPage ? 'default' : 'outline'}
+                size='icon'
+                className='size-8 tabular-nums'
+                onClick={() => table.setPageIndex(item - 1)}
+              >
+                {item}
+              </Button>
+            ) : (
+              <span
+                key={item}
+                aria-hidden='true'
+                className='flex size-8 items-center justify-center text-sm text-muted-foreground'
+              >
+                …
+              </span>
+            )
+          )}
           <Button
             aria-label={t('table.nextPage')}
             variant='outline'
@@ -172,17 +201,7 @@ function DataTablePaginationContent<TData extends RowData>({
           >
             <IconChevronRight className='rtl:rotate-180' />
           </Button>
-          <Button
-            aria-label={t('table.lastPage')}
-            variant='outline'
-            size='icon'
-            className='hidden size-8 lg:flex'
-            onClick={() => table.setPageIndex(pageCount - 1)}
-            disabled={!canNextPage}
-          >
-            <IconChevronsRight className='rtl:rotate-180' />
-          </Button>
-        </div>
+        </nav>
       </div>
     </div>
   );

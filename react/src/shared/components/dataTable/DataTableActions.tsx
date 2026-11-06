@@ -17,8 +17,9 @@ interface DataTableActionGroupProps {
 export function DataTableActionGroup({ children, className }: DataTableActionGroupProps) {
   return (
     <div
+      data-slot='data-table-action-group'
       className={cn(
-        'grid w-full grid-cols-2 gap-2 [&>button]:w-full [&>button]:justify-center [&>button:first-child]:col-span-2 [&>button:last-child]:col-span-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-start sm:[&>button]:w-auto sm:[&>button:first-child]:col-span-1 sm:[&>button:last-child]:col-span-1 2xl:justify-end [&_button]:transition-[translate,background-color,border-color,box-shadow] [&_button:hover]:-translate-y-0.5 [&_button:active]:translate-y-0',
+        'grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-start 2xl:justify-end [&>button]:w-full [&>button]:justify-center [&>button:last-child:nth-child(odd)]:col-span-2 sm:[&>button]:w-auto sm:[&>button:last-child:nth-child(odd)]:col-span-1 [&_button]:shrink-0 [&_button]:transition-[translate,background-color,border-color,box-shadow] [&_button:hover]:-translate-y-0.5 [&_button:active]:translate-y-0',
         className
       )}
     >

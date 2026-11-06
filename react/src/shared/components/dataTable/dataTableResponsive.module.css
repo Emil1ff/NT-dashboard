@@ -1,10 +1,18 @@
 .root {
   container: data-table / inline-size;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .cards {
   display: grid;
+  flex: 0 0 auto;
+  grid-auto-rows: max-content;
   grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  align-content: start;
 }
 
 .mobileOnly {
@@ -29,6 +37,10 @@
 }
 
 @container data-table (min-width: 70rem) {
+  .root {
+    overflow: hidden;
+  }
+
   .cards,
   .mobileOnly {
     display: none;

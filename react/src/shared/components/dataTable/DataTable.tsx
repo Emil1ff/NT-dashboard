@@ -58,7 +58,7 @@ export function DataTable<TData extends RowData>({
     <div
       data-slot='data-table'
       dir={dir}
-      className={cn('flex min-w-0 flex-1 flex-col space-y-4', styles.root, className)}
+      className={cn('flex min-h-0 min-w-0 flex-1 flex-col space-y-4', styles.root, className)}
       {...props}
     >
       {children}
@@ -94,11 +94,44 @@ export function DataTable<TData extends RowData>({
   );
 }
 
+function getRenderedHeaderLabel(value: unknown): string | undefined {
+  if (typeof value === 'string' || typeof value === 'number') return String(value);
+  if (!React.isValidElement<{ label?: unknown; children?: unknown }>(value)) return undefined;
+
+  const label = value.props.label;
+  if (typeof label === 'string' || typeof label === 'number') return String(label);
+
+  const children = value.props.children;
+  if (typeof children === 'string' || typeof children === 'number') return String(children);
+  return undefined;
+}
+
 function getMobileLabel<TData extends RowData>(cell: Cell<DataTableFeatures, TData>): string {
-  const header = cell.column.columnDef.header;
-  return (
-    cell.column.columnDef.meta?.label ?? (typeof header === 'string' ? header : cell.column.id)
-  );
+  const column = cell.column;
+  const metaLabel = column.columnDef.meta?.label;
+  if (metaLabel) return metaLabel;
+
+  const headerDefinition = column.columnDef.header;
+  if (typeof headerDefinition === 'string') return headerDefinition;
+
+  if (typeof headerDefinition === 'function') {
+    const matchingHeader = column.table
+      .getFlatHeaders()
+      .find((header) => header.column.id === column.id);
+
+    if (matchingHeader) {
+      try {
+        const renderedLabel = getRenderedHeaderLabel(
+          headerDefinition(matchingHeader.getContext())
+        );
+        if (renderedLabel) return renderedLabel;
+      } catch {
+        // Custom header components may not be directly callable; the column id is the safe fallback.
+      }
+    }
+  }
+
+  return column.id;
 }
 
 function DataTableMobileCards<TData extends RowData>({
@@ -135,66 +168,74 @@ function DataTableMobileCards<TData extends RowData>({
         }
 
         return (
-          <div className={cn('min-w-0 gap-3', styles.cards)}>
+          <div
+            data-slot='data-table-mobile-cards'
+            className={cn('min-h-0 min-w-0 gap-3 pe-1', styles.cards)}
+          >
             {rows.map((row) => {
               const cells = row.getVisibleCells();
-              const primary = cells.find((cell) => cell.column.id === 'name');
-              const media = cells.find((cell) => ['avatar', 'photo_url'].includes(cell.column.id));
               const actions = cells.find((cell) => cell.column.id === 'actions');
               const selection = cells.find((cell) => cell.column.id === 'select');
-              const details = cells.filter(
-                (cell) =>
-                  ![primary?.id, media?.id, actions?.id, selection?.id].includes(cell.id) &&
-                  cell.column.id !== 'number'
+              const dataCells = cells.filter(
+                (cell) => ![actions?.id, selection?.id].includes(cell.id)
               );
+              const identity = dataCells[0];
+              const details = dataCells.slice(1);
 
               return (
                 <article
                   key={row.id}
                   className={cn(
-                    'min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs',
+                    'min-w-0 self-start overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-[translate,border-color,box-shadow] duration-300 ease-out motion-safe:hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md',
                     row.getIsSelected() && 'border-primary bg-primary/5'
                   )}
                 >
-                  <div className='flex min-w-0 items-start gap-3'>
-                    {media && (
-                      <div className='shrink-0'>
-                        <FlexRender cell={media} />
-                      </div>
-                    )}
+                  <header className='flex min-h-14 min-w-0 items-center justify-between gap-3 border-b border-border bg-muted/35 px-4 py-3'>
                     <div className='min-w-0 flex-1'>
-                      {primary ? (
-                        <div className='break-words font-semibold'>
-                          <FlexRender cell={primary} />
+                      {identity ? (
+                        <div className='flex min-w-0 items-center gap-2'>
+                          <span
+                            data-slot='mobile-card-primary-label'
+                            className='shrink-0 text-[0.68rem] font-semibold tracking-wide text-muted-foreground uppercase'
+                          >
+                            {getMobileLabel(identity)}
+                          </span>
+                          <div
+                            data-slot='mobile-card-primary-value'
+                            className='min-w-0 truncate text-sm font-semibold text-foreground'
+                          >
+                            <FlexRender cell={identity} />
+                          </div>
                         </div>
-                      ) : (
-                        <span className='text-sm font-semibold'>#{row.index + 1}</span>
-                      )}
+                      ) : null}
                     </div>
-                    {selection && <FlexRender cell={selection} />}
-                  </div>
-                  {details.length > 0 && (
-                    <dl className='mt-4 grid min-w-0 gap-2 border-t border-border pt-3'>
+                    <div className='flex shrink-0 items-center gap-2'>
+                      {selection ? <FlexRender cell={selection} /> : null}
+                      {actions ? (
+                        <div data-slot='mobile-card-actions'>
+                          <FlexRender cell={actions} />
+                        </div>
+                      ) : null}
+                    </div>
+                  </header>
+                  {details.length > 0 ? (
+                    <dl className='min-w-0 divide-y divide-border/70 px-4'>
                       {details.map((cell) => (
                         <div
                           key={cell.id}
-                          className='grid min-w-0 grid-cols-[minmax(5rem,36%)_minmax(0,1fr)] gap-2 text-sm'
+                          data-slot='mobile-card-field'
+                          className='grid min-w-0 grid-cols-[minmax(5.5rem,38%)_minmax(0,1fr)] items-center gap-3 py-3 text-sm'
                         >
                           <dt className='text-muted-foreground break-words'>
                             {getMobileLabel(cell)}
                           </dt>
-                          <dd className='min-w-0 break-words text-right'>
+                          <dd className='min-w-0 break-words text-right font-medium text-foreground [&>*]:ms-auto'>
                             <FlexRender cell={cell} />
                           </dd>
                         </div>
                       ))}
                     </dl>
-                  )}
-                  {actions && (
-                    <div className='mt-3 flex justify-end border-t border-border pt-2'>
-                      <FlexRender cell={actions} />
-                    </div>
-                  )}
+                  ) : null}
                 </article>
               );
             })}

@@ -91,7 +91,7 @@ function DataTableToolbarFilter<TData extends RowData>({
         <DataTableFilterInput
           column={column}
           placeholder={placeholder}
-          className='w-full sm:w-56'
+          className='min-w-48 flex-1 sm:w-56 sm:flex-none'
         />
       );
 

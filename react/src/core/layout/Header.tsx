@@ -29,12 +29,13 @@ export default function Header({ actions }: HeaderProps) {
           </div>
         </div>
 
-        <div className='col-span-2 min-w-0 lg:col-span-1 lg:block'>
+        <div className='hidden min-w-0 lg:block'>
           <SearchInput />
         </div>
 
         <div className='col-start-2 row-start-1 flex shrink-0 items-center justify-self-end gap-1.5 sm:gap-2 lg:col-start-auto lg:row-start-auto'>
           <div className='border-border/70 bg-muted/30 flex items-center gap-0.5 rounded-xl border p-1 shadow-xs'>
+            <SearchInput compact className='lg:hidden' />
             <LanguageSwitcher />
             {actions}
           </div>
