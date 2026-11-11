@@ -1,6 +1,6 @@
 import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { MarketingCardPage } from '@features/marketing/components/MarketingCardPage';
-import { getMarketingCards } from '@services/api/marketing/marketingApi';
+import { GiftCardsPage } from '@features/marketing/gift-cards/components/GiftCardsPage';
+import { getGiftCards } from '@services/api/marketing/gift-cards/giftCardApi';
 
 const route = '/dashboard/marketing/gift-cards';
 
@@ -9,6 +9,6 @@ export async function generateMetadata() {
 }
 
 export default async function MarketingGiftCardsPage() {
-  const data = await getMarketingCards('gift');
-  return <MarketingCardPage kind='gift' data={data} />;
+  const data = await getGiftCards();
+  return <GiftCardsPage data={data} />;
 }

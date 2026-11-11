@@ -22,6 +22,10 @@ import {
   getVisibleSelectedRows
 } from '@shared/lib/dataTableUtils';
 import { DataTablePagination } from '@shared/components/dataTable/DataTablePagination';
+import {
+  DataTableEmptyState,
+  type DataTableEmptyStateVariant
+} from '@shared/components/dataTable/DataTableEmptyState';
 import { useDirection } from '@shared/components/ui/Direction';
 import { ScrollArea, ScrollBar } from '@shared/components/ui/ScrollArea';
 import {
@@ -32,7 +36,6 @@ import {
   TableHeader,
   TableRow
 } from '@shared/components/ui/Table';
-import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 import styles from '@shared/components/dataTable/dataTableResponsive.module.css';
 
 interface DataTableProps<TData extends RowData> extends React.ComponentProps<'div'> {
@@ -139,8 +142,6 @@ function DataTableMobileCards<TData extends RowData>({
 }: {
   table: ReactTable<DataTableFeatures, TData, unknown>;
 }) {
-  const { t } = useSharedI18n();
-
   return (
     <table.Subscribe
       selector={(state) => ({
@@ -152,18 +153,17 @@ function DataTableMobileCards<TData extends RowData>({
         rowSelection: state.rowSelection
       })}
     >
-      {() => {
+      {({ columnFilters }) => {
         const rows = table.getRowModel().rows;
         if (!rows.length) {
           return (
-            <div
+            <DataTableEmptyState
+              variant={getEmptyStateVariant(table, columnFilters.length > 0)}
               className={cn(
-                'rounded-xl border border-border p-8 text-center text-sm text-muted-foreground',
+                'rounded-2xl border border-border bg-card',
                 styles.mobileOnly
               )}
-            >
-              {t('table.noResults')}
-            </div>
+            />
           );
         }
 
@@ -361,25 +361,31 @@ interface DataTableBodyProps<TData extends RowData> {
 }
 
 function DataTableBody<TData extends RowData>({ table, stretchRows }: DataTableBodyProps<TData>) {
-  const { t } = useSharedI18n();
   const rows = table.getRowModel().rows;
 
   if (!rows.length) {
     return (
-      <Subscribe source={table.atoms.columnVisibility}>
-        {() => (
+      <table.Subscribe
+        selector={(state) => ({
+          columnFilters: state.columnFilters,
+          columnVisibility: state.columnVisibility
+        })}
+      >
+        {({ columnFilters }) => (
           <TableBody>
             <TableRow>
               <TableCell
                 colSpan={table.getVisibleLeafColumns().length || 1}
-                className='h-24 text-center'
+                className='h-auto p-0'
               >
-                {t('table.noResults')}
+                <DataTableEmptyState
+                  variant={getEmptyStateVariant(table, columnFilters.length > 0)}
+                />
               </TableCell>
             </TableRow>
           </TableBody>
         )}
-      </Subscribe>
+      </table.Subscribe>
     );
   }
 
@@ -390,6 +396,13 @@ function DataTableBody<TData extends RowData>({ table, stretchRows }: DataTableB
       ))}
     </TableBody>
   );
+}
+
+function getEmptyStateVariant<TData extends RowData>(
+  table: ReactTable<DataTableFeatures, TData, unknown>,
+  hasActiveFilters: boolean
+): DataTableEmptyStateVariant {
+  return hasActiveFilters || table.getCoreRowModel().rows.length > 0 ? 'no-results' : 'no-data';
 }
 
 interface DataTableRowProps<TData extends RowData> {

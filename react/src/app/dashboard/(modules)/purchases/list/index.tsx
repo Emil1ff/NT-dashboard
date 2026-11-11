@@ -1,5 +1,5 @@
 import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { PurchasePage } from '@features/purchase/components/PurchasePage';
+import { PurchasesListPage } from '@features/purchases/list/components/PurchasesListPage';
 import { getPurchases } from '@services/api/purchase/purchaseApi';
 
 const route = '/dashboard/purchases/list';
@@ -8,7 +8,7 @@ export async function generateMetadata() {
   return getBusinessModuleMetadata(route);
 }
 
-export default async function PurchasesListPage() {
+export default async function PurchasesListRoute() {
   const data = await getPurchases('list');
-  return <PurchasePage kind='list' data={data} />;
+  return <PurchasesListPage data={data} />;
 }

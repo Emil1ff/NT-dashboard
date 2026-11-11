@@ -1,6 +1,6 @@
 import { getServerI18n } from '@core/i18n/serverI18n';
-import { ProductLowStockPage } from '@features/product/components/ProductLowStockPage';
-import { ProductProvider } from '@features/product/components/ProductProvider';
+import { LowStockProductsPage } from '@features/product/low-stock-products/components/LowStockProductsPage';
+import { ProductProvider } from '@features/product/providers/ProductProvider';
 import { getProducts } from '@services/api/product/productApi';
 
 export async function generateMetadata() {
@@ -13,7 +13,7 @@ export default async function ProductLowStockProductsPage() {
   const data = await getProducts(filters);
   return (
     <ProductProvider filters={filters} data={data}>
-      <ProductLowStockPage />
+      <LowStockProductsPage />
     </ProductProvider>
   );
 }

@@ -59,7 +59,7 @@ export const navGroups = [
         url: '/dashboard/product',
         icon: 'inventory',
         items: [
-          { title: 'Məhsul', url: '/dashboard/product' },
+          { title: 'Məhsullar', url: '/dashboard/product' },
           {
             title: 'Yararsız məhsullar',
             url: '/dashboard/product/defective-products'
@@ -246,6 +246,7 @@ export const navGroups = [
 export interface NavigationEntry {
   groupLabel: string;
   parentTitle?: string;
+  parentUrl?: string;
   item: NavItem;
 }
 
@@ -259,6 +260,7 @@ export function findNavigationEntry(url: string): NavigationEntry | undefined {
         return {
           groupLabel: group.label,
           parentTitle: item.title,
+          parentUrl: item.url === '#' ? undefined : item.url,
           item: child
         };
       }

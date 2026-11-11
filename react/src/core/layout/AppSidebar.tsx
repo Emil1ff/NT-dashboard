@@ -39,11 +39,15 @@ function isPathActive(pathname: string, url: string): boolean {
   return url !== '#' && (pathname === url || pathname.startsWith(`${url}/`));
 }
 
+function isPageActive(pathname: string, url: string): boolean {
+  return url !== '#' && pathname === url;
+}
+
 export default function AppSidebar() {
   const pathname = usePathname();
   const { t, translateNavigation } = useI18n();
   const accessibleGroups = useFilteredNavGroups(navGroups);
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+  const [openSection, setOpenSection] = useState<string | null | undefined>(undefined);
   const navigationLayout = useNavigationLayoutPreference();
   const localizedGroups = useMemo(
     () =>
@@ -120,14 +124,20 @@ export default function AppSidebar() {
                     );
                   }
 
-                  const isOpen = openSections[item.url] ?? sectionIsActive;
+                  const sectionKey =
+                    item.url === '#' ? (item.items?.[0]?.url ?? item.title) : item.url;
+                  const isOpen = sectionIsActive || openSection === sectionKey;
 
                   return (
                     <Collapsible
                       key={item.title}
                       open={isOpen}
                       onOpenChange={(open) =>
-                        setOpenSections((current) => ({ ...current, [item.url]: open }))
+                        setOpenSection((current) => {
+                          if (!open && sectionIsActive) return current;
+                          if (open) return sectionKey;
+                          return current === sectionKey || current === undefined ? null : current;
+                        })
                       }
                       render={<SidebarMenuItem />}
                     >
@@ -152,7 +162,7 @@ export default function AppSidebar() {
                               <SidebarMenuSubItem key={`${item.title}-${subItem.title}`}>
                                 <SidebarMenuSubButton
                                   render={<Link href={subItem.url} aria-label={subItem.title} />}
-                                  isActive={isPathActive(pathname, subItem.url)}
+                                  isActive={isPageActive(pathname, subItem.url)}
                                   className={cn(subItem.label && 'pr-8')}
                                 >
                                   {SubIcon ? <SubIcon /> : null}

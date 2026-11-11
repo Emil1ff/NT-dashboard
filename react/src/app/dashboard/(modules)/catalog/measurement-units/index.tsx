@@ -1,5 +1,5 @@
 import { getServerI18n } from '@core/i18n/serverI18n';
-import { CatalogUnitPage } from '@features/catalog/components/CatalogUnitPage';
+import { MeasurementUnitsPage } from '@features/catalog/measurement-units/components/MeasurementUnitsPage';
 import { getCatalogUnits } from '@services/api/catalog/catalogApi';
 
 export async function generateMetadata() {
@@ -8,11 +8,5 @@ export async function generateMetadata() {
 }
 
 export default async function CatalogMeasurementUnitsPage() {
-  return (
-    <CatalogUnitPage
-      key='catalog-measurement-units'
-      kind='measurement'
-      data={await getCatalogUnits('measurement')}
-    />
-  );
+  return <MeasurementUnitsPage data={await getCatalogUnits('measurement')} />;
 }

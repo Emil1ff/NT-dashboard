@@ -1,4 +1,4 @@
-import { ProductProvider } from '@features/product/components/ProductProvider';
+import { ProductProvider } from '@features/product/providers/ProductProvider';
 import { ProductTable } from '@features/product/components/productTable/ProductTable';
 import { getProducts } from '@services/api/product/productApi';
 

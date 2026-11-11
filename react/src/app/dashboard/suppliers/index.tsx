@@ -1,6 +1,6 @@
 import { getServerI18n } from '@core/i18n/serverI18n';
 import { SupplierPage } from '@features/supplier/components/SupplierPage';
-import { SupplierProvider } from '@features/supplier/components/SupplierProvider';
+import { SupplierProvider } from '@features/supplier/providers/SupplierProvider';
 import { getSuppliers } from '@services/api/supplier/supplierApi';
 
 export async function generateMetadata() {

@@ -1,5 +1,5 @@
 import { CustomerPage } from '@features/customer/components/CustomerPage';
-import { CustomerProvider } from '@features/customer/components/CustomerProvider';
+import { CustomerProvider } from '@features/customer/providers/CustomerProvider';
 import { getCustomers } from '@services/api/customer/customerApi';
 import { getServerI18n } from '@core/i18n/serverI18n';
 

@@ -1,5 +1,5 @@
 import { getServerI18n } from '@core/i18n/serverI18n';
-import { SalesReturnPage } from '@features/salesReturn/components/SalesReturnPage';
+import { SalesReturnRequestsPage } from '@features/sales-returns/requests/components/SalesReturnRequestsPage';
 import { getSalesReturns } from '@services/api/salesReturn/salesReturnApi';
 
 export async function generateMetadata() {
@@ -8,11 +8,5 @@ export async function generateMetadata() {
 }
 
 export default async function SalesReturnsRequestsPage() {
-  return (
-    <SalesReturnPage
-      key='sales-return-requests'
-      kind='requests'
-      data={await getSalesReturns('requests')}
-    />
-  );
+  return <SalesReturnRequestsPage data={await getSalesReturns('requests')} />;
 }

@@ -1,5 +1,5 @@
 import { getUsers } from '@services/api/user/userApi';
-import { UserProvider } from '@features/user/components/UserProvider';
+import { UserProvider } from '@features/user/providers/UserProvider';
 import { UserTable } from './userTable/UserTable';
 
 export default async function loadUserListing() {

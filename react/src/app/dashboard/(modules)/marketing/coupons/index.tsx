@@ -1,6 +1,6 @@
 import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { MarketingCouponPage } from '@features/marketing/components/MarketingCouponPage';
-import { getCoupons } from '@services/api/marketing/marketingApi';
+import { CouponPage } from '@features/marketing/coupons/components/CouponPage';
+import { getCoupons } from '@services/api/marketing/coupons/couponApi';
 
 const route = '/dashboard/marketing/coupons';
 
@@ -10,5 +10,5 @@ export async function generateMetadata() {
 
 export default async function MarketingCouponsPage() {
   const data = await getCoupons();
-  return <MarketingCouponPage data={data} />;
+  return <CouponPage data={data} />;
 }

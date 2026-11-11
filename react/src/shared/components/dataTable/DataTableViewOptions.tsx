@@ -65,7 +65,7 @@ export function DataTableViewOptions<TData extends RowData>({
             }
           >
             <IconSettings className='text-muted-foreground' />
-            {t('table.view')}
+            {/* {t('table.view')} */}
           </FacetedTrigger>
           <FacetedContent
             aria-label={t('table.columns')}

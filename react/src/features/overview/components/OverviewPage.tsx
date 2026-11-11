@@ -8,7 +8,7 @@ import { OverviewStats } from './OverviewStats';
 import { SalesChannelChart } from './SalesChannelChart';
 import { SalesTrendChart } from './SalesTrendChart';
 import { TopProductsTable } from './TopProductsTable';
-import { useOverviewInitialData } from './OverviewProvider';
+import { useOverviewInitialData } from '../providers/OverviewProvider';
 
 export function Overview() {
   const { t } = useI18n();

@@ -59,6 +59,10 @@ export type SharedTranslationKey =
   | 'table.clearFilters'
   | 'table.columns'
   | 'table.desc'
+  | 'table.empty.noData.description'
+  | 'table.empty.noData.title'
+  | 'table.empty.noResults.description'
+  | 'table.empty.noResults.title'
   | 'table.firstPage'
   | 'table.filter'
   | 'table.from'
@@ -174,6 +178,12 @@ const fallbackMessages: Partial<Record<SharedTranslationKey, string>> = {
   'table.clearFilters': 'Clear filters',
   'table.columns': 'Columns',
   'table.desc': 'Descending',
+  'table.empty.noData.description':
+    'New records will appear here as soon as data is added.',
+  'table.empty.noData.title': 'No data yet',
+  'table.empty.noResults.description':
+    'Try changing the search text or clearing the active filters.',
+  'table.empty.noResults.title': 'No matching results',
   'table.firstPage': 'Go to first page',
   'table.filter': '{title} filter',
   'table.from': 'From',

@@ -1,5 +1,5 @@
 import { getServerI18n } from '@core/i18n/serverI18n';
-import { ProductCatalogPage } from '@features/productCatalog/components/ProductCatalogPage';
+import { BrandsPage } from '@features/product/brands/components/BrandsPage';
 import { getProductCatalog } from '@services/api/productCatalog/productCatalogApi';
 
 export async function generateMetadata() {
@@ -8,11 +8,5 @@ export async function generateMetadata() {
 }
 
 export default async function ProductBrandsPage() {
-  return (
-    <ProductCatalogPage
-      key='product-brands'
-      kind='brands'
-      data={await getProductCatalog('brands')}
-    />
-  );
+  return <BrandsPage data={await getProductCatalog('brands')} />;
 }

@@ -1,6 +1,6 @@
 import { getServerI18n } from '@core/i18n/serverI18n';
-import { WarehousePage } from '@features/warehouse/components/WarehousePage';
-import { WarehouseProvider } from '@features/warehouse/components/WarehouseProvider';
+import { WarehousePage } from '@features/warehouse/warehouses/components/WarehousePage';
+import { WarehouseProvider } from '@features/warehouse/warehouses/providers/WarehouseProvider';
 import { getWarehouseData } from '@services/api/warehouse/warehouseApi';
 
 export async function generateMetadata() {

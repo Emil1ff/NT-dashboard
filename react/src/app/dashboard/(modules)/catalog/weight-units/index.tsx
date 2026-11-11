@@ -1,5 +1,5 @@
 import { getServerI18n } from '@core/i18n/serverI18n';
-import { CatalogUnitPage } from '@features/catalog/components/CatalogUnitPage';
+import { WeightUnitsPage } from '@features/catalog/weight-units/components/WeightUnitsPage';
 import { getCatalogUnits } from '@services/api/catalog/catalogApi';
 
 export async function generateMetadata() {
@@ -8,11 +8,5 @@ export async function generateMetadata() {
 }
 
 export default async function CatalogWeightUnitsPage() {
-  return (
-    <CatalogUnitPage
-      key='catalog-weight-units'
-      kind='weight'
-      data={await getCatalogUnits('weight')}
-    />
-  );
+  return <WeightUnitsPage data={await getCatalogUnits('weight')} />;
 }
