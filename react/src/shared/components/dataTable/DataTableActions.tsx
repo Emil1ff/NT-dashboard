@@ -47,6 +47,7 @@ interface DataTableExportButtonsProps<TData extends RowData> {
   };
   popupBlockedMessage: string;
   pdfHintMessage: string;
+  formats?: Array<'csv' | 'excel' | 'pdf' | 'print'>;
 }
 
 /** CSV, Excel, PDF, and print behavior shared by all entity lists. */
@@ -58,7 +59,8 @@ export function DataTableExportButtons<TData extends RowData>({
   locale = 'az',
   labels,
   popupBlockedMessage,
-  pdfHintMessage
+  pdfHintMessage,
+  formats = ['csv', 'excel', 'pdf', 'print']
 }: DataTableExportButtonsProps<TData>) {
   const rows = table.getFilteredRowModel().rows.map((row) => row.original);
 
@@ -126,22 +128,30 @@ export function DataTableExportButtons<TData extends RowData>({
 
   return (
     <>
-      <Button variant='outline' onClick={exportCsv}>
-        <Icons.fileTypeCsv data-icon='inline-start' />
-        {labels.csv}
-      </Button>
-      <Button variant='outline' onClick={exportExcel}>
-        <Icons.fileTypeXls data-icon='inline-start' />
-        {labels.excel}
-      </Button>
-      <Button variant='outline' onClick={() => openPrintView(true)}>
-        <Icons.fileTypePdf data-icon='inline-start' />
-        {labels.pdf}
-      </Button>
-      <Button variant='outline' onClick={() => openPrintView(false)}>
-        <Icons.printer data-icon='inline-start' />
-        {labels.print}
-      </Button>
+      {formats.includes('csv') ? (
+        <Button variant='outline' onClick={exportCsv}>
+          <Icons.fileTypeCsv data-icon='inline-start' />
+          {labels.csv}
+        </Button>
+      ) : null}
+      {formats.includes('excel') ? (
+        <Button variant='outline' onClick={exportExcel}>
+          <Icons.fileTypeXls data-icon='inline-start' />
+          {labels.excel}
+        </Button>
+      ) : null}
+      {formats.includes('pdf') ? (
+        <Button variant='outline' onClick={() => openPrintView(true)}>
+          <Icons.fileTypePdf data-icon='inline-start' />
+          {labels.pdf}
+        </Button>
+      ) : null}
+      {formats.includes('print') ? (
+        <Button variant='outline' onClick={() => openPrintView(false)}>
+          <Icons.printer data-icon='inline-start' />
+          {labels.print}
+        </Button>
+      ) : null}
     </>
   );
 }

@@ -1,7 +1,6 @@
-import {
-  BusinessModuleRoute,
-  getBusinessModuleMetadata
-} from '@features/navigation/components/BusinessModuleRoute';
+import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
+import { ProductionSnapshotReportPage } from '@features/reports/suite/components/ProductionSnapshotReportPage';
+import { getProductionReport } from '@services/api/reports/reportSuiteApi';
 
 const route = '/dashboard/reports/production-defective-loss';
 
@@ -9,6 +8,7 @@ export async function generateMetadata() {
   return getBusinessModuleMetadata(route);
 }
 
-export default function ReportsProductionDefectiveLossPage() {
-  return <BusinessModuleRoute route={route} />;
+export default async function ReportsProductionDefectiveLossPage() {
+  const data = await getProductionReport('productionDefectiveLoss');
+  return <ProductionSnapshotReportPage kind='productionDefectiveLoss' data={data} />;
 }

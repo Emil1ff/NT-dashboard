@@ -51,6 +51,7 @@ export type SharedTranslationKey =
   | 'pagination.next'
   | 'pagination.previous'
   | 'sidebar.mobileDescription'
+  | 'sidebar.resize'
   | 'sidebar.title'
   | 'sidebar.toggle'
   | 'table.asc'
@@ -170,6 +171,7 @@ const fallbackMessages: Partial<Record<SharedTranslationKey, string>> = {
   'pagination.next': 'Next page',
   'pagination.previous': 'Previous page',
   'sidebar.mobileDescription': 'Displays the mobile sidebar.',
+  'sidebar.resize': 'Resize sidebar',
   'sidebar.title': 'Sidebar',
   'sidebar.toggle': 'Toggle sidebar',
   'table.asc': 'Ascending',

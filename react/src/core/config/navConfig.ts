@@ -155,7 +155,6 @@ export const navGroups = [
           { title: 'Bütün satışlar', url: '/dashboard/accounting/all-sales' },
           { title: 'Alacaqlar', url: '/dashboard/accounting/receivables' },
           { title: 'Öhdəliklər', url: '/dashboard/accounting/payables' },
-          { title: 'Kassa hesabatı', url: '/dashboard/accounting/cash-report' },
           {
             title: 'Kassa əməliyyatları',
             url: '/dashboard/accounting/cash-transactions'
@@ -190,6 +189,7 @@ export const navGroups = [
             title: 'Anbar Satış Qiyməti Hesabatı',
             url: '/dashboard/reports/warehouse-sale-price'
           },
+          { title: 'Kassa hesabatı', url: '/dashboard/accounting/cash-report' },
           {
             title: 'Mənfəət-Zərər Hesabatı',
             url: '/dashboard/reports/profit-loss'
