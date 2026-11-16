@@ -1,5 +1,5 @@
 import { getServerI18n } from '@core/i18n/serverI18n';
-import { MeasurementUnitsPage } from '@features/catalog/measurement-units/components/MeasurementUnitsPage';
+import { MeasurementUnitsPage } from '@features/inventory/catalog/measurement-units/components/MeasurementUnitsPage';
 import { getCatalogUnits } from '@services/api/catalog/catalogApi';
 
 export async function generateMetadata() {

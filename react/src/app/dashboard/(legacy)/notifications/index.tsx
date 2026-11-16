@@ -1,4 +1,4 @@
-import NotificationsPage from '@features/notifications/components/NotificationsPage';
+import NotificationsPage from '@features/platform/notifications/components/NotificationsPage';
 import { getServerI18n } from '@core/i18n/serverI18n';
 
 export async function generateMetadata() {

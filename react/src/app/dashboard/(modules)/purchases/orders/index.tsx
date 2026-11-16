@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { PurchaseOrdersPage } from '@features/purchases/orders/components/PurchaseOrdersPage';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { PurchaseOrdersPage } from '@features/commerce/purchases/orders/components/PurchaseOrdersPage';
 import { getPurchases } from '@services/api/purchase/purchaseApi';
 
 const route = '/dashboard/purchases/orders';

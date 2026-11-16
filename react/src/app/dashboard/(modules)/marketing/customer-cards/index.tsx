@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { CustomerCardsPage } from '@features/marketing/customer-cards/components/CustomerCardsPage';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { CustomerCardsPage } from '@features/commerce/marketing/customer-cards/components/CustomerCardsPage';
 import { getCustomerCards } from '@services/api/marketing/customer-cards/customerCardApi';
 
 const route = '/dashboard/marketing/customer-cards';

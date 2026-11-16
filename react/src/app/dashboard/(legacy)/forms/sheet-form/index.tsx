@@ -1,5 +1,5 @@
 import PageContainer from '@core/layout/PageContainer';
-import SheetFormDemo from '@features/forms/components/SheetFormDemo';
+import SheetFormDemo from '@features/examples/forms/components/SheetFormDemo';
 import { getServerI18n } from '@core/i18n/serverI18n';
 
 export async function generateMetadata() {

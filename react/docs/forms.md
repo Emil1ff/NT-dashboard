@@ -186,7 +186,7 @@ typechecking stays fast at 40+ fields.
 ## Template-specific notes
 
 **Submitting with React Query.** `onSubmit` awaits the mutation; success/error
-handling lives on the mutation (see `features/product/components/ProductForm.tsx`):
+handling lives on the mutation (see `features/inventory/product/components/ProductForm.tsx`):
 
 ```tsx
 onSubmit: async ({ value }) => {
@@ -196,7 +196,7 @@ onSubmit: async ({ value }) => {
 
 **Sheet / Dialog forms.** The submit button lives in the footer, outside the
 `<form>` element, connected via the HTML `form` attribute
-(`features/user/components/UserFormSheet.tsx`):
+(`features/administration/user/components/UserFormSheet.tsx`):
 
 ```tsx
 <form id='user-form-sheet' onSubmit={…}>…</form>
@@ -209,7 +209,7 @@ onSubmit: async ({ value }) => {
 `@shared/hooks/useStepper` gates step navigation: `Next` validates the current
 step's schema and paints its errors; the final submit re-validates the whole
 schema and never submits invalid data. Route every submit through the gate —
-see `features/forms/components/MultiStepProductForm.tsx`.
+see `features/examples/forms/components/MultiStepProductForm.tsx`.
 
 **Number inputs.** `TextField type='number'` already converts at the edge;
 give required numbers a human message: `z.number({ error: 'Price is required' })`.

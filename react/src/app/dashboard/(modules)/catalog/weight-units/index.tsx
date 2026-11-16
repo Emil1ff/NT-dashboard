@@ -1,5 +1,5 @@
 import { getServerI18n } from '@core/i18n/serverI18n';
-import { WeightUnitsPage } from '@features/catalog/weight-units/components/WeightUnitsPage';
+import { WeightUnitsPage } from '@features/inventory/catalog/weight-units/components/WeightUnitsPage';
 import { getCatalogUnits } from '@services/api/catalog/catalogApi';
 
 export async function generateMetadata() {

@@ -1,4 +1,4 @@
-import { SalesRepresentativesPage } from '@features/management/sales-representatives/components/SalesRepresentativesPage';
+import { SalesRepresentativesPage } from '@features/administration/management/sales-representatives/components/SalesRepresentativesPage';
 
 export default function ManagementSalesRepresentativesPage() {
   return <SalesRepresentativesPage />;

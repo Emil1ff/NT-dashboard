@@ -1,6 +1,6 @@
 import PageContainer from '@core/layout/PageContainer';
-import loadProductListing from '@features/product/components/ProductListing';
-import { ProductBarcodeDownloadButton } from '@features/product/components/ProductBarcodeDownloadButton';
+import loadProductListing from '@features/inventory/product/components/ProductListing';
+import { ProductBarcodeDownloadButton } from '@features/inventory/product/components/ProductBarcodeDownloadButton';
 import { getServerI18n } from '@core/i18n/serverI18n';
 
 export async function generateMetadata() {

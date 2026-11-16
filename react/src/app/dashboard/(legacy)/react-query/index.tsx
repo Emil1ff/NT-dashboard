@@ -1,12 +1,12 @@
 import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
 import { getQueryClient } from '@services/query/queryClient';
-import { pokemonQueries } from '@features/reactQueryDemo/api/pokemonQueries';
-import { PokemonInfo } from '@features/reactQueryDemo/components/PokemonInfo';
+import { pokemonQueries } from '@features/examples/reactQueryDemo/api/pokemonQueries';
+import { PokemonInfo } from '@features/examples/reactQueryDemo/components/PokemonInfo';
 import PageContainer from '@core/layout/PageContainer';
 import { Suspense } from 'react';
-import { PokemonSkeleton } from '@features/reactQueryDemo/components/PokemonSkeleton';
-import { getReactQueryInfoContent } from '@features/reactQueryDemo/infoContent';
-import { QueryProvider } from '@features/reactQueryDemo/providers/QueryProvider';
+import { PokemonSkeleton } from '@features/examples/reactQueryDemo/components/PokemonSkeleton';
+import { getReactQueryInfoContent } from '@features/examples/reactQueryDemo/infoContent';
+import { QueryProvider } from '@features/examples/reactQueryDemo/providers/QueryProvider';
 import { getServerI18n } from '@core/i18n/serverI18n';
 
 export async function generateMetadata() {

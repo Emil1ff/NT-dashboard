@@ -1,7 +1,7 @@
 import { getProduct } from '@services/api/product/productApi';
 import type { Product } from '@services/api/product/productTypes';
 import PageContainer from '@core/layout/PageContainer';
-import ProductViewPage from '@features/product/components/ProductViewPage';
+import ProductViewPage from '@features/inventory/product/components/ProductViewPage';
 import { notFound } from 'next/navigation';
 import { getServerI18n } from '@core/i18n/serverI18n';
 

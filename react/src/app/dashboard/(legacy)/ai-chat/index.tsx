@@ -1,5 +1,5 @@
 import PageContainer from '@core/layout/PageContainer';
-import { AiChatDemo } from '@features/aiChat/components/AiChatDemo';
+import { AiChatDemo } from '@features/workspace/aiChat/components/AiChatDemo';
 import { getServerI18n } from '@core/i18n/serverI18n';
 
 export async function generateMetadata() {

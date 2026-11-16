@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { GiftCardsPage } from '@features/marketing/gift-cards/components/GiftCardsPage';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { GiftCardsPage } from '@features/commerce/marketing/gift-cards/components/GiftCardsPage';
 import { getGiftCards } from '@services/api/marketing/gift-cards/giftCardApi';
 
 const route = '/dashboard/marketing/gift-cards';

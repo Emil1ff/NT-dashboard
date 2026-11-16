@@ -1,5 +1,5 @@
-import { Overview } from '@features/overview/components/OverviewPage';
-import { OverviewProvider } from '@features/overview/providers/OverviewProvider';
+import { Overview } from '@features/analytics/overview/components/OverviewPage';
+import { OverviewProvider } from '@features/analytics/overview/providers/OverviewProvider';
 import { getOverview } from '@services/api/overview/overviewApi';
 import { getServerI18n } from '@core/i18n/serverI18n';
 

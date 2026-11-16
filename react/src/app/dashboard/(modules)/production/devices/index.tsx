@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { ProductionDevicesPage } from '@features/production/devices/components/ProductionDevicesPage';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { ProductionDevicesPage } from '@features/operations/production/devices/components/ProductionDevicesPage';
 import { getProductionDevices } from '@services/api/production/productionApi';
 
 const route = '/dashboard/production/devices';

@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { ProductionSnapshotReportPage } from '@features/reports/suite/components/ProductionSnapshotReportPage';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { ProductionSnapshotReportPage } from '@features/analytics/reports/suite/components/ProductionSnapshotReportPage';
 import { getProductionReport } from '@services/api/reports/reportSuiteApi';
 
 const route = '/dashboard/reports/production-summary';

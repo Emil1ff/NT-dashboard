@@ -1,5 +1,5 @@
 import { getServerI18n } from '@core/i18n/serverI18n';
-import { SalesReturnsListPage } from '@features/sales-returns/list/components/SalesReturnsListPage';
+import { SalesReturnsListPage } from '@features/commerce/sales-returns/list/components/SalesReturnsListPage';
 import { getSalesReturns } from '@services/api/salesReturn/salesReturnApi';
 
 export async function generateMetadata() {

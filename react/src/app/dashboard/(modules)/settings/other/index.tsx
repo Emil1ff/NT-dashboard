@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { OtherSettings } from '@features/settings/other/components/OtherSettings';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { OtherSettings } from '@features/administration/settings/other/components/OtherSettings';
 
 const route = '/dashboard/settings/other';
 

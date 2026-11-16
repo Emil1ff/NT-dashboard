@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { ExpenseReportPage } from '@features/reports/expenses/components/ExpenseReportPage';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { ExpenseReportPage } from '@features/analytics/reports/expenses/components/ExpenseReportPage';
 import { getExpenseReport } from '@services/api/reports/expenseReportApi';
 
 const route = '/dashboard/reports/expenses';

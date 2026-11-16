@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
-import { StatsErrorAlert } from '@features/overview/components/StatsError';
+import { StatsErrorAlert } from '@features/analytics/overview/components/StatsError';
 import { Icons } from '@shared/components/Icons';
 import { Button } from '@shared/components/ui/Button';
 

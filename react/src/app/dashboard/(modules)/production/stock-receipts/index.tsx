@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { ProductionStockReceiptsPage } from '@features/production/stock-receipts/components/ProductionStockReceiptsPage';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { ProductionStockReceiptsPage } from '@features/operations/production/stock-receipts/components/ProductionStockReceiptsPage';
 import { getProductionStockReceipts } from '@services/api/production/productionApi';
 
 const route = '/dashboard/production/stock-receipts';

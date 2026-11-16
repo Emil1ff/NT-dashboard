@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { PurchaseReceiptsPage } from '@features/purchases/receipts/components/PurchaseReceiptsPage';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { PurchaseReceiptsPage } from '@features/commerce/purchases/receipts/components/PurchaseReceiptsPage';
 import { getPurchases } from '@services/api/purchase/purchaseApi';
 
 const route = '/dashboard/purchases/receipts';

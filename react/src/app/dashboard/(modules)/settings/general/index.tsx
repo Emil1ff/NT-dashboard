@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { GeneralSettings } from '@features/settings/general/components/GeneralSettings';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { GeneralSettings } from '@features/administration/settings/general/components/GeneralSettings';
 
 const route = '/dashboard/settings/general';
 

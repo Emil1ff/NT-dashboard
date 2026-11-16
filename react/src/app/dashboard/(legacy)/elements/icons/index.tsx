@@ -1,4 +1,4 @@
-import IconsViewPage from '@features/elements/components/IconsViewPage';
+import IconsViewPage from '@features/examples/elements/components/IconsViewPage';
 import { getServerI18n } from '@core/i18n/serverI18n';
 
 export async function generateMetadata() {

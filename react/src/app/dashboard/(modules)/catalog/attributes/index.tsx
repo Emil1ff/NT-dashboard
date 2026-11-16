@@ -1,5 +1,5 @@
 import { getServerI18n } from '@core/i18n/serverI18n';
-import { CatalogAttributePage } from '@features/catalog/attributes/components/CatalogAttributePage';
+import { CatalogAttributePage } from '@features/inventory/catalog/attributes/components/CatalogAttributePage';
 import { getCatalogAttributes } from '@services/api/catalog/catalogApi';
 
 export async function generateMetadata() {

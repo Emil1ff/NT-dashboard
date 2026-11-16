@@ -1,5 +1,5 @@
 import PageContainer from '@core/layout/PageContainer';
-import AdvancedFormPatterns from '@features/forms/components/AdvancedFormPatterns';
+import AdvancedFormPatterns from '@features/examples/forms/components/AdvancedFormPatterns';
 import { getServerI18n } from '@core/i18n/serverI18n';
 
 export async function generateMetadata() {

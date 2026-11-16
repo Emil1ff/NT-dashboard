@@ -1,12 +1,12 @@
 # Application Architecture
 
-This document is the source of truth for folder ownership, dependency direction, naming, Redux, and data access.
+This document is the source of truth for folder ownership, dependency direction, naming, Redux, data access, and page composition in the React/Vite application.
 
 ## Source Skeleton
 
 ```text
 src/
-|-- app/                          # Next.js pages, layouts, and boundaries only
+|-- app/                          # React Router route entries and layouts only
 |-- core/                         # Application runtime and global wiring
 |   |-- config/                   # Navigation and application configuration
 |   |-- layout/                   # Dashboard shell and page composition
@@ -18,11 +18,14 @@ src/
 |       |-- provider.tsx          # Per-session Redux provider
 |       `-- store.ts              # Reducer composition
 |-- features/                     # Domain UI and business workflows
-|   `-- <domain>/
-|       |-- components/
-|       |-- constants/
-|       |-- schemas/
-|       `-- utils/                # Only when domain-specific helpers exist
+|   |-- analytics/                # Overview and reporting domains
+|   |-- commerce/                 # Customer, sales, purchases, marketing
+|   |-- inventory/                # Catalog, product, and warehouse
+|   |-- operations/               # Production workflows
+|   |-- administration/           # Management, settings, and users
+|   |-- platform/                 # Auth, navigation, and notifications
+|   |-- workspace/                # Chat, AI chat, and kanban
+|   `-- examples/                 # Demo-only feature pages
 |-- services/                     # External data transport
 |   |-- api/
 |   |   `-- <domain>/
@@ -37,9 +40,7 @@ src/
 |   |-- lib/
 |   |-- styles/
 |   `-- types/
-|-- instrumentation-client.ts     # Next.js convention
-|-- instrumentation.ts            # Next.js convention
-`-- proxy.ts                       # Next.js convention
+`-- main.tsx                      # Vite browser entry
 ```
 
 The application has five intentional layers: `app`, `core`, `features`, `services`, and `shared`. Do not add new top-level source folders without an architectural reason.
@@ -65,7 +66,7 @@ Use the layer aliases instead of deep relative paths:
 ```ts
 import { StoreProvider } from '@core/store/provider';
 import { fetchProducts } from '@core/store/slices/productSlice';
-import { ProductTable } from '@features/product/components/productTable/ProductTable';
+import { ProductTable } from '@features/inventory/product/components/productTable/ProductTable';
 import { getProducts } from '@services/api/product/productApi';
 import { Button } from '@shared/components/ui/Button';
 ```
@@ -80,7 +81,7 @@ Available aliases are `@core/*`, `@features/*`, `@services/*`, and `@shared/*`. 
 | Hook | `camelCase.ts` | `useDataTable.ts` |
 | Logic, config, schema, API | `camelCase.ts` | `productApi.ts` |
 | Redux slice | `<domain>Slice.ts` | `productSlice.ts` |
-| Domain folder | singular `camelCase` | `features/product/` |
+| Domain folder | singular `camelCase` | `features/inventory/product/` |
 | Route segment | URL-friendly kebab-case when needed | `app/dashboard/react-query/` |
 | Next.js special file | framework-defined name | `page.tsx`, `not-found.tsx` |
 
@@ -109,7 +110,7 @@ src/services/api/order/
 src/core/store/slices/
 `-- orderSlice.ts
 
-src/features/order/
+src/features/commerce/order/
 |-- components/
 |-- constants/
 `-- schemas/
@@ -131,3 +132,36 @@ src/features/order/
 - Keep table URL state in nuqs with shallow updates.
 - Import concrete modules so unrelated domains stay outside route bundles.
 - Pass only required serializable fields across Server/Client boundaries.
+
+## Page Archetype Contract
+
+Consistency is defined by page archetype. Pages with the same job use the same structure; a read-only report is not forced into a mutation-form structure.
+
+### Route entries
+
+- `src/app/**/index.tsx` stays thin: route metadata, initial data loading, and one feature-page composition.
+- Route entries do not own dialogs, table columns, local workflow state, or domain validation.
+- Domain UI lives under the matching `src/features/<group>/<domain>` module.
+
+### List pages
+
+- Use `PageContainer` as the page boundary and `DataListTable` for lists built with TanStack `ColumnDef`.
+- Keep row actions and toolbar actions in named components. Reuse a shared domain page with a `kind` prop when several pages differ only by labels or entity kind.
+- URL-owned search, filter, sort, and pagination state stays in the shared table/query-state layer.
+
+### Business forms
+
+- Every persisted business form uses `useAppForm` from `@shared/lib/form`.
+- Its Zod schema lives in the feature's `schemas/` folder; reusable file/import schemas live in `@shared/schemas`.
+- Use `form.AppField` for registered controls and raw `form.Field` only for bespoke or dynamic-array controls.
+- Dialog and sheet forms use fixed header/body/footer composition. Footer submit buttons connect to the form through the HTML `form` attribute.
+- Multi-step workflows may keep explicit workflow state, but each transition that accepts business data validates through a feature schema.
+- Transient interaction inputs such as a chat composer may opt out with `page-convention: interaction-form`; they must not create or mutate a business record.
+
+### Read-only reports and dashboards
+
+- Read-only report filters do not require a mutation schema unless they have validation beyond type-safe parsing.
+- Reports share their report shell, filter bar, export actions, empty state, and responsive table/card behavior.
+- Dashboards use the established card/chart primitives and derive charts only from data already available to the page.
+
+Run `npm run architecture:check` after adding or restructuring pages. The check prevents route entries from accumulating UI state, requires the canonical business-form pattern, and verifies shared list/dialog composition.

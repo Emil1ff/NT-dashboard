@@ -1,5 +1,5 @@
 import { getServerI18n } from '@core/i18n/serverI18n';
-import { CategoriesPage } from '@features/product/categories/components/CategoriesPage';
+import { CategoriesPage } from '@features/inventory/product/categories/components/CategoriesPage';
 import { getProductCatalog } from '@services/api/productCatalog/productCatalogApi';
 
 export async function generateMetadata() {

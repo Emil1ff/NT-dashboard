@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { SalesPage } from '@features/sales/components/SalesPage';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { SalesPage } from '@features/commerce/sales/components/SalesPage';
 import { getSales } from '@services/api/sales/salesApi';
 
 const route = '/dashboard/accounting/sales';

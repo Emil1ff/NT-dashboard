@@ -2,7 +2,7 @@
 
 import { Button } from '@shared/components/ui/Button';
 import { Icons } from '@shared/components/Icons';
-import { StatsErrorAlert } from '@features/overview/components/StatsError';
+import { StatsErrorAlert } from '@features/analytics/overview/components/StatsError';
 import { useRouter } from 'next/navigation';
 import { useEffect, useTransition } from 'react';
 import { useI18n } from '@core/i18n/I18nProvider';

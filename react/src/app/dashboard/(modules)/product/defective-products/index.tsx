@@ -1,5 +1,5 @@
 import { getServerI18n } from '@core/i18n/serverI18n';
-import { DefectiveProductsPage } from '@features/product/defective-products/components/DefectiveProductsPage';
+import { DefectiveProductsPage } from '@features/inventory/product/defective-products/components/DefectiveProductsPage';
 
 export async function generateMetadata() {
   const { t } = await getServerI18n();

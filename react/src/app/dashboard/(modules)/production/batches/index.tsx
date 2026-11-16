@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { ProductionBatchesPage } from '@features/production/batches/components/ProductionBatchesPage';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { ProductionBatchesPage } from '@features/operations/production/batches/components/ProductionBatchesPage';
 import { getProductionBatches } from '@services/api/production/productionApi';
 
 const route = '/dashboard/production/batches';

@@ -162,8 +162,8 @@ const FEATURES = {
       'src/app/dashboard/billing',
       'src/app/dashboard/profile',
       'src/app/dashboard/exclusive',
-      'src/features/auth',
-      'src/features/profile',
+      'src/features/platform/auth',
+      'src/features/platform/profile',
       '.clerk'
     ],
     files: [
@@ -195,7 +195,7 @@ const FEATURES = {
   },
   kanban: {
     name: 'Kanban (Drag & Drop task board)',
-    folders: ['src/app/dashboard/kanban', 'src/features/kanban'],
+    folders: ['src/app/dashboard/kanban', 'src/features/workspace/kanban'],
     files: ['src/shared/components/ui/Kanban.tsx'],
     dependencies: [
       '@dnd-kit/core',
@@ -207,21 +207,21 @@ const FEATURES = {
   },
   chat: {
     name: 'Chat (Messaging UI)',
-    folders: ['src/app/dashboard/chat', 'src/features/chat'],
+    folders: ['src/app/dashboard/chat', 'src/features/workspace/chat'],
     files: ['src/shared/components/ui/FilePreview.tsx'],
     dependencies: [],
     navItemsToRemove: ['/dashboard/chat']
   },
   'ai-chat': {
     name: 'AI Chat (scripted useChat streaming demo)',
-    folders: ['src/app/dashboard/ai-chat', 'src/features/aiChat'],
+    folders: ['src/app/dashboard/ai-chat', 'src/features/workspace/aiChat'],
     files: [],
     dependencies: ['ai', '@ai-sdk/react', '@shadcn/helpers'],
     navItemsToRemove: ['/dashboard/ai-chat']
   },
   notifications: {
     name: 'Notifications (Notification center & page)',
-    folders: ['src/app/dashboard/notifications', 'src/features/notifications'],
+    folders: ['src/app/dashboard/notifications', 'src/features/platform/notifications'],
     files: ['src/shared/components/ui/NotificationCard.tsx'],
     dependencies: [],
     navItemsToRemove: ['/dashboard/notifications']
@@ -232,9 +232,9 @@ const FEATURES = {
       'src/app/dashboard/forms',
       'src/app/dashboard/elements',
       'src/app/dashboard/react-query',
-      'src/features/forms',
-      'src/features/elements',
-      'src/features/reactQueryDemo'
+      'src/features/examples/forms',
+      'src/features/examples/elements',
+      'src/features/examples/reactQueryDemo'
     ],
     // DemoForm is the basic-forms page's component; useStepper is only
     // consumed by the multi-step demo — both orphaned once the pages go.
@@ -907,7 +907,7 @@ class FeatureCleanup {
   remapNotificationLinks(removedUrls) {
     if (this.featuresToRemove.includes('notifications')) return;
     if (!removedUrls?.length) return;
-    const notifDir = path.join(ROOT, 'src/features/notifications');
+    const notifDir = path.join(ROOT, 'src/features/platform/notifications');
     if (!fs.existsSync(notifDir)) return;
 
     // Longest first so '/dashboard/workspaces/team' wins over '/dashboard/workspaces'

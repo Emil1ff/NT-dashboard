@@ -14,7 +14,8 @@
     "lint:strict": "oxlint --deny-warnings src vite.config.ts postcss.config.js",
     "format": "oxfmt --write src vite.config.ts postcss.config.js",
     "format:check": "oxfmt --check src vite.config.ts postcss.config.js",
-    "i18n:check": "node scripts/checkI18n.js"
+    "i18n:check": "node scripts/checkI18n.js",
+    "architecture:check": "node scripts/checkArchitecture.mjs"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.142",

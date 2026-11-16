@@ -1,5 +1,5 @@
 import { Navigate } from 'react-router-dom';
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
 
 const route = '/dashboard/warehouse';
 

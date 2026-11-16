@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { CouponPage } from '@features/marketing/coupons/components/CouponPage';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { CouponPage } from '@features/commerce/marketing/coupons/components/CouponPage';
 import { getCoupons } from '@services/api/marketing/coupons/couponApi';
 
 const route = '/dashboard/marketing/coupons';

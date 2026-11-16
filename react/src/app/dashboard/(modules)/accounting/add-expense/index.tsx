@@ -1,7 +1,7 @@
 import {
   BusinessModuleRoute,
   getBusinessModuleMetadata
-} from '@features/navigation/components/BusinessModuleRoute';
+} from '@features/platform/navigation/components/BusinessModuleRoute';
 
 const route = '/dashboard/accounting/add-expense';
 

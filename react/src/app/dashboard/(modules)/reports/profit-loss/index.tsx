@@ -1,5 +1,5 @@
-import { getBusinessModuleMetadata } from '@features/navigation/components/BusinessModuleRoute';
-import { ProfitLossReportPage } from '@features/reports/suite/components/ProfitLossReportPage';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { ProfitLossReportPage } from '@features/analytics/reports/suite/components/ProfitLossReportPage';
 import { getProfitLossReport } from '@services/api/reports/reportSuiteApi';
 
 const route = '/dashboard/reports/profit-loss';

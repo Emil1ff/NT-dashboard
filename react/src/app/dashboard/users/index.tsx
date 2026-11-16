@@ -1,7 +1,7 @@
 import PageContainer from '@core/layout/PageContainer';
-import loadUserListing from '@features/user/components/UserListing';
+import loadUserListing from '@features/administration/user/components/UserListing';
 import { getServerI18n } from '@core/i18n/serverI18n';
-import { getUsersInfoContent } from '@features/user/infoContent';
+import { getUsersInfoContent } from '@features/administration/user/infoContent';
 
 export async function generateMetadata() {
   const { t } = await getServerI18n();
