@@ -18,6 +18,10 @@ export function setPosBranch(branchId: number | string): void {
   sessionStorage.setItem(branchKey, String(branchId));
 }
 
+export function getPosBranch(): string | null {
+  return sessionStorage.getItem(branchKey) || defaultBranchId || null;
+}
+
 export function clearPosSession(): void {
   sessionStorage.removeItem(tokenKey);
   sessionStorage.removeItem(branchKey);
@@ -33,6 +37,13 @@ interface PosEnvelope<T> {
   message?: string;
   data?: T;
   errors?: Record<string, string[]>;
+}
+
+export class PosApiError extends Error {
+  constructor(message: string, public readonly statusCode: number) {
+    super(message);
+    this.name = 'PosApiError';
+  }
 }
 
 export async function posRequest<T>(
@@ -55,8 +66,16 @@ export async function posRequest<T>(
   const response = await fetch(url, { ...options, headers });
   const envelope = (await response.json()) as PosEnvelope<T>;
   if (!response.ok || envelope.status === false || envelope.success === false) {
-    const firstError = envelope.errors && Object.values(envelope.errors)[0]?.[0];
-    throw new Error(firstError ?? envelope.message ?? `POS API error ${response.status}`);
+    const validation = envelope.errors ?? (recordErrors(envelope.data) ?? undefined);
+    const firstError = validation && Object.values(validation)[0]?.[0];
+    throw new PosApiError(firstError ?? envelope.message ?? `POS API error ${response.status}`, response.status);
   }
   return (envelope.data ?? envelope) as T;
+}
+
+function recordErrors(value: unknown): Record<string, string[]> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const entries = Object.entries(value).filter((entry): entry is [string, string[]] =>
+    Array.isArray(entry[1]) && entry[1].every((item) => typeof item === 'string'));
+  return entries.length > 0 ? Object.fromEntries(entries) : null;
 }

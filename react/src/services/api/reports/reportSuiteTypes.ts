@@ -15,7 +15,7 @@ export type ProductionReportKind =
 export interface ReportSuiteItem {
   id: number;
   date?: string;
-  warehouse?: 'central' | 'default';
+  warehouse?: string;
   searchText?: string;
   values: Record<string, string | number>;
 }
@@ -34,8 +34,9 @@ export interface ProductionReportItem {
 }
 
 export interface ProfitLossReport {
-  current: { sales: number; services: number; other: number; cogs: number };
-  previous: { sales: number; services: number; other: number; cogs: number };
+  current: { sales: number; services: number; other: number; cogs: number; expenses?: number };
+  previous: { sales: number; services: number; other: number; cogs: number; expenses?: number };
+  hasPrevious?: boolean;
 }
 
 export interface PosProductionReport {

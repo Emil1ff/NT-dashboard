@@ -7,6 +7,17 @@ import type {
   CatalogUnitInput,
   CatalogUnitKind
 } from './catalogTypes';
+import { isPosConfigured, posRequest } from '@services/api/pos/posClient';
+import { posCollection } from '@services/api/pos/posCollection';
+import { id as posId, rows, status, text } from '@services/api/pos/posPayload';
+
+const unitPath: Record<CatalogUnitKind, string> = {
+  weight: 'weight-units', measurement: 'measurement-units'
+};
+
+function unitUrl(kind: CatalogUnitKind): string {
+  return `api/v100/admin/${unitPath[kind]}`;
+}
 
 const unitDefaults: Record<CatalogUnitKind, CatalogUnit[]> = {
   weight: [{ id: 1, name: 'kg' }],
@@ -42,6 +53,10 @@ function attributeRecords(): CatalogAttribute[] {
 export async function getCatalogUnits(
   kind: CatalogUnitKind
 ): Promise<CatalogResponse<CatalogUnit>> {
+  if (isPosConfigured()) {
+    const data = await posCollection(unitUrl(kind));
+    return { success: true, items: data.map((item) => ({ id: posId(item.id), name: text(item.name) })) };
+  }
   return { success: true, items: unitRecords(kind).map((item) => ({ ...item })) };
 }
 
@@ -50,6 +65,12 @@ export async function saveCatalogUnit(
   values: CatalogUnitInput,
   id?: number
 ): Promise<CatalogResponse<CatalogUnit>> {
+  if (isPosConfigured()) {
+    await posRequest(unitUrl(kind) + (id ? `/${id}` : ''), {
+      method: id ? 'PUT' : 'POST', body: JSON.stringify({ name: values.name })
+    });
+    return getCatalogUnits(kind);
+  }
   const items = unitRecords(kind);
   if (id) {
     const index = items.findIndex((item) => item.id === id);
@@ -65,6 +86,10 @@ export async function deleteCatalogUnit(
   kind: CatalogUnitKind,
   id: number
 ): Promise<CatalogResponse<CatalogUnit>> {
+  if (isPosConfigured()) {
+    await posRequest(`${unitUrl(kind)}/${id}`, { method: 'DELETE' });
+    return getCatalogUnits(kind);
+  }
   const items = unitRecords(kind);
   const index = items.findIndex((item) => item.id === id);
   if (index !== -1) items.splice(index, 1);
@@ -73,6 +98,16 @@ export async function deleteCatalogUnit(
 }
 
 export async function getCatalogAttributes(): Promise<CatalogResponse<CatalogAttribute>> {
+  if (isPosConfigured()) {
+    const data = await posCollection('api/v100/admin/attributes');
+    return { success: true, items: data.map((item) => ({
+      id: posId(item.id), name: text(item.name), status: status(item.status),
+      elements: rows(item.item_data ?? item.attribute_items ?? item.items).map((element) => ({
+        id: text(element.id), name: text(element.name), color: text(element.color),
+        imageName: text(element.image ?? element.image_url) || null
+      }))
+    })) };
+  }
   return {
     success: true,
     items: attributeRecords().map((item) => ({
@@ -86,6 +121,18 @@ export async function saveCatalogAttribute(
   values: CatalogAttributeInput,
   id?: number
 ): Promise<CatalogResponse<CatalogAttribute>> {
+  if (isPosConfigured()) {
+    await posRequest(`api/v100/admin/attributes${id ? `/${id}` : ''}`, {
+      method: id ? 'PUT' : 'POST', body: JSON.stringify({
+        name: values.name, status: values.status,
+        item_data: values.elements.map((item) => ({
+          ...(Number.isInteger(Number(item.id)) && Number(item.id) > 0 ? { id: Number(item.id) } : {}),
+          name: item.name, color: item.color || null
+        }))
+      })
+    });
+    return getCatalogAttributes();
+  }
   const items = attributeRecords();
   const record = {
     ...values,
@@ -104,6 +151,10 @@ export async function saveCatalogAttribute(
 export async function deleteCatalogAttribute(
   id: number
 ): Promise<CatalogResponse<CatalogAttribute>> {
+  if (isPosConfigured()) {
+    await posRequest(`api/v100/admin/attributes/${id}`, { method: 'DELETE' });
+    return getCatalogAttributes();
+  }
   const items = attributeRecords();
   const index = items.findIndex((item) => item.id === id);
   if (index !== -1) items.splice(index, 1);

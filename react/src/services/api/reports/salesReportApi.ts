@@ -1,4 +1,6 @@
 import type { SalesReportResponse } from './salesReportTypes';
+import { isPosConfigured, posRequest } from '../pos/posClient';
+import { number, record, rows, text } from '../pos/posPayload';
 
 const salesReport: SalesReportResponse = {
   items: [
@@ -62,5 +64,22 @@ const salesReport: SalesReportResponse = {
 };
 
 export async function getSalesReport(): Promise<SalesReportResponse> {
+  if (isPosConfigured()) {
+    const payload = record(await posRequest<unknown>('/api/v100/admin/sale-report', { query: { q: 'all-time' } }));
+    return { items: rows(payload).map((item) => ({
+      id: number(item.id),
+      invoiceId: text(item.invoice_id, text(item.id)),
+      date: text(item.date).slice(0, 10),
+      warehouse: text(item.warehouse),
+      customer: text(item.customer),
+      purchasePrice: 0,
+      tax: number(item.tax),
+      discount: number(item.discount),
+      total: number(item.total) + number(item.returned),
+      returned: number(item.returned),
+      paid: number(item.total_paid),
+      debt: number(item.due)
+    })) };
+  }
   return salesReport;
 }

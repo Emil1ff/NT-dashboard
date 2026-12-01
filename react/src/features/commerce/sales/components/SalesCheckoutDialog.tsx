@@ -37,10 +37,11 @@ import {
 import { Separator } from '@shared/components/ui/Separator';
 import { Switch } from '@shared/components/ui/Switch';
 import { Textarea } from '@shared/components/ui/Textarea';
-import type { SaleInput, SalePaymentType } from '@services/api/sales/salesTypes';
+import type { SaleInput, SaleOptions, SalePaymentType } from '@services/api/sales/salesTypes';
+import { isPosConfigured } from '@services/api/pos/posClient';
 import { createSalesCartSchema, createSalesPaymentSchema } from '../schemas/salesCheckoutSchema';
 
-const product = {
+const demoProduct = {
   name: 'Xiaomi Redmi Note 13 Pro 8/256GB',
   code: 'DEMO-TECH-003',
   batch: 'DEMO-BATCH-0003',
@@ -53,9 +54,10 @@ interface SalesCheckoutDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (values: SaleInput) => Promise<void>;
+  options: SaleOptions | null;
 }
 
-export function SalesCheckoutDialog({ open, onOpenChange, onSave }: SalesCheckoutDialogProps) {
+export function SalesCheckoutDialog({ open, onOpenChange, onSave, options }: SalesCheckoutDialogProps) {
   const { locale, t } = useI18n();
   const [step, setStep] = useState<'cart' | 'payment'>('cart');
   const [quantity, setQuantity] = useState(1);
@@ -63,6 +65,8 @@ export function SalesCheckoutDialog({ open, onOpenChange, onSave }: SalesCheckou
   const [price, setPrice] = useState(669.99);
   const [discount, setDiscount] = useState(0);
   const [warehouse, setWarehouse] = useState('Mərkəzi anbar');
+  const [selectedStockId, setSelectedStockId] = useState('');
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [dueDate, setDueDate] = useState(defaultSaleDate);
   const [status, setStatus] = useState<'completed' | 'draft'>('completed');
   const [delivery, setDelivery] = useState(false);
@@ -78,6 +82,14 @@ export function SalesCheckoutDialog({ open, onOpenChange, onSave }: SalesCheckou
   const [printReceipt, setPrintReceipt] = useState(true);
   const [includeTax, setIncludeTax] = useState(true);
   const [saving, setSaving] = useState(false);
+  const posMode = isPosConfigured();
+  const selectedStock = options?.products.find((item) => item.id === Number(selectedStockId));
+  const activeWarehouse = posMode
+    ? (options?.warehouses.find((item) => item.name === warehouse) ?? options?.warehouses[0])
+    : null;
+  const product = selectedStock ? {
+    name: selectedStock.name, code: selectedStock.code, batch: '', stock: selectedStock.stock, unit: ''
+  } : demoProduct;
 
   const subtotal = useMemo(() => price * quantity * packageCount, [packageCount, price, quantity]);
   const discountAmount = subtotal * (Math.min(100, Math.max(0, discount)) / 100);
@@ -87,6 +99,10 @@ export function SalesCheckoutDialog({ open, onOpenChange, onSave }: SalesCheckou
   const change = Math.max(0, paidAmount - total);
 
   function goToPayment() {
+    if (posMode && (!selectedStock || quantity * packageCount > selectedStock.stock)) {
+      toast.error(t('sales.validation.product'));
+      return;
+    }
     const result = createSalesCartSchema(t).safeParse({ quantity, packageCount, price, discount });
     if (!result.success) {
       toast.error(result.error.issues[0]?.message ?? t('sales.validation.product'));
@@ -107,6 +123,10 @@ export function SalesCheckoutDialog({ open, onOpenChange, onSave }: SalesCheckou
   }
 
   async function completeSale() {
+    if (posMode && (!selectedStock || !selectedCustomerId)) {
+      toast.error(!selectedStock ? t('sales.validation.product') : t('sales.customerInfo'));
+      return;
+    }
     const result = createSalesPaymentSchema(t).safeParse({
       total,
       paid: paidAmount,
@@ -120,9 +140,21 @@ export function SalesCheckoutDialog({ open, onOpenChange, onSave }: SalesCheckou
     setSaving(true);
     try {
       await onSave({
+        customerId: selectedCustomerId ? Number(selectedCustomerId) : undefined,
+        warehouseId: selectedStock?.warehouseId,
+        productId: selectedStock?.productId,
+        productName: selectedStock?.name,
+        productStockId: selectedStock?.id,
+        productInfoId: selectedStock?.infoId,
+        quantity: quantity * packageCount,
+        unitPrice: price,
+        discountPercent: discount,
+        notes: note,
         warehouse,
         date: dueDate,
-        customerName: customerName.trim() || t('sales.retailCustomer'),
+        customerName: posMode
+          ? (options?.customers.find((item) => item.id === Number(selectedCustomerId))?.name ?? '')
+          : customerName.trim() || t('sales.retailCustomer'),
         total,
         paid: Math.min(paidAmount, total),
         paymentType,
@@ -166,6 +198,26 @@ export function SalesCheckoutDialog({ open, onOpenChange, onSave }: SalesCheckou
                   </CardAction>
                 </CardHeader>
                 <CardContent className='space-y-5'>
+                  {posMode ? (
+                    <Field>
+                      <FieldLabel>{t('sales.activeCart')}</FieldLabel>
+                      <Select value={selectedStockId} onValueChange={(value) => {
+                        if (!value) return;
+                        const stock = options?.products.find((item) => item.id === Number(value));
+                        setSelectedStockId(value);
+                        if (stock) setPrice(stock.price);
+                      }}>
+                        <SelectTrigger className='w-full'><SelectValue /></SelectTrigger>
+                        <SelectContent><SelectGroup>
+                          {options?.products.filter((item) => item.warehouseId === activeWarehouse?.id).map((item) => (
+                            <SelectItem key={item.id} value={String(item.id)}>
+                              {item.name} · {item.code} ({item.stock})
+                            </SelectItem>
+                          ))}
+                        </SelectGroup></SelectContent>
+                      </Select>
+                    </Field>
+                  ) : null}
                   <div className='flex flex-col gap-4 rounded-xl bg-muted/35 p-4 lg:flex-row lg:items-start'>
                     <div className='flex min-w-0 flex-1 gap-3'>
                       <div className='flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary'>
@@ -266,16 +318,20 @@ export function SalesCheckoutDialog({ open, onOpenChange, onSave }: SalesCheckou
                     <Field>
                       <FieldLabel>{t('sales.warehouse')}</FieldLabel>
                       <Select
-                        value={warehouse}
-                        onValueChange={(value) => value && setWarehouse(value)}
+                        value={activeWarehouse?.name ?? warehouse}
+                        onValueChange={(value) => { if (value) { setWarehouse(value); setSelectedStockId(''); } }}
                       >
                         <SelectTrigger className='w-full'>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectGroup>
-                            <SelectItem value='Mərkəzi anbar'>Mərkəzi anbar</SelectItem>
-                            <SelectItem value='Nərimanov mağazası'>Nərimanov mağazası</SelectItem>
+                            {posMode ? options?.warehouses.map((item) => (
+                              <SelectItem key={item.id} value={item.name}>{item.name}</SelectItem>
+                            )) : <>
+                              <SelectItem value='Mərkəzi anbar'>Mərkəzi anbar</SelectItem>
+                              <SelectItem value='Nərimanov mağazası'>Nərimanov mağazası</SelectItem>
+                            </>}
                           </SelectGroup>
                         </SelectContent>
                       </Select>
@@ -328,6 +384,19 @@ export function SalesCheckoutDialog({ open, onOpenChange, onSave }: SalesCheckou
                     <CardDescription>{t('sales.customerInfoDescription')}</CardDescription>
                   </CardHeader>
                   <CardContent className='grid gap-4 sm:grid-cols-2'>
+                    {posMode ? (
+                      <Field className='sm:col-span-2'>
+                        <FieldLabel>{t('sales.customerInfo')}</FieldLabel>
+                        <Select value={selectedCustomerId} onValueChange={(value) => value && setSelectedCustomerId(value)}>
+                          <SelectTrigger className='w-full'><SelectValue /></SelectTrigger>
+                          <SelectContent><SelectGroup>
+                            {options?.customers.map((item) => (
+                              <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                            ))}
+                          </SelectGroup></SelectContent>
+                        </Select>
+                      </Field>
+                    ) : <>
                     <LabeledInput
                       label={t('customer.field.firstName')}
                       value={customerName}
@@ -350,6 +419,7 @@ export function SalesCheckoutDialog({ open, onOpenChange, onSave }: SalesCheckou
                       value={customerAddress}
                       onChange={setCustomerAddress}
                     />
+                    </>}
                     {delivery ? (
                       <LabeledInput
                         className='sm:col-span-2'

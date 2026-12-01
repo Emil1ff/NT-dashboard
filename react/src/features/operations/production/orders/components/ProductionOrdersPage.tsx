@@ -36,7 +36,11 @@ export function ProductionOrdersPage({ data }: { data: ProductionResponse<Produc
     const response = await createProductionOrder(values);
     setItems(response.items);
     setFormOpen(false);
-    toast.success(t('production.order.created'));
+    if (response.syncStatus === 'outbound_failed') {
+      toast.error(t('production.order.syncFailed'));
+    } else {
+      toast.success(t('production.order.created'));
+    }
   }
 
   async function refresh() {

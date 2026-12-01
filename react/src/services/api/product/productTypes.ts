@@ -73,6 +73,7 @@ export interface ProductMutationPayload {
   model?: string;
   salesType?: string;
   stockQuantity?: number;
+  warehouseId?: number;
   packageCount?: number;
   measure?: string;
   salePrice?: number;

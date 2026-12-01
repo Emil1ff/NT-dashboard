@@ -77,4 +77,5 @@ export interface ProductionResponse<T> {
   success: boolean;
   items: T[];
   total: number;
+  syncStatus?: string;
 }

@@ -24,8 +24,9 @@ import {
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import { createSale, getSales } from '@services/api/sales/salesApi';
-import type { SaleInput, SaleRecord, SalesResponse } from '@services/api/sales/salesTypes';
+import { createSale, getSaleOptions, getSales } from '@services/api/sales/salesApi';
+import { isPosConfigured } from '@services/api/pos/posClient';
+import type { SaleInput, SaleOptions, SaleRecord, SalesResponse } from '@services/api/sales/salesTypes';
 import { SalesCheckoutDialog } from './SalesCheckoutDialog';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
@@ -34,6 +35,15 @@ export function SalesPage({ data }: { data: SalesResponse }) {
   const { t } = useI18n();
   const [items, setItems] = useState(data.items);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [saleOptions, setSaleOptions] = useState<SaleOptions | null>(null);
+
+  async function openCheckout() {
+    if (isPosConfigured()) {
+      try { setSaleOptions(await getSaleOptions()); }
+      catch (error) { toast.error(error instanceof Error ? error.message : String(error)); return; }
+    }
+    setCheckoutOpen(true);
+  }
 
   async function refresh() {
     const response = await getSales();
@@ -66,11 +76,11 @@ export function SalesPage({ data }: { data: SalesResponse }) {
             }
           }}
           actionComponent={SalesTableActions}
-          actionProps={{ onCreate: () => setCheckoutOpen(true), onRefresh: refresh }}
+          actionProps={{ onCreate: openCheckout, onRefresh: refresh }}
         />
       </div>
       {checkoutOpen ? (
-        <SalesCheckoutDialog open={checkoutOpen} onOpenChange={setCheckoutOpen} onSave={save} />
+        <SalesCheckoutDialog open={checkoutOpen} onOpenChange={setCheckoutOpen} onSave={save} options={saleOptions} />
       ) : null}
     </PageContainer>
   );

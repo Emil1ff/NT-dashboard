@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { formatCurrency } from '@core/i18n/i18n';
 import PageContainer from '@core/layout/PageContainer';
@@ -16,15 +17,31 @@ import {
 import { Field, FieldLabel } from '@shared/components/ui/Field';
 import { Input } from '@shared/components/ui/Input';
 import type { ProfitLossReport } from '@services/api/reports/reportSuiteTypes';
+import { getProfitLossReport } from '@services/api/reports/reportSuiteApi';
+import { isPosConfigured } from '@services/api/pos/posClient';
 
 export function ProfitLossReportPage({ data }: { data: ProfitLossReport }) {
   const { t } = useI18n();
-  const [from, setFrom] = useState('2026-10-12');
-  const [to, setTo] = useState('2026-11-12');
-  const currentIncome = data.current.sales + data.current.services + data.current.other;
-  const previousIncome = data.previous.sales + data.previous.services + data.previous.other;
-  const currentProfit = currentIncome - data.current.cogs;
-  const previousProfit = previousIncome - data.previous.cogs;
+  const [from, setFrom] = useState(isPosConfigured() ? '' : '2026-10-12');
+  const [to, setTo] = useState(isPosConfigured() ? '' : '2026-11-12');
+  const [report, setReport] = useState(data);
+  const currentIncome = report.current.sales + report.current.services + report.current.other;
+  const previousIncome = report.previous.sales + report.previous.services + report.previous.other;
+  const currentExpenses = report.current.cogs + (report.current.expenses ?? 0);
+  const previousExpenses = report.previous.cogs + (report.previous.expenses ?? 0);
+  const currentProfit = currentIncome - currentExpenses;
+  const previousProfit = previousIncome - previousExpenses;
+  const previousAvailable = !isPosConfigured() || Boolean(report.hasPrevious);
+
+  async function applyPeriod() {
+    if (!isPosConfigured()) return;
+    if (!from || !to || from > to) {
+      toast.error(t('reportSuite.validation.period'));
+      return;
+    }
+    try { setReport(await getProfitLossReport(from, to)); }
+    catch (error) { toast.error(error instanceof Error ? error.message : String(error)); }
+  }
 
   return (
     <PageContainer pageTitle={t('reportSuite.profitLoss.title')}>
@@ -54,7 +71,7 @@ export function ProfitLossReportPage({ data }: { data: ProfitLossReport }) {
                 onChange={(event) => setTo(event.target.value)}
               />
             </Field>
-            <Button>
+            <Button onClick={applyPeriod}>
               <Icons.adjustments data-icon='inline-start' />
               {t('reportSuite.filter.apply')}
             </Button>
@@ -70,7 +87,7 @@ export function ProfitLossReportPage({ data }: { data: ProfitLossReport }) {
             <CardDescription>{t('reportSuite.profitLoss.company')}</CardDescription>
             <CardTitle className='text-2xl'>{t('reportSuite.profitLoss.statement')}</CardTitle>
             <p className='text-sm text-muted-foreground'>
-              {t('reportSuite.profitLoss.period')}: {from} — {to}
+              {t('reportSuite.profitLoss.period')}: {from && to ? from + ' - ' + to : t('reportSuite.filter.allTime')}
             </p>
           </CardHeader>
           <CardContent>
@@ -79,41 +96,54 @@ export function ProfitLossReportPage({ data }: { data: ProfitLossReport }) {
               <StatementSection label={t('reportSuite.profitLoss.income')} />
               <StatementRow
                 label={t('reportSuite.profitLoss.salesIncome')}
-                current={data.current.sales}
-                previous={data.previous.sales}
+                current={report.current.sales}
+                previous={report.previous.sales}
+                previousAvailable={previousAvailable}
               />
               <StatementRow
                 label={t('reportSuite.profitLoss.serviceIncome')}
-                current={data.current.services}
-                previous={data.previous.services}
+                current={report.current.services}
+                previous={report.previous.services}
+                previousAvailable={previousAvailable}
               />
               <StatementRow
                 label={t('reportSuite.profitLoss.otherIncome')}
-                current={data.current.other}
-                previous={data.previous.other}
+                current={report.current.other}
+                previous={report.previous.other}
+                previousAvailable={previousAvailable}
               />
               <StatementRow
                 label={t('reportSuite.profitLoss.totalIncome')}
                 current={currentIncome}
                 previous={previousIncome}
+                previousAvailable={previousAvailable}
                 strong
               />
               <StatementSection label={t('reportSuite.profitLoss.expenses')} />
               <StatementRow
                 label={t('reportSuite.profitLoss.cogs')}
-                current={data.current.cogs}
-                previous={data.previous.cogs}
+                current={report.current.cogs}
+                previous={report.previous.cogs}
+                previousAvailable={previousAvailable}
+              />
+              <StatementRow
+                label={t('reportSuite.profitLoss.otherExpenses')}
+                current={report.current.expenses ?? 0}
+                previous={report.previous.expenses ?? 0}
+                previousAvailable={previousAvailable}
               />
               <StatementRow
                 label={t('reportSuite.profitLoss.totalExpenses')}
-                current={data.current.cogs}
-                previous={data.previous.cogs}
+                current={currentExpenses}
+                previous={previousExpenses}
+                previousAvailable={previousAvailable}
                 strong
               />
               <StatementRow
                 label={t('reportSuite.profitLoss.net')}
                 current={currentProfit}
                 previous={previousProfit}
+                previousAvailable={previousAvailable}
                 strong
                 accent
               />
@@ -145,12 +175,14 @@ function StatementRow({
   label,
   current,
   previous,
+  previousAvailable = true,
   strong,
   accent
 }: {
   label: string;
   current: number;
   previous: number;
+  previousAvailable?: boolean;
   strong?: boolean;
   accent?: boolean;
 }) {
@@ -164,7 +196,7 @@ function StatementRow({
         {formatCurrency(locale, current)}
       </span>
       <span className='border-l p-3 text-right tabular-nums'>
-        {formatCurrency(locale, previous)}
+        {previousAvailable ? formatCurrency(locale, previous) : '—'}
       </span>
     </div>
   );

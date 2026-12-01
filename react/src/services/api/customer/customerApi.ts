@@ -13,12 +13,73 @@ import type {
   CustomerVerificationRequest,
   UpdateCustomerRequest
 } from './customerTypes';
+import { isPosConfigured, posRequest } from '@services/api/pos/posClient';
+import { posCollection } from '@services/api/pos/posCollection';
+import { locationId } from '@services/api/pos/posLocations';
+import { id, status, text, type PosRecord } from '@services/api/pos/posPayload';
+
+function posCustomer(item: PosRecord): import('./customerTypes').Customer {
+  return {
+    id: id(item.id), firstName: text(item.first_name), lastName: text(item.last_name),
+    email: text(item.email), phone: text(item.phone), company: text(item.company),
+    position: text(item.designation), source: text(item.source),
+    address: {
+      line1: text(item.address_line_1), line2: text(item.address_line_2),
+      country: text(item.country), region: text(item.state), city: text(item.city),
+      postalCode: text(item.zipcode), shortAddress: text(item.short_address)
+    },
+    billingAddress: {
+      line1: text(item.b_address_line_1), line2: text(item.b_address_line_2),
+      country: text(item.b_country), region: text(item.b_state), city: text(item.b_city),
+      postalCode: text(item.b_zipcode), shortAddress: text(item.b_short_address)
+    },
+    status: status(item.status), verified: item.is_verified === 'verified',
+    avatarName: text(item.avatar) || null, createdAt: text(item.created_at)
+  };
+}
+
+async function customerBody(values: CreateCustomerPayload | import('./customerTypes').UpdateCustomerPayload) {
+  const body: Record<string, unknown> = {
+    first_name: values.firstName, last_name: values.lastName, email: values.email,
+    phone: values.phone, company: values.company || null, designation: values.position || null,
+    address_line_1: values.address.line1 || null, address_line_2: values.address.line2 || null,
+    country: await locationId(values.address.country, 'countries'),
+    state: await locationId(values.address.region, 'states'),
+    city: await locationId(values.address.city, 'cities'),
+    zipcode: values.address.postalCode || null, short_address: values.address.shortAddress || null,
+    billing_same: values.billingSameAsAddress, status: values.status
+  };
+  if (!values.billingSameAsAddress) Object.assign(body, {
+    b_first_name: values.firstName, b_last_name: values.lastName, b_email: values.email,
+    b_phone: values.phone, b_address_line_1: values.billingAddress.line1 || null,
+    b_address_line_2: values.billingAddress.line2 || null,
+    b_country: await locationId(values.billingAddress.country, 'countries'),
+    b_state: await locationId(values.billingAddress.region, 'states'),
+    b_city: await locationId(values.billingAddress.city, 'cities'),
+    b_zipcode: values.billingAddress.postalCode || null,
+    b_short_address: values.billingAddress.shortAddress || null
+  });
+  if (values.password) Object.assign(body, {
+    password: values.password, password_confirmation: values.password
+  });
+  return body;
+}
 
 export async function getCustomers(): Promise<CustomersResponse> {
+  if (isPosConfigured()) {
+    const items = await posCollection('api/v100/admin/customers');
+    return { success: true, message: 'Customers loaded', customers: items.map(posCustomer), total: items.length };
+  }
   return getCustomerRecords();
 }
 
 export async function createCustomer(values: CreateCustomerPayload): Promise<CustomerResponse> {
+  if (isPosConfigured()) {
+    const item = await posRequest<PosRecord>('api/v100/admin/customers', {
+      method: 'POST', body: JSON.stringify(await customerBody(values))
+    });
+    return { success: true, message: 'Customer created', customer: posCustomer(item) };
+  }
   return createCustomerRecord(values);
 }
 
@@ -26,10 +87,20 @@ export async function updateCustomer({
   id,
   values
 }: UpdateCustomerRequest): Promise<CustomerResponse> {
+  if (isPosConfigured()) {
+    const item = await posRequest<PosRecord>(`api/v100/admin/customers/${id}`, {
+      method: 'PUT', body: JSON.stringify(await customerBody(values))
+    });
+    return { success: true, message: 'Customer updated', customer: posCustomer(item) };
+  }
   return updateCustomerRecord(id, values);
 }
 
 export async function deleteCustomer(id: number): Promise<CustomerDeleteResponse> {
+  if (isPosConfigured()) {
+    await posRequest(`api/v100/admin/customers/${id}`, { method: 'DELETE' });
+    return { success: true, message: 'Customer deleted', id };
+  }
   return deleteCustomerRecord(id);
 }
 
@@ -37,5 +108,11 @@ export async function setCustomerVerified({
   id,
   verified
 }: CustomerVerificationRequest): Promise<CustomerResponse> {
+  if (isPosConfigured()) {
+    const item = await posRequest<PosRecord>(`api/v100/admin/customers/verify/${id}`, {
+      method: 'POST', body: JSON.stringify({ is_verified: verified ? 'verified' : 'unverified' })
+    });
+    return { success: true, message: 'Customer verification updated', customer: posCustomer(item) };
+  }
   return setCustomerVerifiedRecord(id, verified);
 }

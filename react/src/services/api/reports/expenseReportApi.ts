@@ -1,4 +1,6 @@
 import type { ExpenseReportResponse } from './expenseReportTypes';
+import { isPosConfigured, posRequest } from '../pos/posClient';
+import { number, record, rows, text } from '../pos/posPayload';
 
 const expenseReport: ExpenseReportResponse = {
   items: [
@@ -46,5 +48,16 @@ const expenseReport: ExpenseReportResponse = {
 };
 
 export async function getExpenseReport(): Promise<ExpenseReportResponse> {
+  if (isPosConfigured()) {
+    const payload = record(await posRequest<unknown>('/api/v100/admin/expense-report', { query: { q: 'all-time' } }));
+    return { items: rows(payload).map((item) => ({
+      id: number(item.id),
+      date: text(item.date).slice(0, 10),
+      description: text(item.title),
+      category: text(item.category),
+      total: number(item.total),
+      note: text(item.notes)
+    })) };
+  }
   return expenseReport;
 }

@@ -1,7 +1,8 @@
-const fs = require('node:fs');
-const path = require('node:path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const projectRoot = path.resolve(__dirname, '..');
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const localeDirectory = path.join(projectRoot, 'src', 'core', 'i18n', 'locales');
 const localeNames = ['az', 'en', 'ru'];
 

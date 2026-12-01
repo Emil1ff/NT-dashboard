@@ -25,11 +25,7 @@ import {
 import { Field, FieldLabel } from '@shared/components/ui/Field';
 import { Input } from '@shared/components/ui/Input';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import type {
-  ExpenseCategory,
-  ExpenseReportRecord,
-  ExpenseReportResponse
-} from '@services/api/reports/expenseReportTypes';
+import type { ExpenseReportResponse } from '@services/api/reports/expenseReportTypes';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
@@ -42,7 +38,7 @@ interface ExpenseReportRow {
   note: string;
 }
 
-const descriptionKeys: Record<ExpenseReportRecord['description'], TranslationKey> = {
+const descriptionKeys: Record<string, TranslationKey> = {
   officeSupplies: 'expenseReport.description.officeSupplies',
   electricity: 'expenseReport.description.electricity',
   delivery: 'expenseReport.description.delivery',
@@ -50,7 +46,7 @@ const descriptionKeys: Record<ExpenseReportRecord['description'], TranslationKey
   equipment: 'expenseReport.description.equipment'
 };
 
-const categoryKeys: Record<ExpenseCategory, TranslationKey> = {
+const categoryKeys: Record<string, TranslationKey> = {
   office: 'expenseReport.category.office',
   utilities: 'expenseReport.category.utilities',
   logistics: 'expenseReport.category.logistics',
@@ -58,7 +54,7 @@ const categoryKeys: Record<ExpenseCategory, TranslationKey> = {
   maintenance: 'expenseReport.category.maintenance'
 };
 
-const noteKeys: Record<ExpenseReportRecord['note'], TranslationKey> = {
+const noteKeys: Record<string, TranslationKey> = {
   monthly: 'expenseReport.note.monthly',
   invoice: 'expenseReport.note.invoice',
   campaign: 'expenseReport.note.campaign',
@@ -89,10 +85,10 @@ export function ExpenseReportPage({ data }: { data: ExpenseReportResponse }) {
           month: '2-digit',
           year: 'numeric'
         }).format(new Date(`${item.date}T00:00:00`)),
-        description: t(descriptionKeys[item.description]),
-        category: t(categoryKeys[item.category]),
+        description: descriptionKeys[item.description] ? t(descriptionKeys[item.description]) : item.description,
+        category: categoryKeys[item.category] ? t(categoryKeys[item.category]) : item.category,
         total: item.total,
-        note: t(noteKeys[item.note])
+        note: noteKeys[item.note] ? t(noteKeys[item.note]) : item.note
       })),
     [filteredItems, locale, t]
   );

@@ -1,12 +1,12 @@
-export type ExpenseCategory = 'office' | 'utilities' | 'logistics' | 'marketing' | 'maintenance';
+export type ExpenseCategory = string;
 
 export interface ExpenseReportRecord {
   id: number;
   date: string;
-  description: 'officeSupplies' | 'electricity' | 'delivery' | 'advertising' | 'equipment';
+  description: string;
   category: ExpenseCategory;
   total: number;
-  note: 'monthly' | 'invoice' | 'campaign' | 'service';
+  note: string;
 }
 
 export interface ExpenseReportResponse {

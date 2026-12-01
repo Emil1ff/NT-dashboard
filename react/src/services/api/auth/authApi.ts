@@ -1,6 +1,15 @@
 import { getDemoUser, loginDemo, logoutDemo } from './authMock';
 import type { AuthResponse, LoginPayload, UserProfile } from './authTypes';
 import { clearPosSession, hasPosSession, isPosConfigured, posRequest, setPosSession } from '@services/api/pos/posClient';
+import { id, rows, text } from '@services/api/pos/posPayload';
+
+export interface PosBranch { id: number; name: string }
+
+export async function getAvailableBranches(): Promise<PosBranch[]> {
+  if (!isPosConfigured()) return [];
+  return rows(await posRequest<unknown>('api/v100/admin/available-branches'))
+    .map((item) => ({ id: id(item.id), name: text(item.name) }));
+}
 
 export async function login(payload: LoginPayload): Promise<AuthResponse> {
   if (isPosConfigured()) {

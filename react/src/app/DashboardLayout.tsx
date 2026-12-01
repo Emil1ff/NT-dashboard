@@ -10,6 +10,7 @@ import { CursorGlow } from '@shared/components/CursorGlow';
 import { InfobarProvider } from '@shared/components/ui/Infobar';
 import { SidebarInset, SidebarProvider } from '@shared/components/ui/Sidebar';
 import { Toaster } from '@shared/components/ui/Sonner';
+import { PosBranchGate } from '@core/layout/PosBranchGate';
 
 function sidebarStartsOpen(): boolean {
   return document.cookie.split('; ').some((value) => value === 'sidebar_state=true');
@@ -19,7 +20,7 @@ export function DashboardLayout() {
   const { t } = useI18n();
 
   return (
-    <NuqsAdapter>
+    <PosBranchGate><NuqsAdapter>
       <CursorGlow />
       <Toaster />
       <KBar>
@@ -44,6 +45,6 @@ export function DashboardLayout() {
           </SidebarInset>
         </SidebarProvider>
       </KBar>
-    </NuqsAdapter>
+    </NuqsAdapter></PosBranchGate>
   );
 }

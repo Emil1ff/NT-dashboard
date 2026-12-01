@@ -5,6 +5,17 @@ import type {
   ProductCatalogKind,
   ProductCatalogResponse
 } from './productCatalogTypes';
+import { isPosConfigured, posRequest } from '@services/api/pos/posClient';
+import { posCollection } from '@services/api/pos/posCollection';
+import { id as posId, record, status, text } from '@services/api/pos/posPayload';
+
+const posCatalogPath: Record<ProductCatalogKind, string> = {
+  categories: 'categories', brands: 'brands', manufacturers: 'manufacturers'
+};
+
+function posCatalogUrl(kind: ProductCatalogKind): string {
+  return `api/v100/admin/${posCatalogPath[kind]}`;
+}
 
 const defaults: Record<ProductCatalogKind, ProductCatalogEntity[]> = {
   categories: [
@@ -57,6 +68,16 @@ function records(kind: ProductCatalogKind) {
 }
 
 export async function getProductCatalog(kind: ProductCatalogKind): Promise<ProductCatalogResponse> {
+  if (isPosConfigured()) {
+    const data = await posCollection(posCatalogUrl(kind));
+    const byId = new Map(data.map((item) => [posId(item.id), text(item.name)]));
+    return { success: true, message: 'Catalog loaded', items: data.map((item) => ({
+      id: posId(item.id), name: text(item.name),
+      parent: byId.get(posId(item.parent_id)) ?? text(record(item.parent).name),
+      description: text(item.desc), imageName: text(item.image_url ?? item.image) || null,
+      status: status(item.status)
+    })) };
+  }
   return {
     success: true,
     message: 'Catalog loaded',
@@ -69,6 +90,16 @@ export async function saveProductCatalogEntity(
   values: ProductCatalogInput,
   id?: number
 ): Promise<ProductCatalogResponse> {
+  if (isPosConfigured()) {
+    const list = kind === 'categories' && values.parent ? await getProductCatalog(kind) : null;
+    const parentId = list?.items.find((item) => item.name === values.parent)?.id;
+    const path = posCatalogUrl(kind) + (id ? `/${id}` : '');
+    await posRequest(path, { method: id ? 'PUT' : 'POST', body: JSON.stringify({
+      name: values.name, desc: values.description, status: values.status,
+      ...(kind === 'categories' ? { parent_id: parentId ?? null } : {})
+    }) });
+    return getProductCatalog(kind);
+  }
   const items = records(kind);
   if (id) {
     const index = items.findIndex((item) => item.id === id);
@@ -87,6 +118,10 @@ export async function deleteProductCatalogEntity(
   kind: ProductCatalogKind,
   id: number
 ): Promise<ProductCatalogResponse> {
+  if (isPosConfigured()) {
+    await posRequest(`${posCatalogUrl(kind)}/${id}`, { method: 'DELETE' });
+    return getProductCatalog(kind);
+  }
   const items = records(kind);
   const index = items.findIndex((item) => item.id === id);
   if (index !== -1) items.splice(index, 1);

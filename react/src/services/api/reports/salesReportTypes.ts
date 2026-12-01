@@ -1,4 +1,4 @@
-export type SalesReportWarehouse = 'central' | 'branch28May';
+export type SalesReportWarehouse = string;
 
 export interface SalesReportRecord {
   id: number;

@@ -129,6 +129,7 @@ function parseCsv(content: string): ProductMutationPayload[] {
         salePrice,
         purchasePrice: Number(row.purchasePrice || 0),
         stockQuantity: Number(row.stockQuantity || 0),
+        warehouseId: row.warehouseId ? Number(row.warehouseId) : undefined,
         packageCount: Number(row.packageCount || 1),
         muk: row.muk,
         sku: row.sku,

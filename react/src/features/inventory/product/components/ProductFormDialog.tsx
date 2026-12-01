@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
@@ -22,10 +22,15 @@ import {
   DialogHeader,
   DialogTitle
 } from '@shared/components/ui/Dialog';
-import { FieldGroup, FieldLegend, FieldSet } from '@shared/components/ui/Field';
+import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@shared/components/ui/Field';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@shared/components/ui/Select';
 import { ScrollArea } from '@shared/components/ui/ScrollArea';
 import { useAppForm } from '@shared/lib/form';
 import type { Product, ProductMutationPayload } from '@services/api/product/productTypes';
+import { getProductCatalog } from '@services/api/productCatalog/productCatalogApi';
+import { isPosConfigured } from '@services/api/pos/posClient';
+import { posCollection } from '@services/api/pos/posCollection';
+import { id, text } from '@services/api/pos/posPayload';
 import {
   createProductManagementSchema,
   type ProductManagementFormValues
@@ -58,7 +63,7 @@ function newValues(): ProductManagementFormValues {
     image: [],
     name: '',
     muk: '',
-    sku: `TECH-${suffix}`,
+    sku: isPosConfigured() ? '' : `TECH-${suffix}`,
     barcode: `179386${suffix}`,
     category: '',
     brand: '',
@@ -120,6 +125,11 @@ export function ProductFormDialog() {
   const saveStatus = useAppSelector(selectProductSaveStatus);
   const { t } = useI18n();
   const editing = product !== null;
+  const [categories, setCategories] = useState(productCategoryOptions);
+  const [brands, setBrands] = useState(brandOptions);
+  const [manufacturers, setManufacturers] = useState(manufacturerOptions);
+  const [warehouses, setWarehouses] = useState<Array<{ id: number; name: string }>>([]);
+  const [warehouseId, setWarehouseId] = useState(0);
   const form = useAppForm({
     defaultValues: newValues(),
     validators: { onSubmit: createProductManagementSchema(t) },
@@ -128,6 +138,7 @@ export function ProductFormDialog() {
       const { vatMode, ...productFields } = fields;
       const payload: ProductMutationPayload = {
         ...productFields,
+        warehouseId: warehouseId || undefined,
         vatIncluded: vatMode === 'included',
         price: fields.salePrice,
         imageName: image[0]?.name ?? product?.imageName ?? null
@@ -137,8 +148,8 @@ export function ProductFormDialog() {
         else await dispatch(createProduct(payload)).unwrap();
         toast.success(t(editing ? 'product.updated' : 'product.created'));
         form.reset();
-      } catch {
-        toast.error(t(editing ? 'product.updateError' : 'product.createError'));
+      } catch (error) {
+        toast.error(typeof error === 'string' ? error : error instanceof Error ? error.message : t(editing ? 'product.updateError' : 'product.createError'));
       }
     }
   });
@@ -148,9 +159,26 @@ export function ProductFormDialog() {
     form.reset(product ? productValues(product) : newValues());
   }, [form, open, product]);
 
+  useEffect(() => {
+    if (!open || !isPosConfigured()) return;
+    let active = true;
+    Promise.all([
+      getProductCatalog('categories'), getProductCatalog('brands'),
+      getProductCatalog('manufacturers'), posCollection('api/v100/admin/warehouses')
+    ]).then(([categoryData, brandData, manufacturerData, warehouseData]) => {
+      if (!active) return;
+      setCategories(categoryData.items.map(({ name }) => ({ value: name, label: name })));
+      setBrands(brandData.items.map(({ name }) => ({ value: name, label: name })));
+      setManufacturers(manufacturerData.items.map(({ name }) => ({ value: name, label: name })));
+      setWarehouses(warehouseData.map((item) => ({ id: id(item.id), name: text(item.name) })));
+    }).catch((error: unknown) => { if (active) toast.error(error instanceof Error ? error.message : String(error)); });
+    return () => { active = false; };
+  }, [open]);
+
   function close() {
     dispatch(closeProductForm());
     form.reset();
+    setWarehouseId(0);
   }
 
   return (
@@ -189,6 +217,7 @@ export function ProductFormDialog() {
                     children={(field) => (
                       <field.TextField
                         label={t('product.management.field.muk')}
+                        disabled={isPosConfigured()}
                         description={t('product.management.help.muk')}
                       />
                     )}
@@ -219,7 +248,7 @@ export function ProductFormDialog() {
                       <field.SelectField
                         label={t('product.field.category')}
                         required
-                        options={productCategoryOptions}
+                        options={categories}
                         placeholder={t('product.placeholder.category')}
                       />
                     )}
@@ -229,7 +258,7 @@ export function ProductFormDialog() {
                     children={(field) => (
                       <field.SelectField
                         label={t('product.management.field.brand')}
-                        options={brandOptions}
+                        options={brands}
                         placeholder={t('product.management.placeholder.brand')}
                       />
                     )}
@@ -239,7 +268,7 @@ export function ProductFormDialog() {
                     children={(field) => (
                       <field.SelectField
                         label={t('product.management.field.manufacturer')}
-                        options={manufacturerOptions}
+                        options={manufacturers}
                         placeholder={t('product.management.placeholder.manufacturer')}
                       />
                     )}
@@ -289,9 +318,19 @@ export function ProductFormDialog() {
                         label={t('product.management.field.stockQuantity')}
                         type='number'
                         min={0}
+                        disabled={editing && isPosConfigured()}
                       />
                     )}
                   />
+                  {isPosConfigured() && !editing ? (
+                    <Field>
+                      <FieldLabel>{t('sales.warehouse')}</FieldLabel>
+                      <Select value={warehouseId ? String(warehouseId) : ''} onValueChange={(value) => setWarehouseId(Number(value))}>
+                        <SelectTrigger className='w-full'><SelectValue>{warehouses.find((item) => item.id === warehouseId)?.name ?? t('sales.warehouse')}</SelectValue></SelectTrigger>
+                        <SelectContent><SelectGroup>{warehouses.map((item) => <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>)}</SelectGroup></SelectContent>
+                      </Select>
+                    </Field>
+                  ) : null}
                   <form.AppField
                     name='packageCount'
                     children={(field) => (

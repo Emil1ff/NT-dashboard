@@ -36,7 +36,7 @@ import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import type { ReportSuiteKind, ReportSuiteResponse } from '@services/api/reports/reportSuiteTypes';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
-type WarehouseFilter = 'all' | 'central' | 'default';
+type WarehouseFilter = string;
 type ReportRow = { id: number } & Record<string, string | number>;
 
 interface ReportColumnConfig {
@@ -172,6 +172,7 @@ export function ReportSuitePage({
 }) {
   const { locale, t } = useI18n();
   const config = configs[kind];
+  const warehouses = Array.from(new Set(data.items.map((item) => item.warehouse).filter((value): value is string => Boolean(value))));
   const [draftWarehouse, setDraftWarehouse] = useState<WarehouseFilter>('all');
   const [draftFrom, setDraftFrom] = useState('');
   const [draftTo, setDraftTo] = useState('');
@@ -208,7 +209,7 @@ export function ReportSuitePage({
           Object.entries(item.values).map(([key, value]) => [key, localizeValue(value, t)])
         ),
         ...(item.date ? { date: formatDate(item.date, locale) } : {}),
-        ...(item.warehouse ? { warehouse: t(`reportSuite.warehouse.${item.warehouse}`) } : {})
+        ...(item.warehouse ? { warehouse: warehouseLabel(item.warehouse, t) } : {})
       })),
     [filteredItems, locale, t]
   );
@@ -242,6 +243,7 @@ export function ReportSuitePage({
         {config.filters !== 'none' ? (
           <ReportFilters
             includeSearch={config.filters === 'defective'}
+            warehouses={warehouses}
             warehouse={draftWarehouse}
             from={draftFrom}
             to={draftTo}
@@ -313,6 +315,7 @@ export function ReportSuitePage({
 
 function ReportFilters({
   includeSearch,
+  warehouses,
   warehouse,
   from,
   to,
@@ -325,6 +328,7 @@ function ReportFilters({
   onReset
 }: {
   includeSearch: boolean;
+  warehouses: string[];
   warehouse: WarehouseFilter;
   from: string;
   to: string;
@@ -354,14 +358,13 @@ function ReportFilters({
               <SelectValue>
                 {warehouse === 'all'
                   ? t('reportSuite.warehouse.all')
-                  : t(`reportSuite.warehouse.${warehouse}`)}
+                  : warehouseLabel(warehouse, t)}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
                 <SelectItem value='all'>{t('reportSuite.warehouse.all')}</SelectItem>
-                <SelectItem value='central'>{t('reportSuite.warehouse.central')}</SelectItem>
-                <SelectItem value='default'>{t('reportSuite.warehouse.default')}</SelectItem>
+                {warehouses.map((name) => <SelectItem key={name} value={name}>{warehouseLabel(name, t)}</SelectItem>)}
               </SelectGroup>
             </SelectContent>
           </Select>
@@ -482,6 +485,12 @@ function ReportActions({
       />
     </DataTableActionGroup>
   );
+}
+
+function warehouseLabel(value: string, t: Translate): string {
+  return value === 'central' || value === 'default'
+    ? t(`reportSuite.warehouse.${value}`)
+    : value;
 }
 
 function localizeValue(value: string | number, t: Translate) {
