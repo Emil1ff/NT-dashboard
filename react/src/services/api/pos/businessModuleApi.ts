@@ -4,11 +4,14 @@ import { lastPage, record, rows, type PosRecord } from './posPayload';
 
 export interface BusinessModuleSource {
   path: string;
+  columns: readonly string[];
+  secondaryColumns?: readonly string[];
   key?: string;
   nested?: string;
   pageKey?: string;
-  editableFields?: string[];
+  editableFields?: readonly string[];
   dependency?: string;
+  filters?: readonly ('from_date' | 'to_date' | 'warehouse')[];
 }
 
 export interface BusinessModuleMetric {
@@ -22,6 +25,7 @@ export interface BusinessModuleQuery {
   secondaryPage: number;
   secondaryPerPage: number;
   refresh?: number;
+  filters?: Record<string, string | number | boolean | undefined>;
 }
 
 export interface BusinessModuleResult {
@@ -34,41 +38,128 @@ export interface BusinessModuleResult {
 }
 
 const sources: Record<string, BusinessModuleSource> = {
-  '/dashboard/accounting/cash-report': { path: 'cashbox/report/data', key: 'transactions' },
-  '/dashboard/accounting/all-sales': { path: 'cashbox/all-sales' },
+  '/dashboard/accounting/cash-report': {
+    path: 'cashbox/report/data',
+    key: 'transactions',
+    filters: ['from_date', 'to_date'],
+    columns: [
+      'date',
+      'type',
+      'reference',
+      'party',
+      'payment_types',
+      'cash_inflow',
+      'non_cash_inflow',
+      'non_cash_receivable_collections',
+      'recognized_revenue',
+      'cogs',
+      'gross_profit',
+      'net_profit',
+      'receivable_increase',
+      'context'
+    ]
+  },
+  '/dashboard/accounting/all-sales': {
+    path: 'cashbox/all-sales',
+    columns: ['date', 'reference', 'invoice_id', 'sale_type', 'sale_mode', 'total', 'payment_types']
+  },
   '/dashboard/accounting/receivables': {
     path: 'cashbox/receivables',
     key: 'invoice_receivables',
-    nested: 'data'
+    nested: 'data',
+    columns: [
+      'reference',
+      'invoice_id',
+      'customer_name',
+      'warehouse_name',
+      'date',
+      'total',
+      'total_paid',
+      'due_amount',
+      'status'
+    ],
+    secondaryColumns: [
+      'customer_name',
+      'customer_id',
+      'invoice_count',
+      'total',
+      'total_paid',
+      'due_amount'
+    ]
   },
-  '/dashboard/accounting/payables': { path: 'cashbox/payables', pageKey: 'cards' },
-  '/dashboard/accounting/add-expense': { path: 'expenses' },
-  '/dashboard/accounting/order-sales': { path: 'ordered-sale-drafts', key: 'data' },
-  '/dashboard/accounting/cash-transactions': { path: 'cash-operations' },
+  '/dashboard/accounting/payables': {
+    path: 'cashbox/payables',
+    pageKey: 'cards',
+    columns: ['id', 'type', 'customer_name', 'email', 'barcode', 'balance', 'status'],
+    secondaryColumns: [
+      'date',
+      'liability_type',
+      'direction',
+      'reference',
+      'customer_name',
+      'amount',
+      'balance_after',
+      'note'
+    ]
+  },
+  '/dashboard/accounting/add-expense': {
+    path: 'expenses',
+    columns: ['id', 'title', 'date', 'category', 'notes', 'total', 'expenseBy']
+  },
+  '/dashboard/accounting/order-sales': {
+    path: 'ordered-sale-drafts',
+    key: 'data',
+    columns: [
+      'id',
+      'version',
+      'updated_at',
+      'customer_name',
+      'warehouse_name',
+      'total',
+      'planned_payment'
+    ]
+  },
+  '/dashboard/accounting/cash-transactions': {
+    path: 'cash-operations',
+    columns: ['id', 'operation_date', 'direction', 'payment_type', 'amount', 'warehouse_id']
+  },
   '/dashboard/accounting/expense-categories': {
     path: 'expenses-categories',
+    columns: ['id', 'name', 'description', 'status'],
     editableFields: ['name', 'desc', 'status']
   },
-  '/dashboard/accounting/expenses': { path: 'expenses' },
+  '/dashboard/accounting/expenses': {
+    path: 'expenses',
+    columns: ['id', 'title', 'date', 'category', 'notes', 'total', 'expenseBy']
+  },
   '/dashboard/settings/countries': {
     path: 'countries',
+    columns: ['id', 'name', 'shortname', 'phonecode'],
     editableFields: ['name', 'shortname', 'phonecode']
   },
   '/dashboard/settings/cities': {
     path: 'cities',
+    columns: ['id', 'name', 'state_id', 'state', 'country_id', 'country'],
     editableFields: ['name', 'state_id'],
     dependency: 'states'
   },
   '/dashboard/settings/economic-zones': {
     path: 'states',
+    columns: ['id', 'name', 'country_id'],
     editableFields: ['name', 'country_id'],
     dependency: 'countries'
   },
-  '/dashboard/reports/expired-products': { path: 'expired-products-report' },
+  '/dashboard/reports/expired-products': {
+    path: 'expired-products-report',
+    columns: ['id', 'product', 'warehouse', 'batch', 'expiry_date', 'quantity'],
+    dependency: 'warehouses',
+    filters: ['from_date', 'to_date', 'warehouse']
+  },
   '/dashboard/settings/production-integration-logs': {
     path: 'production-dashboard/logs',
     key: 'data',
-    nested: 'items'
+    nested: 'items',
+    columns: ['id', 'direction', 'scope', 'status', 'status_code', 'occurred_at']
   }
 };
 
@@ -110,7 +201,7 @@ export async function loadBusinessModule(
 ): Promise<BusinessModuleResult> {
   const source = getBusinessModuleSource(route);
   if (!source) throw new Error(`Dashboard API source is not registered: ${route}`);
-  const parameters =
+  const parameters: Record<string, string | number | boolean | undefined> =
     source.path === 'cashbox/payables'
       ? {
           cards_page: query.page,
@@ -118,9 +209,15 @@ export async function loadBusinessModule(
           backorder_per_page: query.perPage,
           ledger_page: query.secondaryPage,
           ledger_per_page: query.secondaryPerPage,
-          refresh: query.refresh
+          refresh: query.refresh,
+          ...query.filters
         }
-      : { page: query.page, per_page: query.perPage, refresh: query.refresh };
+      : {
+          page: query.page,
+          per_page: query.perPage,
+          refresh: query.refresh,
+          ...query.filters
+        };
   const payload = await posRequest<unknown>(`api/v100/admin/${source.path}`, {
     query: parameters,
     preserveEnvelope: true

@@ -41,7 +41,7 @@ export function BusinessModulePage({
     <PageContainer
       pageTitle={localizedTitle}
       pageDescription={description ?? t('module.description', { section: localizedSection })}
-      pageHeaderAction={<Badge variant='secondary'>{t('common.preparing')}</Badge>}
+      pageHeaderAction={<Badge variant='secondary'>POS API</Badge>}
     >
       <Empty className='min-h-[420px] border'>
         <EmptyHeader>

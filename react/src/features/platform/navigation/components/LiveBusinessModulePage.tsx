@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { parseAsInteger, useQueryState } from 'nuqs';
+import { parseAsInteger, parseAsString, useQueryState } from 'nuqs';
 import PageContainer from '@core/layout/PageContainer';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
@@ -42,6 +42,14 @@ function display(value: unknown): string {
 
 function label(key: string): string {
   return key.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+const hiddenColumnKeys = new Set(['payload', 'metadata', 'meta', 'action', 'reload']);
+
+function tableColumnKeys(configured: readonly string[], values: PosRecord[]): string[] {
+  return Array.from(
+    new Set([...configured, ...values.flatMap((item) => Object.keys(item))])
+  ).filter((key) => !hiddenColumnKeys.has(key) && !key.startsWith('can_'));
 }
 
 interface LiveTableActions {
@@ -112,21 +120,50 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
   const [items, setItems] = useState<PosRecord[]>([]);
   const [metrics, setMetrics] = useState<BusinessModuleMetric[]>([]);
   const [secondaryItems, setSecondaryItems] = useState<PosRecord[]>([]);
-  const [page] = useQueryState('page', parseAsInteger.withDefault(1));
+  const [page, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
   const [perPage] = useQueryState('perPage', parseAsInteger.withDefault(10));
   const [secondaryPage] = useQueryState('secondaryPage', parseAsInteger.withDefault(1));
   const [secondaryPerPage] = useQueryState('secondaryPerPage', parseAsInteger.withDefault(10));
+  const [fromDate, setFromDate] = useQueryState('from_date', parseAsString.withDefault(''));
+  const [toDate, setToDate] = useQueryState('to_date', parseAsString.withDefault(''));
+  const [warehouse, setWarehouse] = useQueryState('warehouse', parseAsString.withDefault(''));
   const [pages, setPages] = useState(1);
   const [secondaryPages, setSecondaryPages] = useState(1);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [responseKey, setResponseKey] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [editing, setEditing] = useState<PosRecord | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<Record<string, string>>({});
   const [options, setOptions] = useState<PosRecord[]>([]);
+  const [optionsRoute, setOptionsRoute] = useState('');
   const [saving, setSaving] = useState(false);
   const fields = source?.editableFields;
+  const requestFromDate = source?.filters?.includes('from_date') ? fromDate : '';
+  const requestToDate = source?.filters?.includes('to_date') ? toDate : '';
+  const requestWarehouse = source?.filters?.includes('warehouse') ? warehouse : '';
+  const requestKey = JSON.stringify({
+    route,
+    page,
+    perPage,
+    secondaryPage,
+    secondaryPerPage,
+    refresh,
+    requestFromDate,
+    requestToDate,
+    requestWarehouse
+  });
+  const responseIsCurrent = responseKey === requestKey;
+  const loading = Boolean(source) && !responseIsCurrent;
+  const currentItems = responseIsCurrent ? items : [];
+  const currentMetrics = responseIsCurrent ? metrics : [];
+  const currentSecondaryItems = responseIsCurrent ? secondaryItems : [];
+  const currentError = source
+    ? responseIsCurrent
+      ? error
+      : ''
+    : t('module.sourceMissing', { route });
+  const currentOptions = optionsRoute === route ? options : [];
   const formApi = useAppForm({
     defaultValues: emptyLiveResource,
     validators: { onSubmit: liveResourceSchema },
@@ -135,49 +172,76 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
 
   useEffect(() => {
     if (!source?.dependency) return;
-    let active = true;
+    const controller = new AbortController();
     loadBusinessModuleOptions(route)
       .then((values) => {
-        if (active) setOptions(values);
+        if (controller.signal.aborted) return;
+        setOptions(values);
+        setOptionsRoute(route);
       })
       .catch(() => {
-        if (active) setOptions([]);
+        if (controller.signal.aborted) return;
+        setOptions([]);
+        setOptionsRoute(route);
       });
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [route, source?.dependency]);
 
   useEffect(() => {
     if (!source) return;
-    let active = true;
-    loadBusinessModule(route, { page, perPage, secondaryPage, secondaryPerPage, refresh })
+    const controller = new AbortController();
+    loadBusinessModule(route, {
+      page,
+      perPage,
+      secondaryPage,
+      secondaryPerPage,
+      refresh,
+      filters: {
+        from_date: requestFromDate || undefined,
+        to_date: requestToDate || undefined,
+        warehouse: requestWarehouse || undefined
+      }
+    })
       .then((result) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setItems(result.items);
         setMetrics(result.metrics);
         setSecondaryItems(result.secondaryItems);
         setPages(result.pages);
         setSecondaryPages(result.secondaryPages);
         setError('');
+        setResponseKey(requestKey);
       })
       .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        if (controller.signal.aborted) return;
+        setItems([]);
+        setMetrics([]);
+        setSecondaryItems([]);
+        setPages(1);
+        setSecondaryPages(1);
+        setError(reason instanceof Error ? reason.message : String(reason));
+        setResponseKey(requestKey);
       });
-    return () => {
-      active = false;
-    };
-  }, [route, source, page, perPage, secondaryPage, secondaryPerPage, refresh]);
+    return () => controller.abort();
+  }, [
+    route,
+    source,
+    page,
+    perPage,
+    secondaryPage,
+    secondaryPerPage,
+    refresh,
+    requestFromDate,
+    requestToDate,
+    requestWarehouse,
+    requestKey
+  ]);
 
-  const columnKeys = Array.from(new Set(items.flatMap((item) => Object.keys(item)))).filter(
-    (key) => !['payload', 'metadata', 'meta'].includes(key)
+  const columnKeys = tableColumnKeys(source?.columns ?? [], currentItems);
+  const secondaryColumnKeys = tableColumnKeys(
+    source?.secondaryColumns ?? [],
+    currentSecondaryItems
   );
-  const secondaryColumnKeys = Array.from(
-    new Set(secondaryItems.flatMap((item) => Object.keys(item)))
-  ).filter((key) => !['payload', 'metadata', 'meta'].includes(key));
 
   function openForm(item: PosRecord | null) {
     setEditing(item);
@@ -250,14 +314,83 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
             ) : null}
             <Button
               variant='outline'
+              disabled={!source || loading}
               onClick={() => {
-                setLoading(true);
                 setRefresh((value) => value + 1);
               }}
             >
               {t('management.action.refresh')}
             </Button>
           </div>
+          {source?.filters?.length ? (
+            <div
+              className='grid gap-3 rounded-md border bg-muted/20 p-4 sm:grid-cols-2 lg:grid-cols-4'
+              role='group'
+              aria-label={t('reportSuite.filter.title')}
+            >
+              {source.filters.includes('from_date') ? (
+                <label className='grid gap-1 text-sm'>
+                  <span>{t('reportSuite.filter.from')}</span>
+                  <Input
+                    type='date'
+                    value={fromDate}
+                    max={toDate || undefined}
+                    onChange={(event) => {
+                      void setPage(1);
+                      void setFromDate(event.target.value || null);
+                    }}
+                  />
+                </label>
+              ) : null}
+              {source.filters.includes('to_date') ? (
+                <label className='grid gap-1 text-sm'>
+                  <span>{t('reportSuite.filter.to')}</span>
+                  <Input
+                    type='date'
+                    value={toDate}
+                    min={fromDate || undefined}
+                    onChange={(event) => {
+                      void setPage(1);
+                      void setToDate(event.target.value || null);
+                    }}
+                  />
+                </label>
+              ) : null}
+              {source.filters.includes('warehouse') ? (
+                <label className='grid gap-1 text-sm'>
+                  <span>{t('reportSuite.filter.warehouse')}</span>
+                  <select
+                    className='h-9 rounded-md border bg-background px-3'
+                    value={warehouse}
+                    onChange={(event) => {
+                      void setPage(1);
+                      void setWarehouse(event.target.value || null);
+                    }}
+                  >
+                    <option value=''>{t('reportSuite.warehouse.all')}</option>
+                    {currentOptions.map((option) => (
+                      <option key={String(option.id)} value={String(option.id)}>
+                        {display(option.name)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <div className='flex items-end'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  disabled={!fromDate && !toDate && !warehouse}
+                  onClick={() => {
+                    void setPage(1);
+                    void Promise.all([setFromDate(null), setToDate(null), setWarehouse(null)]);
+                  }}
+                >
+                  {t('common.clear')}
+                </Button>
+              </div>
+            </div>
+          ) : null}
           {showForm && fields ? (
             <form
               onSubmit={(event) => {
@@ -281,7 +414,7 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
                       }}
                     >
                       <option value=''>—</option>
-                      {options.map((option) => (
+                      {currentOptions.map((option) => (
                         <option key={String(option.id)} value={String(option.id)}>
                           {display(option.name)}
                         </option>
@@ -327,15 +460,15 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
           {route === '/dashboard/accounting/cash-transactions' ? (
             <CashOperationCreator onCreated={() => setRefresh((value) => value + 1)} />
           ) : null}
-          {error ? (
+          {currentError ? (
             <p role='alert' className='text-sm text-destructive'>
-              {error}
+              {currentError}
             </p>
           ) : null}
           {loading ? <p className='text-sm text-muted-foreground'>{t('branch.loading')}</p> : null}
-          {!loading && !error && metrics.length > 0 ? (
+          {!loading && currentMetrics.length > 0 ? (
             <dl className='grid shrink-0 gap-3 sm:grid-cols-2 xl:grid-cols-4'>
-              {metrics.map((metric) => (
+              {currentMetrics.map((metric) => (
                 <div key={metric.label} className='rounded-lg border bg-muted/25 p-3'>
                   <dt className='text-xs font-medium text-muted-foreground'>
                     {label(metric.label)}
@@ -347,13 +480,13 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
               ))}
             </dl>
           ) : null}
-          {!loading && !error ? (
+          {!loading && source ? (
             <div className='flex min-h-0 flex-[2] flex-col'>
               <DataListTable<PosRecord>
                 ariaLabel={title}
                 fillRows
                 options={{
-                  data: items,
+                  data: currentItems,
                   columns: tableColumns,
                   mode: 'server',
                   pageCount: pages,
@@ -364,7 +497,7 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
               />
             </div>
           ) : null}
-          {!loading && !error && secondaryItems.length > 0 && source ? (
+          {!loading && source?.secondaryColumns?.length ? (
             <section
               className='flex min-h-72 flex-1 flex-col gap-2'
               aria-label={secondaryTitle(source.path)}
@@ -375,7 +508,7 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
                 options={
                   source.path === 'cashbox/payables'
                     ? {
-                        data: secondaryItems,
+                        data: currentSecondaryItems,
                         columns: secondaryColumns,
                         mode: 'server',
                         pageCount: secondaryPages,
@@ -392,7 +525,7 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
                         }
                       }
                     : {
-                        data: secondaryItems,
+                        data: currentSecondaryItems,
                         columns: secondaryColumns,
                         mode: 'client',
                         shallow: true,
