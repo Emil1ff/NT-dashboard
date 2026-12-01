@@ -1,6 +1,7 @@
 import type {
   PosProductionReport,
   ProfitLossReport,
+  ReportSuiteItem,
   ProductionReportItem,
   ProductionReportKind,
   ReportSuiteKind,
@@ -337,7 +338,7 @@ export async function getReportSuite(kind: ReportSuiteKind): Promise<ReportSuite
     }
     const route = kind === 'purchases' ? 'purchase-report' : 'payment-report';
     const payload = record(await posRequest<unknown>(`/api/v100/admin/${route}`, { query: { q: 'all-time' } }));
-    return { items: rows(payload).map((item, index) => {
+    return { items: rows(payload).map((item, index): ReportSuiteItem => {
       const warehouse = text(item.warehouse);
       if (kind === 'payments') return {
         id: index + 1, date: text(item.date).slice(0, 10), warehouse,

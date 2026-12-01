@@ -1030,6 +1030,11 @@
         "handler":  "Api\\v100\\Admin\\ExpensesController@index"
     },
     {
+        "method":  "GET",
+        "path":  "/api/v100/admin/expired-products-report",
+        "handler":  "Api\\v100\\Admin\\ReportController@expiredProducts"
+    },
+    {
         "method":  "POST",
         "path":  "/api/v100/admin/expenses",
         "handler":  "Api\\v100\\Admin\\ExpensesController@store"
@@ -1588,6 +1593,11 @@
         "method":  "GET",
         "path":  "/api/v100/admin/production-dashboard/devices",
         "handler":  "Api\\v100\\Admin\\ProductionDashboardController@devices"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/logs",
+        "handler":  "Api\\v100\\Admin\\ProductionDashboardController@logs"
     },
     {
         "method":  "GET",

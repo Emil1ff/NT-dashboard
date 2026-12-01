@@ -37,33 +37,26 @@ export function LoginExperience({ children }: { children: ReactNode }) {
     const finePointer = window.matchMedia('(pointer: fine)');
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } })
       .connection;
-    let disposed = false;
-    let loading = false;
-    let sceneEligible = false;
-    let inView = true;
-    let typing = false;
-    let idleId: number | undefined;
-    let timerId: number | undefined;
-    let activationTimerId: number | undefined;
-    let pointerFrame = 0;
-    let bounds = root.getBoundingClientRect();
-    let boundsScrollX = window.scrollX;
-    let boundsScrollY = window.scrollY;
-    let pointerX = 0;
-    let pointerY = 0;
+    const sceneState = {
+      disposed: false, started: false, eligible: false, inView: true, typing: false,
+      idleId: undefined as number | undefined, timerId: undefined as number | undefined,
+      activationTimerId: undefined as number | undefined, pointerFrame: 0,
+      bounds: root.getBoundingClientRect(), boundsScrollX: window.scrollX,
+      boundsScrollY: window.scrollY, pointerX: 0, pointerY: 0
+    };
 
     function shouldPause() {
-      return pausedRef.current || motion.matches || document.hidden || !inView || typing;
+      return pausedRef.current || motion.matches || document.hidden || !sceneState.inView || sceneState.typing;
     }
 
     async function loadScene() {
-      if (disposed || loading || !finePointer.matches || connection?.saveData || shouldPause()) {
+      if (sceneState.disposed || sceneState.started || !finePointer.matches || connection?.saveData || shouldPause()) {
         return;
       }
-      loading = true;
+      sceneState.started = true;
       try {
         const { createLoginWaveScene } = await import('@features/platform/auth/utils/createLoginWaveScene');
-        if (disposed) return;
+        if (sceneState.disposed) return;
         controllerRef.current = createLoginWaveScene(host!);
         controllerRef.current.setPaused(shouldPause());
       } catch {
@@ -73,56 +66,56 @@ export function LoginExperience({ children }: { children: ReactNode }) {
     }
 
     function sync() {
-      if (sceneEligible && !controllerRef.current && !loading) {
+      if (sceneState.eligible && !controllerRef.current && !sceneState.started) {
         if (typeof window.requestIdleCallback === 'function') {
-          if (idleId !== undefined) window.cancelIdleCallback(idleId);
-          idleId = window.requestIdleCallback(() => void loadScene(), { timeout: 3000 });
+          if (sceneState.idleId !== undefined) window.cancelIdleCallback(sceneState.idleId);
+          sceneState.idleId = window.requestIdleCallback(() => void loadScene(), { timeout: 3000 });
         } else {
-          if (timerId !== undefined) window.clearTimeout(timerId);
-          timerId = window.setTimeout(() => void loadScene(), 500);
+          if (sceneState.timerId !== undefined) window.clearTimeout(sceneState.timerId);
+          sceneState.timerId = window.setTimeout(() => void loadScene(), 500);
         }
       }
       controllerRef.current?.setPaused(shouldPause());
       if (shouldPause()) {
-        cancelAnimationFrame(pointerFrame);
-        pointerFrame = 0;
+        cancelAnimationFrame(sceneState.pointerFrame);
+        sceneState.pointerFrame = 0;
       }
     }
 
     function move(event: PointerEvent) {
       if (!finePointer.matches || shouldPause() || event.isPrimary === false) return;
-      pointerX = event.clientX + window.scrollX - boundsScrollX - bounds.left;
-      pointerY = event.clientY + window.scrollY - boundsScrollY - bounds.top;
-      if (pointerFrame) return;
-      pointerFrame = requestAnimationFrame(() => {
-        pointerFrame = 0;
-        if (disposed || shouldPause()) return;
+      sceneState.pointerX = event.clientX + window.scrollX - sceneState.boundsScrollX - sceneState.bounds.left;
+      sceneState.pointerY = event.clientY + window.scrollY - sceneState.boundsScrollY - sceneState.bounds.top;
+      if (sceneState.pointerFrame) return;
+      sceneState.pointerFrame = requestAnimationFrame(() => {
+        sceneState.pointerFrame = 0;
+        if (sceneState.disposed || shouldPause()) return;
         controllerRef.current?.setPointer(
-          Math.max(-1, Math.min(1, (pointerX / bounds.width) * 2 - 1)),
-          Math.max(-1, Math.min(1, (pointerY / bounds.height) * 2 - 1))
+          Math.max(-1, Math.min(1, (sceneState.pointerX / sceneState.bounds.width) * 2 - 1)),
+          Math.max(-1, Math.min(1, (sceneState.pointerY / sceneState.bounds.height) * 2 - 1))
         );
       });
     }
 
     function leave() {
-      cancelAnimationFrame(pointerFrame);
-      pointerFrame = 0;
+      cancelAnimationFrame(sceneState.pointerFrame);
+      sceneState.pointerFrame = 0;
       controllerRef.current?.setPointer(0, 0);
     }
 
     function focus(event: FocusEvent) {
-      typing = event.type === 'focusin' && event.target instanceof HTMLInputElement;
+      sceneState.typing = event.type === 'focusin' && event.target instanceof HTMLInputElement;
       sync();
     }
 
     const resize = new ResizeObserver(() => {
-      bounds = root.getBoundingClientRect();
-      boundsScrollX = window.scrollX;
-      boundsScrollY = window.scrollY;
+      sceneState.bounds = root.getBoundingClientRect();
+      sceneState.boundsScrollX = window.scrollX;
+      sceneState.boundsScrollY = window.scrollY;
     });
     resize.observe(root);
     const observer = new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting;
+      sceneState.inView = entry.isIntersecting;
       sync();
     });
     observer.observe(host);
@@ -135,8 +128,8 @@ export function LoginExperience({ children }: { children: ReactNode }) {
     syncRef.current = sync;
 
     function enableScene() {
-      activationTimerId = window.setTimeout(() => {
-        sceneEligible = true;
+      sceneState.activationTimerId = window.setTimeout(() => {
+        sceneState.eligible = true;
         sync();
       }, 2000);
     }
@@ -145,12 +138,12 @@ export function LoginExperience({ children }: { children: ReactNode }) {
     else window.addEventListener('load', enableScene, { once: true });
 
     return () => {
-      disposed = true;
+      sceneState.disposed = true;
       window.removeEventListener('load', enableScene);
-      if (idleId !== undefined) window.cancelIdleCallback(idleId);
-      if (timerId !== undefined) window.clearTimeout(timerId);
-      if (activationTimerId !== undefined) window.clearTimeout(activationTimerId);
-      cancelAnimationFrame(pointerFrame);
+      if (sceneState.idleId !== undefined) window.cancelIdleCallback(sceneState.idleId);
+      if (sceneState.timerId !== undefined) window.clearTimeout(sceneState.timerId);
+      if (sceneState.activationTimerId !== undefined) window.clearTimeout(sceneState.activationTimerId);
+      cancelAnimationFrame(sceneState.pointerFrame);
       root.removeEventListener('pointermove', move);
       root.removeEventListener('pointerleave', leave);
       root.removeEventListener('focusin', focus);

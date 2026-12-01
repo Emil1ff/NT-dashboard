@@ -48,7 +48,7 @@ export class PosApiError extends Error {
 
 export async function posRequest<T>(
   path: string,
-  options: RequestInit & { query?: Record<string, string | number | boolean | undefined> } = {}
+  options: RequestInit & { query?: Record<string, string | number | boolean | undefined>; preserveEnvelope?: boolean } = {}
 ): Promise<T> {
   if (!isPosConfigured()) throw new Error('POS API configuration is missing');
   const url = new URL(path.replace(/^\//, ''), `${baseUrl}/`);
@@ -63,14 +63,15 @@ export async function posRequest<T>(
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (branch) headers.set('X-Branch-Id', branch);
   if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
-  const response = await fetch(url, { ...options, headers });
+  const { query: _query, preserveEnvelope, ...requestOptions } = options;
+  const response = await fetch(url, { ...requestOptions, headers });
   const envelope = (await response.json()) as PosEnvelope<T>;
   if (!response.ok || envelope.status === false || envelope.success === false) {
     const validation = envelope.errors ?? (recordErrors(envelope.data) ?? undefined);
     const firstError = validation && Object.values(validation)[0]?.[0];
     throw new PosApiError(firstError ?? envelope.message ?? `POS API error ${response.status}`, response.status);
   }
-  return (envelope.data ?? envelope) as T;
+  return (preserveEnvelope ? envelope : envelope.data ?? envelope) as T;
 }
 
 function recordErrors(value: unknown): Record<string, string[]> | null {

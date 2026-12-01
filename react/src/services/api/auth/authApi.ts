@@ -5,9 +5,9 @@ import { id, rows, text } from '@services/api/pos/posPayload';
 
 export interface PosBranch { id: number; name: string }
 
-export async function getAvailableBranches(): Promise<PosBranch[]> {
+export async function getAvailableBranches(attempt = 0): Promise<PosBranch[]> {
   if (!isPosConfigured()) return [];
-  return rows(await posRequest<unknown>('api/v100/admin/available-branches'))
+  return rows(await posRequest<unknown>('api/v100/admin/available-branches', { query: { attempt } }))
     .map((item) => ({ id: id(item.id), name: text(item.name) }));
 }
 

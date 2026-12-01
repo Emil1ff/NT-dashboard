@@ -13,10 +13,9 @@ export function PosBranchGate({ children }: { children: ReactNode }) {
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    void retry;
     if (!isPosConfigured()) return;
     let active = true;
-    getAvailableBranches().then((items) => {
+    getAvailableBranches(retry).then((items) => {
       if (!active) return;
       setBranches(items);
       setError('');

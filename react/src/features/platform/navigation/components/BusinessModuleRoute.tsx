@@ -29,6 +29,7 @@ export function BusinessModuleRoute({ route }: BusinessModuleRouteProps) {
 
   return (
     <BusinessModulePage
+      route={route}
       title={entry.item.title}
       section={entry.parentTitle ?? entry.groupLabel}
       description={entry.item.description}

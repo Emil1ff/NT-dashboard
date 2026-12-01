@@ -4,6 +4,8 @@ import PageContainer from '@core/layout/PageContainer';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { Icons } from '@shared/components/Icons';
 import { Badge } from '@shared/components/ui/Badge';
+import { isPosConfigured } from '@services/api/pos/posClient';
+import { LiveBusinessModulePage } from './LiveBusinessModulePage';
 import {
   Empty,
   EmptyContent,
@@ -14,6 +16,7 @@ import {
 } from '@shared/components/ui/Empty';
 
 interface BusinessModulePageProps {
+  route: string;
   title: string;
   section: string;
   description?: string;
@@ -21,6 +24,7 @@ interface BusinessModulePageProps {
 }
 
 export function BusinessModulePage({
+  route,
   title,
   section,
   description,
@@ -30,6 +34,8 @@ export function BusinessModulePage({
   const { t, translateNavigation } = useI18n();
   const localizedTitle = translateNavigation(title);
   const localizedSection = translateNavigation(section);
+
+  if (isPosConfigured()) return <LiveBusinessModulePage route={route} title={localizedTitle} />;
 
   return (
     <PageContainer
