@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import {
@@ -31,6 +31,8 @@ import type {
   Customer,
   UpdateCustomerPayload
 } from '@services/api/customer/customerTypes';
+import { getCustomer } from '@services/api/customer/customerApi';
+import { isPosConfigured } from '@services/api/pos/posClient';
 import { createCustomerSchema, type CustomerFormValues } from '../schemas/customerSchema';
 
 const emptyAddress = {
@@ -59,6 +61,15 @@ const defaultValues: CustomerFormValues = {
   avatar: [],
   status: 'active'
 };
+
+function readAvatar(file: File, errorMessage: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => resolve(String(reader.result)), { once: true });
+    reader.addEventListener('error', () => reject(new Error(errorMessage)), { once: true });
+    reader.readAsDataURL(file);
+  });
+}
 
 function getCustomerFormValues(customer: Customer): CustomerFormValues {
   const billingSameAsAddress =
@@ -89,6 +100,7 @@ export function CustomerFormDialog() {
   const saveStatus = useAppSelector(selectCustomerSaveStatus);
   const { t } = useI18n();
   const isEditing = selectedCustomer !== null;
+  const [detailCustomer, setDetailCustomer] = useState<Customer | null>(null);
 
   const sourceOptions = [
     { value: 'recommendation', label: t('customer.source.recommendation') },
@@ -116,10 +128,18 @@ export function CustomerFormDialog() {
     onSubmit: async ({ value }) => {
       const { avatar, confirmPassword: _confirmPassword, password, ...customerValues } = value;
       try {
+        if (selectedCustomer && isPosConfigured() && detailCustomer?.id !== selectedCustomer.id) {
+          throw new Error('Customer details are not loaded yet');
+        }
+        const avatarDataUrl = avatar[0]
+          ? await readAvatar(avatar[0], t('upload.failed'))
+          : undefined;
         if (selectedCustomer) {
           const payload: UpdateCustomerPayload = {
             ...customerValues,
-            avatarName: avatar[0]?.name ?? selectedCustomer.avatarName,
+            avatarName:
+              avatar[0]?.name ?? detailCustomer?.avatarName ?? selectedCustomer.avatarName,
+            avatarDataUrl,
             ...(password && { password })
           };
           await dispatch(updateCustomer({ id: selectedCustomer.id, values: payload })).unwrap();
@@ -128,26 +148,68 @@ export function CustomerFormDialog() {
           const payload: CreateCustomerPayload = {
             ...customerValues,
             password,
-            avatarName: avatar[0]?.name ?? null
+            avatarName: avatar[0]?.name ?? null,
+            avatarDataUrl
           };
           await dispatch(createCustomer(payload)).unwrap();
           toast.success(t('customer.created'));
         }
         form.reset();
-      } catch {
-        toast.error(isEditing ? t('customer.updateError') : t('customer.createError'));
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : isEditing
+              ? t('customer.updateError')
+              : t('customer.createError')
+        );
       }
     }
   });
 
   useEffect(() => {
     if (!isOpen) return;
-    form.reset(selectedCustomer ? getCustomerFormValues(selectedCustomer) : defaultValues);
-  }, [form, isOpen, selectedCustomer]);
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) setDetailCustomer(null);
+    });
+
+    if (!selectedCustomer) {
+      form.reset(defaultValues);
+      return () => controller.abort();
+    }
+
+    if (!isPosConfigured()) {
+      form.reset(getCustomerFormValues(selectedCustomer));
+      return () => controller.abort();
+    }
+
+    form.reset(defaultValues);
+    void getCustomer(selectedCustomer.id)
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        if (!response.success || !response.customer) throw new Error(response.message);
+        setDetailCustomer(response.customer);
+        form.reset(getCustomerFormValues(response.customer));
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted)
+          toast.error(error instanceof Error ? error.message : t('customer.updateError'));
+      });
+
+    return () => controller.abort();
+  }, [form, isOpen, selectedCustomer, t]);
+
+  useEffect(() => {
+    if (isOpen) return;
+    const timeout = window.setTimeout(() => setDetailCustomer(null), 0);
+    return () => window.clearTimeout(timeout);
+  }, [isOpen]);
 
   function handleOpenChange(open: boolean) {
     if (open) return;
     dispatch(closeCustomerCreateDialog());
+    setDetailCustomer(null);
     form.reset();
   }
 
@@ -269,17 +331,19 @@ export function CustomerFormDialog() {
                         )}
                       />
                     </div>
-                    <form.AppField
-                      name='source'
-                      children={(field) => (
-                        <field.SelectField
-                          label={t('customer.field.source')}
-                          alignItemWithTrigger={false}
-                          options={sourceOptions}
-                          placeholder={t('customer.placeholder.select')}
-                        />
-                      )}
-                    />
+                    {!isPosConfigured() ? (
+                      <form.AppField
+                        name='source'
+                        children={(field) => (
+                          <field.SelectField
+                            label={t('customer.field.source')}
+                            alignItemWithTrigger={false}
+                            options={sourceOptions}
+                            placeholder={t('customer.placeholder.select')}
+                          />
+                        )}
+                      />
+                    ) : null}
                   </FieldGroup>
                 </FieldSet>
 
@@ -439,7 +503,7 @@ export function CustomerFormDialog() {
                           label={t('customer.field.avatar')}
                           description={t('customer.field.avatarDescription')}
                           maxFiles={1}
-                          maxSize={3 * 1024 * 1024}
+                          maxSize={300 * 1024}
                         />
                       )}
                     />
@@ -475,7 +539,14 @@ export function CustomerFormDialog() {
                 form='customer-create-form'
                 size='lg'
                 className='min-w-28'
-                disabled={saveStatus === 'loading'}
+                disabled={
+                  saveStatus === 'loading' ||
+                  Boolean(
+                    selectedCustomer &&
+                    isPosConfigured() &&
+                    detailCustomer?.id !== selectedCustomer.id
+                  )
+                }
               >
                 {isEditing ? t('customer.update') : t('customer.save')}
               </form.SubmitButton>

@@ -16,17 +16,16 @@ import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableCol
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger
-} from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
+import { SaleDetailAction } from './SaleDetailAction';
 import { createSale, getSaleOptions, getSales } from '@services/api/sales/salesApi';
 import { isPosConfigured } from '@services/api/pos/posClient';
-import type { SaleInput, SaleOptions, SaleRecord, SalesResponse } from '@services/api/sales/salesTypes';
+import type {
+  SaleInput,
+  SaleOptions,
+  SaleRecord,
+  SalesResponse
+} from '@services/api/sales/salesTypes';
 import { SalesCheckoutDialog } from './SalesCheckoutDialog';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
@@ -39,8 +38,12 @@ export function SalesPage({ data }: { data: SalesResponse }) {
 
   async function openCheckout() {
     if (isPosConfigured()) {
-      try { setSaleOptions(await getSaleOptions()); }
-      catch (error) { toast.error(error instanceof Error ? error.message : String(error)); return; }
+      try {
+        setSaleOptions(await getSaleOptions());
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : String(error));
+        return;
+      }
     }
     setCheckoutOpen(true);
   }
@@ -80,7 +83,12 @@ export function SalesPage({ data }: { data: SalesResponse }) {
         />
       </div>
       {checkoutOpen ? (
-        <SalesCheckoutDialog open={checkoutOpen} onOpenChange={setCheckoutOpen} onSave={save} options={saleOptions} />
+        <SalesCheckoutDialog
+          open={checkoutOpen}
+          onOpenChange={setCheckoutOpen}
+          onSave={save}
+          options={saleOptions}
+        />
       ) : null}
     </PageContainer>
   );
@@ -197,24 +205,7 @@ function DeliveryBadge({ status }: { status: SaleRecord['deliveryStatus'] }) {
 }
 
 function SaleRowActions({ item }: { item: SaleRecord }) {
-  const { t } = useI18n();
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger render={<Button variant='outline' size='icon' />}>
-        <span className='sr-only'>{t('customer.actions.openMenu')}</span>
-        <Icons.ellipsis />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
-        <DropdownMenuLabel>{t('customer.actions.title')}</DropdownMenuLabel>
-        <DropdownMenuItem
-          onClick={() => toast.info(t('sales.details', { invoice: item.invoiceNumber }))}
-        >
-          <Icons.eye />
-          {t('customer.actions.view')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  return <SaleDetailAction item={item} />;
 }
 
 interface SalesTableActionsProps {

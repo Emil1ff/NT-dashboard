@@ -15,8 +15,13 @@ export function createProductManagementSchema(t: Translate) {
     brand: z.string().trim(),
     manufacturer: z.string().trim(),
     model: z.string().trim(),
-    salesType: z.string().trim(),
+    salesType: z.enum(['piece', 'weight_unit', 'measurement_unit']),
     packageCount: z.number().min(1),
+    weight: z.number().min(0),
+    weightUnit: z.string().trim(),
+    dimensionLength: z.number().min(0),
+    dimensionWidth: z.number().min(0),
+    dimensionDepth: z.number().min(0),
     stockQuantity: z.number().min(0),
     measure: z.string().trim(),
     salePrice: z.number().min(0),
@@ -30,6 +35,7 @@ export function createProductManagementSchema(t: Translate) {
     availability: z.enum(['customer', 'warehouse', 'both']),
     installment: z.boolean(),
     variant: z.boolean(),
+    batch: z.boolean(),
     partial: z.boolean()
   });
 }

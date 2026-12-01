@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import PageContainer from '@core/layout/PageContainer';
@@ -33,7 +33,9 @@ import {
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
+import { isPosConfigured } from '@services/api/pos/posClient';
 import {
+  loadRoleRecords,
   readRoleRecords,
   removeRoleRecord,
   saveRoleRecord,
@@ -63,21 +65,55 @@ export function RolesPage() {
   const description = 'management.roles.description' as const;
   const actions: { create?: boolean; exports?: boolean; refresh?: boolean } = {};
   const { t } = useI18n();
-  const [records, setRecords] = useState(readRoleRecords);
+  const [records, setRecords] = useState(() => (isPosConfigured() ? [] : readRoleRecords()));
+  const [refreshing, setRefreshing] = useState(isPosConfigured);
   const [createOpen, setCreateOpen] = useState(false);
 
+  const load = useCallback(
+    async (notify = false) => {
+      await Promise.resolve();
+      setRefreshing(true);
+      try {
+        setRecords(await loadRoleRecords());
+        if (notify) toast.success(t('management.form.refreshed'));
+      } catch (error) {
+        toast.error(errorMessage(error));
+      } finally {
+        setRefreshing(false);
+      }
+    },
+    [t]
+  );
+
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Hydrate this client page from the configured API.
+    void load();
+  }, [load]);
+
   const save = useCallback(
-    (values: Omit<ManagementRecord, 'id'>, id?: string) => {
-      setRecords(saveRoleRecord(values, id));
-      toast.success(t(id ? 'management.form.updated' : 'management.form.saved'));
+    async (values: Omit<ManagementRecord, 'id'>, id?: string) => {
+      try {
+        await saveRoleRecord(values, id);
+        setRecords(await loadRoleRecords());
+        toast.success(t(id ? 'management.form.updated' : 'management.form.saved'));
+      } catch (error) {
+        toast.error(errorMessage(error));
+        throw error;
+      }
     },
     [t]
   );
 
   const remove = useCallback(
-    (id: string) => {
-      setRecords(removeRoleRecord(id));
-      toast.success(t('management.form.deleted'));
+    async (id: string) => {
+      try {
+        await removeRoleRecord(id);
+        setRecords(await loadRoleRecords());
+        toast.success(t('management.form.deleted'));
+      } catch (error) {
+        toast.error(errorMessage(error));
+        throw error;
+      }
     },
     [t]
   );
@@ -110,12 +146,9 @@ export function RolesPage() {
             showCreate: actions.create ?? true,
             showExports: actions.exports ?? true,
             showRefresh: actions.refresh ?? true,
-            refreshing: false,
+            refreshing,
             onCreate: () => setCreateOpen(true),
-            onRefresh: () => {
-              setRecords(readRoleRecords());
-              toast.success(t('management.form.refreshed'));
-            }
+            onRefresh: () => void load(true)
           }}
         />
       </div>
@@ -128,8 +161,8 @@ function getManagementColumns(
   t: Translate,
   config: ManagementColumn[],
   kind: ManagementRecordKind,
-  onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => void,
-  onDelete: (id: string) => void
+  onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => Promise<void>,
+  onDelete: (id: string) => Promise<void>
 ): ColumnDef<DataTableFeatures, ManagementRecord>[] {
   return [
     {
@@ -191,8 +224,8 @@ function getManagementColumns(
 interface ManagementRowActionsProps {
   kind: ManagementRecordKind;
   record: ManagementRecord;
-  onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => void;
-  onDelete: (id: string) => void;
+  onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
 }
 
 function ManagementRowActions({ kind, record, onSave, onDelete }: ManagementRowActionsProps) {
@@ -221,9 +254,14 @@ function ManagementRowActions({ kind, record, onSave, onDelete }: ManagementRowA
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               variant='destructive'
-              onClick={() => {
-                onDelete(record.id);
-                setDeleteOpen(false);
+              onClick={async (event) => {
+                event.preventDefault();
+                try {
+                  await onDelete(record.id);
+                  setDeleteOpen(false);
+                } catch {
+                  // The page reports the transport error and keeps confirmation open.
+                }
               }}
             >
               {t('customer.actions.delete')}
@@ -256,6 +294,10 @@ function ManagementRowActions({ kind, record, onSave, onDelete }: ManagementRowA
       </DropdownMenu>
     </>
   );
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Unexpected management API error';
 }
 
 interface ManagementTableActionsProps {

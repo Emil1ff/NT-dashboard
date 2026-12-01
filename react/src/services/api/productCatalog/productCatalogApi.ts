@@ -7,10 +7,12 @@ import type {
 } from './productCatalogTypes';
 import { isPosConfigured, posRequest } from '@services/api/pos/posClient';
 import { posCollection } from '@services/api/pos/posCollection';
-import { id as posId, record, status, text } from '@services/api/pos/posPayload';
+import { record, requiredId, requiredText, status, text } from '@services/api/pos/posPayload';
 
 const posCatalogPath: Record<ProductCatalogKind, string> = {
-  categories: 'categories', brands: 'brands', manufacturers: 'manufacturers'
+  categories: 'categories',
+  brands: 'brands',
+  manufacturers: 'manufacturers'
 };
 
 function posCatalogUrl(kind: ProductCatalogKind): string {
@@ -70,13 +72,29 @@ function records(kind: ProductCatalogKind) {
 export async function getProductCatalog(kind: ProductCatalogKind): Promise<ProductCatalogResponse> {
   if (isPosConfigured()) {
     const data = await posCollection(posCatalogUrl(kind));
-    const byId = new Map(data.map((item) => [posId(item.id), text(item.name)]));
-    return { success: true, message: 'Catalog loaded', items: data.map((item) => ({
-      id: posId(item.id), name: text(item.name),
-      parent: byId.get(posId(item.parent_id)) ?? text(record(item.parent).name),
-      description: text(item.desc), imageName: text(item.image_url ?? item.image) || null,
-      status: status(item.status)
-    })) };
+    const byId = new Map(
+      data.map((item) => [
+        requiredId(item.id, 'Product catalog option'),
+        requiredText(item.name, 'Product catalog option')
+      ])
+    );
+    return {
+      success: true,
+      message: 'Catalog loaded',
+      items: data.map((item) => {
+        const parentId = Number(item.parent_id);
+        return {
+          id: requiredId(item.id, 'Product catalog option'),
+          name: requiredText(item.name, 'Product catalog option'),
+          parent:
+            (parentId > 0 ? byId.get(requiredId(parentId, 'Product catalog parent')) : '') ??
+            text(record(item.parent).name),
+          description: text(item.desc),
+          imageName: text(item.image_url ?? item.image) || null,
+          status: status(item.status)
+        };
+      })
+    };
   }
   return {
     success: true,
@@ -94,10 +112,15 @@ export async function saveProductCatalogEntity(
     const list = kind === 'categories' && values.parent ? await getProductCatalog(kind) : null;
     const parentId = list?.items.find((item) => item.name === values.parent)?.id;
     const path = posCatalogUrl(kind) + (id ? `/${id}` : '');
-    await posRequest(path, { method: id ? 'PUT' : 'POST', body: JSON.stringify({
-      name: values.name, desc: values.description, status: values.status,
-      ...(kind === 'categories' ? { parent_id: parentId ?? null } : {})
-    }) });
+    await posRequest(path, {
+      method: id ? 'PUT' : 'POST',
+      body: JSON.stringify({
+        name: values.name,
+        desc: values.description,
+        status: values.status,
+        ...(kind === 'categories' ? { parent_id: parentId ?? null } : {})
+      })
+    });
     return getProductCatalog(kind);
   }
   const items = records(kind);

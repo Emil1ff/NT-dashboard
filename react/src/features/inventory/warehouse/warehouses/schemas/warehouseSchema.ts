@@ -14,7 +14,7 @@ export function createWarehouseSchema(t: Translate) {
     addressLine1: z.string().trim(),
     addressLine2: z.string().trim(),
     stores: z.string().trim(),
-    barcode: required.regex(/^\d{6,20}$/, t('warehouse.validation.barcode')),
+    barcode: required.regex(/^\d{6,13}$/, t('warehouse.validation.barcode')),
     priority: required.regex(/^\d+$/, t('warehouse.validation.priority')),
     isMain: z.boolean(),
     status: z.enum(['active', 'inactive'])

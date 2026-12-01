@@ -1,6 +1,7 @@
 'use client';
 
 import { Icons } from '@shared/components/Icons';
+import Link from 'next/link';
 
 import {
   Collapsible,
@@ -62,7 +63,10 @@ export function NavMain({
                     <SidebarMenuSubItem key={subItem.title}>
                       <SidebarMenuSubButton
                         render={
-                          <a href={subItem.url} aria-label={translateNavigation(subItem.title)} />
+                          <Link
+                            href={subItem.url}
+                            aria-label={translateNavigation(subItem.title)}
+                          />
                         }
                       >
                         <span>{translateNavigation(subItem.title)}</span>

@@ -18,12 +18,12 @@ export function createUserSchema(t: Translate, isEditing = false) {
       password: z
         .string()
         .refine(
-          (value) => (isEditing && !value) || value.length >= 6,
+          (value) => (isEditing && !value) || value.length >= 8,
           t('user.validation.passwordLength')
         ),
       confirmPassword: z.string(),
       role: z.string().min(1, t('user.validation.roleRequired')),
-      status: z.enum(['Active', 'Inactive'], {
+      status: z.enum(['active', 'inactive'], {
         error: t('customer.validation.required')
       }),
       avatar: z

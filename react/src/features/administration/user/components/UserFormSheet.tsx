@@ -80,7 +80,7 @@ function UserDialog({ user, open, onOpenChange }: Props) {
       password: '',
       confirmPassword: '',
       role: user?.role ?? '',
-      status: user?.status === 'Inactive' ? 'Inactive' : 'Active',
+      status: user?.status ?? 'active',
       avatar: [],
       bonusMethod: user?.bonusMethod ?? 'fixed',
       bonusPercent: user?.bonusPercent ?? 0,
@@ -218,8 +218,8 @@ function UserDialog({ user, open, onOpenChange }: Props) {
                       label={t('customer.field.status')}
                       required
                       options={[
-                        { value: 'Active', label: t('customer.status.active') },
-                        { value: 'Inactive', label: t('customer.status.inactive') }
+                        { value: 'active', label: t('customer.status.active') },
+                        { value: 'inactive', label: t('customer.status.inactive') }
                       ]}
                     />
                   )}

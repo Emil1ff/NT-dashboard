@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { Button } from '@shared/components/ui/Button';
 import {
@@ -14,76 +14,81 @@ import {
 import { FieldGroup, FieldLegend, FieldSet } from '@shared/components/ui/Field';
 import { ScrollArea } from '@shared/components/ui/ScrollArea';
 import { useAppForm } from '@shared/lib/form';
-import type { CouponInput } from '@services/api/marketing/coupons/couponTypes';
+import type { CouponInput, CouponRecord } from '@services/api/marketing/coupons/couponTypes';
 import { createCouponSchema, type CouponFormValues } from '../schemas/couponSchema';
 
 function generateCouponCode() {
   return `6000${String(Date.now()).slice(-15)}`;
 }
 
-function defaultValues(): CouponFormValues {
+function defaultValues(coupon?: CouponRecord | null): CouponFormValues {
   return {
-    title: '',
-    code: generateCouponCode(),
-    discountType: 'percent',
-    discount: 0,
-    startDate: new Date().toISOString().slice(0, 10),
-    endDate: '',
-    minimumPurchase: 0,
+    title: coupon?.title ?? '',
+    code: coupon?.code ?? generateCouponCode(),
+    discountType: coupon?.discountType ?? 'percent',
+    discount: coupon?.discount ?? 0,
+    startDate: coupon?.startDate ?? new Date().toISOString().slice(0, 10),
+    endDate: coupon?.endDate ?? '',
+    minimumPurchase: coupon?.minimumPurchase ?? 0,
     banner: [],
-    status: 'active'
+    status: coupon?.status ?? 'active'
   };
+}
+
+function readImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => resolve(String(reader.result ?? '')), { once: true });
+    reader.addEventListener('error', () => reject(reader.error), { once: true });
+    reader.readAsDataURL(file);
+  });
 }
 
 export function CouponFormDialog({
   open,
   onOpenChange,
-  onSave
+  onSave,
+  coupon
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (values: CouponInput, configureProducts: boolean) => Promise<void>;
+  onSave: (values: CouponInput) => Promise<void>;
+  coupon?: CouponRecord | null;
 }) {
   const { t } = useI18n();
-  const configureProductsRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const form = useAppForm({
-    defaultValues: defaultValues(),
+    defaultValues: defaultValues(coupon),
     validators: { onSubmit: createCouponSchema(t) },
     onSubmit: async ({ value }) => {
       setSaving(true);
       try {
-        await onSave(
-          {
-            title: value.title,
-            code: value.code,
-            discountType: value.discountType,
-            discount: value.discount,
-            startDate: value.startDate,
-            endDate: value.endDate,
-            minimumPurchase: value.minimumPurchase,
-            bannerName: value.banner[0]?.name ?? null,
-            status: value.status
-          },
-          configureProductsRef.current
-        );
+        const bannerDataUrl = value.banner[0] ? await readImage(value.banner[0]) : undefined;
+        await onSave({
+          title: value.title,
+          code: value.code,
+          discountType: value.discountType,
+          discount: value.discount,
+          startDate: value.startDate,
+          endDate: value.endDate,
+          minimumPurchase: value.minimumPurchase,
+          bannerName: value.banner[0]?.name ?? coupon?.bannerName ?? null,
+          bannerDataUrl,
+          status: value.status
+        });
       } finally {
-        configureProductsRef.current = false;
         setSaving(false);
       }
     }
   });
 
-  function submitForProducts() {
-    configureProductsRef.current = true;
-    void form.handleSubmit();
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-clip p-0 sm:max-w-4xl [&>[data-slot=dialog-close]]:size-8'>
         <DialogHeader className='border-b px-6 py-5 pr-12'>
-          <DialogTitle>{t('marketing.coupon.form.title')}</DialogTitle>
+          <DialogTitle>
+            {coupon ? t('marketing.coupon.title') : t('marketing.coupon.form.title')}
+          </DialogTitle>
           <DialogDescription>{t('marketing.coupon.form.description')}</DialogDescription>
         </DialogHeader>
         <ScrollArea className='min-h-0 flex-1 [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:w-3 [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:bg-muted/80 [&_[data-slot=scroll-area-thumb]]:bg-muted-foreground/55'>
@@ -93,7 +98,6 @@ export function CouponFormDialog({
             onSubmit={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              configureProductsRef.current = false;
               void form.handleSubmit();
             }}
           >
@@ -195,9 +199,6 @@ export function CouponFormDialog({
         <DialogFooter className='mx-0 mb-0 rounded-b-xl px-6 py-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300'>
           <Button type='button' variant='outline' onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
-          </Button>
-          <Button type='button' variant='secondary' disabled={saving} onClick={submitForProducts}>
-            {t('marketing.coupon.form.saveAndConfigure')}
           </Button>
           <form.AppForm>
             <form.SubmitButton form='coupon-form' disabled={saving}>

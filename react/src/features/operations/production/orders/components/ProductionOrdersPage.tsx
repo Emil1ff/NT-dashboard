@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import { useI18n } from '@core/i18n/I18nProvider';
 import PageContainer from '@core/layout/PageContainer';
+import { ApiRecordDetailDialog } from '@shared/components/ApiRecordDetailDialog';
 import { Icons } from '@shared/components/Icons';
 import { DataTableActionGroup } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
@@ -138,20 +139,24 @@ function StatusBadge({ status }: { status: ProductionOrder['status'] }) {
 
 function OrderRowActions({ item }: { item: ProductionOrder }) {
   const { t } = useI18n();
+  const [open, setOpen] = useState(false);
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger render={<Button variant='outline' size='icon' />}>
-        <span className='sr-only'>{t('customer.actions.openMenu')}</span>
-        <Icons.ellipsis className='size-4' />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
-        <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
-        <DropdownMenuItem onClick={() => toast.info(item.code)}>
-          <Icons.eye className='mr-2 size-4' />
-          {t('customer.actions.view')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger render={<Button variant='outline' size='icon' />}>
+          <span className='sr-only'>{t('customer.actions.openMenu')}</span>
+          <Icons.ellipsis className='size-4' />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end'>
+          <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
+          <DropdownMenuItem onClick={() => setOpen(true)}>
+            <Icons.eye className='mr-2 size-4' />
+            {t('customer.actions.view')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ApiRecordDetailDialog open={open} onOpenChange={setOpen} title={item.code} record={item} />
+    </>
   );
 }
 

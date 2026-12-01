@@ -16,14 +16,8 @@ import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableCol
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger
-} from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
+import { SalesReturnDetailAction } from '../../components/SalesReturnDetailAction';
 import { getSalesReturns } from '@services/api/salesReturn/salesReturnApi';
 import type {
   SalesReturnPageKind,
@@ -168,7 +162,7 @@ function getColumns(
     header: t('product.action.actions'),
     enableHiding: false,
     enableSorting: false,
-    cell: ({ row }) => <SalesReturnRowActions item={row.original} />
+    cell: ({ row }) => <SalesReturnRowActions item={row.original} kind={kind} />
   });
 
   return columns;
@@ -205,25 +199,14 @@ function DeliveryStatusBadge({ status }: { status: SalesReturnRecord['deliverySt
   );
 }
 
-function SalesReturnRowActions({ item }: { item: SalesReturnRecord }) {
-  const { t } = useI18n();
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger render={<Button variant='outline' size='icon' />}>
-        <span className='sr-only'>{t('customer.actions.openMenu')}</span>
-        <Icons.ellipsis className='size-4' />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
-        <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
-        <DropdownMenuItem
-          onClick={() => toast.info(t('salesReturns.details', { invoice: item.invoiceNumber }))}
-        >
-          <Icons.eye className='mr-2 size-4' />
-          {t('customer.actions.view')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+function SalesReturnRowActions({
+  item,
+  kind
+}: {
+  item: SalesReturnRecord;
+  kind: SalesReturnPageKind;
+}) {
+  return <SalesReturnDetailAction item={item} kind={kind} />;
 }
 
 interface SalesReturnTableActionsProps {

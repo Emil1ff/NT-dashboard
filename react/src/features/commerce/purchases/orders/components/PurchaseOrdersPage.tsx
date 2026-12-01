@@ -16,14 +16,8 @@ import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableCol
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger
-} from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
+import { PurchaseDetailAction } from '../../components/PurchaseDetailAction';
 import { getPurchases } from '@services/api/purchase/purchaseApi';
 import type {
   PurchasePageKind,
@@ -175,7 +169,7 @@ function getColumns(
     header: t('product.action.actions'),
     enableHiding: false,
     enableSorting: false,
-    cell: ({ row }) => <PurchaseRowActions item={row.original} />
+    cell: ({ row }) => <PurchaseRowActions item={row.original} kind={kind} />
   });
 
   return columns;
@@ -224,25 +218,8 @@ function PurchaseStatusBadge({ status }: { status?: PurchaseRecord['purchaseStat
   );
 }
 
-function PurchaseRowActions({ item }: { item: PurchaseRecord }) {
-  const { t } = useI18n();
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger render={<Button variant='outline' size='icon' />}>
-        <span className='sr-only'>{t('customer.actions.openMenu')}</span>
-        <Icons.ellipsis className='size-4' />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
-        <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
-        <DropdownMenuItem
-          onClick={() => toast.info(t('purchase.details', { number: item.purchaseNumber }))}
-        >
-          <Icons.eye className='mr-2 size-4' />
-          {t('customer.actions.view')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+function PurchaseRowActions({ item, kind }: { item: PurchaseRecord; kind: PurchasePageKind }) {
+  return <PurchaseDetailAction item={item} kind={kind} />;
 }
 
 interface PurchaseTableActionsProps {

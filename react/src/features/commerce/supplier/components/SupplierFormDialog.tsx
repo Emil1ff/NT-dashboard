@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
@@ -25,6 +25,8 @@ import { FieldGroup, FieldLegend, FieldSet } from '@shared/components/ui/Field';
 import { ScrollArea } from '@shared/components/ui/ScrollArea';
 import { useAppForm } from '@shared/lib/form';
 import type { Supplier, SupplierInput } from '@services/api/supplier/supplierTypes';
+import { getSupplier } from '@services/api/supplier/supplierApi';
+import { isPosConfigured } from '@services/api/pos/posClient';
 import { createSupplierSchema, type SupplierFormValues } from '../schemas/supplierSchema';
 
 const defaultValues: SupplierFormValues = {
@@ -44,6 +46,15 @@ const defaultValues: SupplierFormValues = {
   avatar: [],
   status: 'active'
 };
+
+function readAvatar(file: File, errorMessage: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => resolve(String(reader.result)), { once: true });
+    reader.addEventListener('error', () => reject(new Error(errorMessage)), { once: true });
+    reader.readAsDataURL(file);
+  });
+}
 
 function formValues(supplier: Supplier): SupplierFormValues {
   return {
@@ -72,6 +83,7 @@ export function SupplierFormDialog() {
   const saveStatus = useAppSelector(selectSupplierSaveStatus);
   const { t } = useI18n();
   const editing = supplier !== null;
+  const [detailSupplier, setDetailSupplier] = useState<Supplier | null>(null);
   const countryOptions = [
     { value: 'az', label: t('customer.country.az') },
     { value: 'tr', label: t('customer.country.tr') },
@@ -93,29 +105,73 @@ export function SupplierFormDialog() {
     validators: { onSubmit: createSupplierSchema(t) },
     onSubmit: async ({ value }) => {
       const { avatar, ...fields } = value;
-      const input: SupplierInput = {
-        ...fields,
-        avatarName: avatar[0]?.name ?? supplier?.avatarName ?? null
-      };
-
       try {
+        if (supplier && isPosConfigured() && detailSupplier?.id !== supplier.id)
+          throw new Error('Supplier details are not loaded yet');
+        const avatarDataUrl = avatar[0]
+          ? await readAvatar(avatar[0], t('upload.failed'))
+          : undefined;
+        const input: SupplierInput = {
+          ...fields,
+          avatarName: avatar[0]?.name ?? detailSupplier?.avatarName ?? supplier?.avatarName ?? null,
+          avatarDataUrl
+        };
         if (supplier) await dispatch(updateSupplier({ id: supplier.id, values: input })).unwrap();
         else await dispatch(createSupplier(input)).unwrap();
         toast.success(t(editing ? 'supplier.updated' : 'supplier.created'));
         form.reset();
-      } catch {
-        toast.error(t(editing ? 'supplier.updateError' : 'supplier.createError'));
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : t(editing ? 'supplier.updateError' : 'supplier.createError')
+        );
       }
     }
   });
 
   useEffect(() => {
     if (!open) return;
-    form.reset(supplier ? formValues(supplier) : defaultValues);
-  }, [form, open, supplier]);
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) setDetailSupplier(null);
+    });
+
+    if (!supplier) {
+      form.reset(defaultValues);
+      return () => controller.abort();
+    }
+
+    if (!isPosConfigured()) {
+      form.reset(formValues(supplier));
+      return () => controller.abort();
+    }
+
+    form.reset(defaultValues);
+    void getSupplier(supplier.id)
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        if (!response.success || !response.supplier) throw new Error(response.message);
+        setDetailSupplier(response.supplier);
+        form.reset(formValues(response.supplier));
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted)
+          toast.error(error instanceof Error ? error.message : t('supplier.updateError'));
+      });
+
+    return () => controller.abort();
+  }, [form, open, supplier, t]);
+
+  useEffect(() => {
+    if (open) return;
+    const timeout = window.setTimeout(() => setDetailSupplier(null), 0);
+    return () => window.clearTimeout(timeout);
+  }, [open]);
 
   function close() {
     dispatch(closeSupplierForm());
+    setDetailSupplier(null);
     form.reset();
   }
 
@@ -320,7 +376,14 @@ export function SupplierFormDialog() {
             {t('common.cancel')}
           </Button>
           <form.AppForm>
-            <form.SubmitButton form='supplier-form' size='lg' disabled={saveStatus === 'loading'}>
+            <form.SubmitButton
+              form='supplier-form'
+              size='lg'
+              disabled={
+                saveStatus === 'loading' ||
+                Boolean(supplier && isPosConfigured() && detailSupplier?.id !== supplier.id)
+              }
+            >
               {t('management.action.save')}
             </form.SubmitButton>
           </form.AppForm>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import PageContainer from '@core/layout/PageContainer';
@@ -34,10 +34,13 @@ import {
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
+import { isPosConfigured } from '@services/api/pos/posClient';
 import {
+  loadStoreManagementData,
   readStoreRecords,
   removeStoreRecord,
   saveStoreRecord,
+  type StoreFormOptions,
   type StoreRecord as ManagementRecord
 } from '../data/storeRecords';
 import { StoreFormDialog } from './StoreFormDialog';
@@ -81,28 +84,69 @@ export function StoresPage() {
   const description = 'management.stores.description' as const;
   const actions: { create?: boolean; exports?: boolean; refresh?: boolean } = { exports: false };
   const { t } = useI18n();
-  const [records, setRecords] = useState(readStoreRecords);
+  const [records, setRecords] = useState(() => (isPosConfigured() ? [] : readStoreRecords()));
+  const [formOptions, setFormOptions] = useState<StoreFormOptions>();
+  const [refreshing, setRefreshing] = useState(isPosConfigured);
   const [createOpen, setCreateOpen] = useState(false);
 
+  const load = useCallback(
+    async (notify = false) => {
+      await Promise.resolve();
+      setRefreshing(true);
+      try {
+        const data = await loadStoreManagementData();
+        setRecords(data.records);
+        setFormOptions(data.options);
+        if (notify) toast.success(t('management.form.refreshed'));
+      } catch (error) {
+        toast.error(errorMessage(error));
+      } finally {
+        setRefreshing(false);
+      }
+    },
+    [t]
+  );
+
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Hydrate this client page from the configured API.
+    void load();
+  }, [load]);
+
   const save = useCallback(
-    (values: Omit<ManagementRecord, 'id'>, id?: string) => {
-      setRecords(saveStoreRecord(values, id));
-      toast.success(t(id ? 'management.form.updated' : 'management.form.saved'));
+    async (values: Omit<ManagementRecord, 'id'>, id?: string) => {
+      try {
+        await saveStoreRecord(values, id);
+        const data = await loadStoreManagementData();
+        setRecords(data.records);
+        setFormOptions(data.options);
+        toast.success(t(id ? 'management.form.updated' : 'management.form.saved'));
+      } catch (error) {
+        toast.error(errorMessage(error));
+        throw error;
+      }
     },
     [t]
   );
 
   const remove = useCallback(
-    (id: string) => {
-      setRecords(removeStoreRecord(id));
-      toast.success(t('management.form.deleted'));
+    async (id: string) => {
+      try {
+        await removeStoreRecord(id);
+        const data = await loadStoreManagementData();
+        setRecords(data.records);
+        setFormOptions(data.options);
+        toast.success(t('management.form.deleted'));
+      } catch (error) {
+        toast.error(errorMessage(error));
+        throw error;
+      }
     },
     [t]
   );
 
   const columns = useMemo(
-    () => getManagementColumns(t, storeColumns, kind, save, remove),
-    [remove, save, t]
+    () => getManagementColumns(t, storeColumns, kind, formOptions, save, remove),
+    [formOptions, remove, save, t]
   );
   return (
     <PageContainer pageTitle={t(title)} pageDescription={t(description)} scrollMode='contained'>
@@ -128,16 +172,19 @@ export function StoresPage() {
             showCreate: actions.create ?? true,
             showExports: actions.exports ?? true,
             showRefresh: actions.refresh ?? true,
-            refreshing: false,
+            refreshing,
             onCreate: () => setCreateOpen(true),
-            onRefresh: () => {
-              setRecords(readStoreRecords());
-              toast.success(t('management.form.refreshed'));
-            }
+            onRefresh: () => void load(true)
           }}
         />
       </div>
-      <StoreFormDialog kind={kind} open={createOpen} onOpenChange={setCreateOpen} onSave={save} />
+      <StoreFormDialog
+        kind={kind}
+        open={createOpen}
+        storeOptions={formOptions}
+        onOpenChange={setCreateOpen}
+        onSave={save}
+      />
     </PageContainer>
   );
 }
@@ -146,8 +193,9 @@ function getManagementColumns(
   t: Translate,
   config: ManagementColumn[],
   kind: ManagementRecordKind,
-  onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => void,
-  onDelete: (id: string) => void
+  storeOptions: StoreFormOptions | undefined,
+  onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => Promise<void>,
+  onDelete: (id: string) => Promise<void>
 ): ColumnDef<DataTableFeatures, ManagementRecord>[] {
   return [
     {
@@ -198,6 +246,7 @@ function getManagementColumns(
         <ManagementRowActions
           kind={kind}
           record={row.original}
+          storeOptions={storeOptions}
           onSave={onSave}
           onDelete={onDelete}
         />
@@ -209,11 +258,18 @@ function getManagementColumns(
 interface ManagementRowActionsProps {
   kind: ManagementRecordKind;
   record: ManagementRecord;
-  onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => void;
-  onDelete: (id: string) => void;
+  storeOptions?: StoreFormOptions;
+  onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
 }
 
-function ManagementRowActions({ kind, record, onSave, onDelete }: ManagementRowActionsProps) {
+function ManagementRowActions({
+  kind,
+  record,
+  storeOptions,
+  onSave,
+  onDelete
+}: ManagementRowActionsProps) {
   const { t } = useI18n();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -223,6 +279,7 @@ function ManagementRowActions({ kind, record, onSave, onDelete }: ManagementRowA
       <StoreFormDialog
         kind={kind}
         record={record}
+        storeOptions={storeOptions}
         open={editOpen}
         onOpenChange={setEditOpen}
         onSave={onSave}
@@ -239,9 +296,14 @@ function ManagementRowActions({ kind, record, onSave, onDelete }: ManagementRowA
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               variant='destructive'
-              onClick={() => {
-                onDelete(record.id);
-                setDeleteOpen(false);
+              onClick={async (event) => {
+                event.preventDefault();
+                try {
+                  await onDelete(record.id);
+                  setDeleteOpen(false);
+                } catch {
+                  // The page reports the transport error and keeps confirmation open.
+                }
               }}
             >
               {t('customer.actions.delete')}
@@ -274,6 +336,10 @@ function ManagementRowActions({ kind, record, onSave, onDelete }: ManagementRowA
       </DropdownMenu>
     </>
   );
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Unexpected management API error';
 }
 
 interface ManagementTableActionsProps {

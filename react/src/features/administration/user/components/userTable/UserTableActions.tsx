@@ -39,7 +39,7 @@ const exportColumns: ExportColumn[] = [
 function getExportValue(user: User, column: ExportColumn, t: Translate): unknown {
   if (column.key === 'role') return getRoleLabel(user.role, t);
   if (column.key === 'status') {
-    return t(user.status === 'Active' ? 'customer.status.active' : 'customer.status.inactive');
+    return t(user.status === 'active' ? 'customer.status.active' : 'customer.status.inactive');
   }
   return user[column.key];
 }

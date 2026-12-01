@@ -15,6 +15,16 @@ import {
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@shared/components/ui/AlertDialog';
 import { Button } from '@shared/components/ui/Button';
 import {
   DropdownMenu,
@@ -24,13 +34,20 @@ import {
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import { createCoupon, getCoupons } from '@services/api/marketing/coupons/couponApi';
+import {
+  createCoupon,
+  deleteCoupon,
+  getCoupon,
+  getCoupons,
+  updateCoupon
+} from '@services/api/marketing/coupons/couponApi';
 import type {
   CouponInput,
   CouponRecord,
   CouponResponse
 } from '@services/api/marketing/coupons/couponTypes';
 import { CouponFormDialog } from './CouponFormDialog';
+import { CouponProductsDialog } from './CouponProductsDialog';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
@@ -38,19 +55,43 @@ export function CouponPage({ data }: { data: CouponResponse }) {
   const { t } = useI18n();
   const [items, setItems] = useState(data.items);
   const [formOpen, setFormOpen] = useState(false);
+  const [editingCoupon, setEditingCoupon] = useState<CouponRecord | null>(null);
+  const [productCoupon, setProductCoupon] = useState<CouponRecord | null>(null);
 
-  async function save(values: CouponInput, configureProducts: boolean) {
-    const response = await createCoupon(values);
+  async function save(values: CouponInput) {
+    const response = editingCoupon
+      ? await updateCoupon(editingCoupon.id, values)
+      : await createCoupon(values);
     setItems(response.items);
     setFormOpen(false);
-    toast.success(t('marketing.coupon.created'));
-    if (configureProducts) toast.info(t('marketing.coupon.configureProducts'));
+    setEditingCoupon(null);
+    toast.success(editingCoupon ? t('management.form.updated') : t('marketing.coupon.created'));
+  }
+
+  async function openDetails(item: CouponRecord) {
+    try {
+      setEditingCoupon(await getCoupon(item.id));
+      setFormOpen(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('product.loadError'));
+    }
   }
 
   async function refresh() {
     const response = await getCoupons();
     setItems(response.items);
     toast.success(t('marketing.refreshed'));
+  }
+
+  async function remove(item: CouponRecord) {
+    try {
+      const response = await deleteCoupon(item.id);
+      setItems(response.items);
+      toast.success(t('marketing.coupon.deleted'));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('marketing.coupon.deleteError'));
+      throw error;
+    }
   }
 
   return (
@@ -61,7 +102,7 @@ export function CouponPage({ data }: { data: CouponResponse }) {
           fillRows
           options={{
             data: items,
-            columns: getCouponColumns(t),
+            columns: getCouponColumns(t, openDetails, setProductCoupon, remove),
             mode: 'client',
             shallow: true,
             debounceMs: 300,
@@ -71,17 +112,45 @@ export function CouponPage({ data }: { data: CouponResponse }) {
             }
           }}
           actionComponent={CouponActions}
-          actionProps={{ onCreate: () => setFormOpen(true), onRefresh: refresh }}
+          actionProps={{
+            onCreate: () => {
+              setEditingCoupon(null);
+              setFormOpen(true);
+            },
+            onRefresh: refresh
+          }}
         />
       </div>
       {formOpen ? (
-        <CouponFormDialog open={formOpen} onOpenChange={setFormOpen} onSave={save} />
+        <CouponFormDialog
+          open={formOpen}
+          onOpenChange={(nextOpen) => {
+            setFormOpen(nextOpen);
+            if (!nextOpen) setEditingCoupon(null);
+          }}
+          onSave={save}
+          coupon={editingCoupon}
+        />
+      ) : null}
+      {productCoupon ? (
+        <CouponProductsDialog
+          coupon={productCoupon}
+          open
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) setProductCoupon(null);
+          }}
+        />
       ) : null}
     </PageContainer>
   );
 }
 
-function getCouponColumns(t: Translate): ColumnDef<DataTableFeatures, CouponRecord>[] {
+function getCouponColumns(
+  t: Translate,
+  onView: (item: CouponRecord) => void,
+  onProducts: (item: CouponRecord) => void,
+  onDelete: (item: CouponRecord) => Promise<void>
+): ColumnDef<DataTableFeatures, CouponRecord>[] {
   return [
     {
       accessorKey: 'id',
@@ -169,7 +238,14 @@ function getCouponColumns(t: Translate): ColumnDef<DataTableFeatures, CouponReco
       header: t('product.action.actions'),
       enableHiding: false,
       enableSorting: false,
-      cell: ({ row }) => <MarketingRowActions label={row.original.title} />
+      cell: ({ row }) => (
+        <MarketingRowActions
+          item={row.original}
+          onView={onView}
+          onProducts={onProducts}
+          onDelete={onDelete}
+        />
+      )
     }
   ];
 }
@@ -199,22 +275,70 @@ export function StatusBadge({ status }: { status: CouponRecord['status'] }) {
   );
 }
 
-export function MarketingRowActions({ label }: { label: string }) {
+function MarketingRowActions({
+  item,
+  onView,
+  onProducts,
+  onDelete
+}: {
+  item: CouponRecord;
+  onView: (item: CouponRecord) => void;
+  onProducts: (item: CouponRecord) => void;
+  onDelete: (item: CouponRecord) => Promise<void>;
+}) {
   const { t } = useI18n();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger render={<Button variant='outline' size='icon' />}>
-        <span className='sr-only'>{t('customer.actions.openMenu')}</span>
-        <Icons.ellipsis className='size-4' />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
-        <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
-        <DropdownMenuItem onClick={() => toast.info(t('marketing.details', { label }))}>
-          <Icons.eye className='mr-2 size-4' />
-          {t('customer.actions.view')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('management.delete.title')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('management.delete.description', { name: item.title })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant='destructive'
+              onClick={async (event) => {
+                event.preventDefault();
+                try {
+                  await onDelete(item);
+                  setDeleteOpen(false);
+                } catch {
+                  // The page reports the API error and leaves the confirmation open.
+                }
+              }}
+            >
+              {t('customer.actions.delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger render={<Button variant='outline' size='icon' />}>
+          <span className='sr-only'>{t('customer.actions.openMenu')}</span>
+          <Icons.ellipsis className='size-4' />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end'>
+          <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
+          <DropdownMenuItem onClick={() => onView(item)}>
+            <Icons.eye className='mr-2 size-4' />
+            {t('customer.actions.view')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onProducts(item)}>
+            <Icons.inventory className='mr-2 size-4' />
+            {t('marketing.coupon.products.title')}
+          </DropdownMenuItem>
+          <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
+            <Icons.trash className='mr-2 size-4' />
+            {t('customer.actions.delete')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }
 

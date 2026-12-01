@@ -13,10 +13,28 @@ export interface CouponRecord {
   status: CouponStatus;
 }
 
-export type CouponInput = Omit<CouponRecord, 'id'>;
+export type CouponInput = Omit<CouponRecord, 'id'> & { bannerDataUrl?: string };
 
 export interface CouponResponse {
   success: boolean;
   items: CouponRecord[];
   total: number;
+}
+
+export interface CouponProductAssignment {
+  id: number;
+  couponId: number;
+  productId: number;
+  productName: string;
+}
+
+export interface CouponProductOption {
+  id: number;
+  name: string;
+}
+
+export interface CouponProductDetails {
+  couponId: number;
+  assignments: CouponProductAssignment[];
+  products: CouponProductOption[];
 }

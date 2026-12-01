@@ -12,6 +12,7 @@ import type { Product } from '@services/api/product/productTypes';
 import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { CellAction } from './ProductActions';
+import { ProductStockPriceButton } from './ProductStockPriceDialog';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
@@ -162,15 +163,7 @@ export function getProductColumns(t: Translate): ColumnDef<DataTableFeatures, Pr
       id: 'stockPrice',
       header: t('product.management.field.stockPrice'),
       meta: { label: t('product.management.field.stockPrice') },
-      cell: () => (
-        <Button
-          variant='outline'
-          size='sm'
-          onClick={() => toast.info(t('product.management.stockPrice.info'))}
-        >
-          {t('product.management.field.stockPrice')}
-        </Button>
-      )
+      cell: ({ row }) => <ProductStockPriceButton product={row.original} />
     },
     {
       accessorKey: 'salePrice',

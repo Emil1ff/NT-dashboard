@@ -20,7 +20,16 @@ export function createSupplierSchema(t: Translate) {
     city: z.string().trim(),
     postalCode: z.string().trim(),
     shortAddress: z.string().trim().max(500),
-    avatar: z.array(z.custom<File>()).max(1),
+    avatar: z
+      .array(z.custom<File>())
+      .max(1, t('user.validation.avatar'))
+      .refine(
+        (files) =>
+          files.every(
+            (file) => file.size <= 300 * 1024 && ['image/png', 'image/jpeg'].includes(file.type)
+          ),
+        t('user.validation.avatar')
+      ),
     status: z.enum(['active', 'inactive'])
   });
 }

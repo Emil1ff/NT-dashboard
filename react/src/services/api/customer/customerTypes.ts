@@ -41,6 +41,7 @@ export interface CreateCustomerPayload {
   billingAddress: CustomerAddress;
   status: CustomerStatus;
   avatarName: string | null;
+  avatarDataUrl?: string;
 }
 
 export interface UpdateCustomerPayload extends Omit<CreateCustomerPayload, 'password'> {

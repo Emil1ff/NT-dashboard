@@ -146,6 +146,7 @@ function getLinkedColumns(t: Translate): ColumnDef<DataTableFeatures, LinkedRepo
       enableSorting: false,
       cell: ({ row }) => (
         <Button
+          nativeButton={false}
           size='sm'
           variant='outline'
           render={

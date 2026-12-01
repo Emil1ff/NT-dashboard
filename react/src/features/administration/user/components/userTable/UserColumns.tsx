@@ -82,9 +82,9 @@ export function getUserColumns(t: Translate): ColumnDef<DataTableFeatures, User>
         <DataTableColumnHeader column={column} label={t('customer.field.status')} />
       ),
       cell: ({ row }) => (
-        <Badge variant={row.original.status === 'Active' ? 'default' : 'secondary'}>
+        <Badge variant={row.original.status === 'active' ? 'default' : 'secondary'}>
           {t(
-            row.original.status === 'Active' ? 'customer.status.active' : 'customer.status.inactive'
+            row.original.status === 'active' ? 'customer.status.active' : 'customer.status.inactive'
           )}
         </Badge>
       ),
@@ -93,8 +93,8 @@ export function getUserColumns(t: Translate): ColumnDef<DataTableFeatures, User>
         label: t('customer.field.status'),
         variant: 'select',
         options: [
-          { label: t('customer.status.active'), value: 'Active' },
-          { label: t('customer.status.inactive'), value: 'Inactive' }
+          { label: t('customer.status.active'), value: 'active' },
+          { label: t('customer.status.inactive'), value: 'inactive' }
         ]
       }
     },

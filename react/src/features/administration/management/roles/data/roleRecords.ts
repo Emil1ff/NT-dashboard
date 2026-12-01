@@ -1,3 +1,10 @@
+import {
+  deleteManagementRole,
+  getManagementRoles,
+  saveManagementRole
+} from '@services/api/management/managementApi';
+import { isPosConfigured } from '@services/api/pos/posClient';
+
 export interface RoleRecord {
   id: string;
   [key: string]: string;
@@ -23,7 +30,7 @@ export function readRoleRecords(): RoleRecord[] {
   }
 }
 
-export function saveRoleRecord(record: Omit<RoleRecord, 'id'>, id?: string): RoleRecord[] {
+function saveLocalRoleRecord(record: Omit<RoleRecord, 'id'>, id?: string): RoleRecord[] {
   const records = readRoleRecords();
   const next = id
     ? records.map((current) => (current.id === id ? { id, ...record } : current))
@@ -32,10 +39,31 @@ export function saveRoleRecord(record: Omit<RoleRecord, 'id'>, id?: string): Rol
   return next;
 }
 
-export function removeRoleRecord(id: string): RoleRecord[] {
+function removeLocalRoleRecord(id: string): RoleRecord[] {
   const records = readRoleRecords().filter((record) => record.id !== id);
   writeRoleRecords(records);
   return records;
+}
+
+export async function loadRoleRecords(): Promise<RoleRecord[]> {
+  if (!isPosConfigured()) return readRoleRecords();
+  return getManagementRoles();
+}
+
+export async function saveRoleRecord(role: Omit<RoleRecord, 'id'>, roleId?: string): Promise<void> {
+  if (!isPosConfigured()) {
+    saveLocalRoleRecord(role, roleId);
+    return;
+  }
+  await saveManagementRole(role.name, roleId);
+}
+
+export async function removeRoleRecord(roleId: string): Promise<void> {
+  if (!isPosConfigured()) {
+    removeLocalRoleRecord(roleId);
+    return;
+  }
+  await deleteManagementRole(roleId);
 }
 
 function writeRoleRecords(records: RoleRecord[]) {

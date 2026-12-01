@@ -9,7 +9,7 @@ export function SalesRepresentativeFormDialog({
   open: boolean;
   record?: SalesRepresentativeRecord;
   onOpenChange: (open: boolean) => void;
-  onSave: (values: Omit<SalesRepresentativeRecord, 'id'>, id?: string) => void;
+  onSave: (values: Omit<SalesRepresentativeRecord, 'id'>, id?: string) => void | Promise<void>;
 }) {
   return (
     <ManagementFormDialog

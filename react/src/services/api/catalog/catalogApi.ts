@@ -9,10 +9,11 @@ import type {
 } from './catalogTypes';
 import { isPosConfigured, posRequest } from '@services/api/pos/posClient';
 import { posCollection } from '@services/api/pos/posCollection';
-import { id as posId, rows, status, text } from '@services/api/pos/posPayload';
+import { requiredId, requiredText, rows, status, text } from '@services/api/pos/posPayload';
 
 const unitPath: Record<CatalogUnitKind, string> = {
-  weight: 'weight-units', measurement: 'measurement-units'
+  weight: 'weight-units',
+  measurement: 'measurement-units'
 };
 
 function unitUrl(kind: CatalogUnitKind): string {
@@ -55,7 +56,13 @@ export async function getCatalogUnits(
 ): Promise<CatalogResponse<CatalogUnit>> {
   if (isPosConfigured()) {
     const data = await posCollection(unitUrl(kind));
-    return { success: true, items: data.map((item) => ({ id: posId(item.id), name: text(item.name) })) };
+    return {
+      success: true,
+      items: data.map((item) => ({
+        id: requiredId(item.id, 'Catalog unit'),
+        name: requiredText(item.name, 'Catalog unit')
+      }))
+    };
   }
   return { success: true, items: unitRecords(kind).map((item) => ({ ...item })) };
 }
@@ -67,7 +74,8 @@ export async function saveCatalogUnit(
 ): Promise<CatalogResponse<CatalogUnit>> {
   if (isPosConfigured()) {
     await posRequest(unitUrl(kind) + (id ? `/${id}` : ''), {
-      method: id ? 'PUT' : 'POST', body: JSON.stringify({ name: values.name })
+      method: id ? 'PUT' : 'POST',
+      body: JSON.stringify({ name: values.name })
     });
     return getCatalogUnits(kind);
   }
@@ -100,13 +108,20 @@ export async function deleteCatalogUnit(
 export async function getCatalogAttributes(): Promise<CatalogResponse<CatalogAttribute>> {
   if (isPosConfigured()) {
     const data = await posCollection('api/v100/admin/attributes');
-    return { success: true, items: data.map((item) => ({
-      id: posId(item.id), name: text(item.name), status: status(item.status),
-      elements: rows(item.item_data ?? item.attribute_items ?? item.items).map((element) => ({
-        id: text(element.id), name: text(element.name), color: text(element.color),
-        imageName: text(element.image ?? element.image_url) || null
+    return {
+      success: true,
+      items: data.map((item) => ({
+        id: requiredId(item.id, 'Catalog attribute'),
+        name: requiredText(item.name, 'Catalog attribute'),
+        status: status(item.status),
+        elements: rows(item.item_data ?? item.attribute_items ?? item.items).map((element) => ({
+          id: String(requiredId(element.id, 'Catalog attribute item')),
+          name: requiredText(element.name, 'Catalog attribute item'),
+          color: text(element.color),
+          imageName: text(element.image ?? element.image_url) || null
+        }))
       }))
-    })) };
+    };
   }
   return {
     success: true,
@@ -123,11 +138,16 @@ export async function saveCatalogAttribute(
 ): Promise<CatalogResponse<CatalogAttribute>> {
   if (isPosConfigured()) {
     await posRequest(`api/v100/admin/attributes${id ? `/${id}` : ''}`, {
-      method: id ? 'PUT' : 'POST', body: JSON.stringify({
-        name: values.name, status: values.status,
+      method: id ? 'PUT' : 'POST',
+      body: JSON.stringify({
+        name: values.name,
+        status: values.status,
         item_data: values.elements.map((item) => ({
-          ...(Number.isInteger(Number(item.id)) && Number(item.id) > 0 ? { id: Number(item.id) } : {}),
-          name: item.name, color: item.color || null
+          ...(Number.isInteger(Number(item.id)) && Number(item.id) > 0
+            ? { id: Number(item.id) }
+            : {}),
+          name: item.name,
+          color: item.color || null
         }))
       })
     });

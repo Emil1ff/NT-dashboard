@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import PageContainer from '@core/layout/PageContainer';
 import { useI18n } from '@core/i18n/I18nProvider';
@@ -17,6 +17,12 @@ import { Switch } from '@shared/components/ui/Switch';
 import { Textarea } from '@shared/components/ui/Textarea';
 import { useAppForm } from '@shared/lib/form';
 import { cn } from '@shared/lib/utils';
+import { isPosConfigured } from '@services/api/pos/posClient';
+import {
+  getSystemSettings,
+  updateSystemSettings,
+  type SystemSettingsResponse
+} from '@services/api/settings/settingsApi';
 import {
   createSettingsSourceSchema,
   type SettingsSourceFormValues
@@ -35,6 +41,7 @@ type FieldKind =
 
 interface SettingField {
   label: string;
+  settingKey?: string;
   kind?: FieldKind;
   hint?: string;
   placeholder?: string;
@@ -57,14 +64,18 @@ interface SettingSection {
 }
 
 const commonStoreFields: SettingField[] = [
-  { label: 'Mağazanın adı' },
-  { label: 'Brend şüarı və ya moto' },
-  { label: 'Mağazanın ünvanı' },
-  { label: 'Mağazanın telefonu' },
-  { label: 'Mağazanın saytı', kind: 'url' },
-  { label: 'Faktura alt mətni' },
-  { label: 'VÖEN' },
-  { label: 'Şərtlər və qaydalar', kind: 'textarea' }
+  { label: 'Mağazanın adı', settingKey: 'general.store_name' },
+  { label: 'Brend şüarı və ya moto', settingKey: 'general.brand_slogan' },
+  { label: 'Mağazanın ünvanı', settingKey: 'general.store_address' },
+  { label: 'Mağazanın telefonu', settingKey: 'general.store_mobile' },
+  { label: 'Mağazanın saytı', kind: 'url', settingKey: 'general.store_website' },
+  { label: 'Faktura alt mətni', settingKey: 'general.invoice_footer' },
+  { label: 'VÖEN', settingKey: 'general.tin' },
+  {
+    label: 'Şərtlər və qaydalar',
+    kind: 'textarea',
+    settingKey: 'general.terms_and_conditions'
+  }
 ];
 
 const sections: SettingSection[] = [
@@ -76,24 +87,71 @@ const sections: SettingSection[] = [
       {
         title: 'Sayt məlumatları',
         fields: [
-          { label: 'Sayt başlığı' },
+          { label: 'Sayt başlığı', settingKey: 'general.site_title' },
           {
             label: 'Saat qurşağı',
+            settingKey: 'general.timezone',
             kind: 'select',
             options: ['Asia/Baku', 'Asia/Dhaka', 'Europe/Istanbul', 'UTC']
           },
-          { label: 'Sayt loqosu', kind: 'file', hint: '105 × 30 px' },
-          { label: 'Faktura və qəbz loqosu', kind: 'file', hint: '105 × 30 px' },
-          { label: 'Favicon', kind: 'file', hint: '16 × 16 px' },
-          { label: 'Əsas rəng', kind: 'color', defaultValue: '#2aa9a4' },
-          { label: 'İkinci rəng', kind: 'color', defaultValue: '#292b5e' },
-          { label: 'Fərdi valyuta simvolu', placeholder: '₼' },
-          { label: 'Valyuta məzənnəsi', kind: 'number', defaultValue: '1' },
-          { label: 'Valyuta mübadiləsi mənbəyi', defaultValue: 'USD' },
-          { label: 'Standart vergi (%)', kind: 'number' },
-          { label: 'Şübhəli borc gün limiti', kind: 'number', defaultValue: '90' },
-          { label: 'Valyuta çevrilməsi API-dən', kind: 'switch' },
-          { label: 'Loqo fakturada və qəbzdə göstərilsin', kind: 'switch' }
+          {
+            label: 'Sayt loqosu',
+            kind: 'file',
+            hint: '105 × 30 px',
+            settingKey: 'general.site_logo'
+          },
+          {
+            label: 'Faktura və qəbz loqosu',
+            kind: 'file',
+            hint: '105 × 30 px',
+            settingKey: 'general.receipt_logo'
+          },
+          { label: 'Favicon', kind: 'file', hint: '16 × 16 px', settingKey: 'general.favicon' },
+          {
+            label: 'Əsas rəng',
+            kind: 'color',
+            defaultValue: '#2aa9a4',
+            settingKey: 'general.primary_color'
+          },
+          {
+            label: 'İkinci rəng',
+            kind: 'color',
+            defaultValue: '#292b5e',
+            settingKey: 'general.secondary_color'
+          },
+          {
+            label: 'Fərdi valyuta simvolu',
+            placeholder: '₼',
+            settingKey: 'general.currency_symbol'
+          },
+          {
+            label: 'Valyuta məzənnəsi',
+            kind: 'number',
+            defaultValue: '1',
+            settingKey: 'general.currency_exchange_rate'
+          },
+          {
+            label: 'Valyuta mübadiləsi mənbəyi',
+            defaultValue: 'USD',
+            settingKey: 'general.currency_exchange_from'
+          },
+          { label: 'Standart vergi (%)', kind: 'number', settingKey: 'general.default_tax' },
+          {
+            label: 'Şübhəli borc gün limiti',
+            kind: 'number',
+            defaultValue: '90',
+            settingKey: 'general.bad_debt_days'
+          },
+          {
+            label: 'Valyuta çevrilməsi API-dən',
+            kind: 'switch',
+            settingKey: 'general.currency_convert_form_api'
+          },
+          {
+            label: 'Loqo fakturada və qəbzdə göstərilsin',
+            kind: 'switch',
+            settingKey: 'general.is_logo_show_in_invoice'
+          }
         ]
       }
     ]
@@ -108,6 +166,7 @@ const sections: SettingSection[] = [
         fields: [
           {
             label: 'Gözləməyə alınmış söhbətin müddəti (dəqiqə)',
+            settingKey: 'pos_cart.cart_minutes',
             kind: 'number',
             defaultValue: '15',
             hint: 'Vaxt yalnız “Gözləməyə al” seçildikdə başlayır.',
@@ -125,19 +184,24 @@ const sections: SettingSection[] = [
       {
         title: 'Giriş məlumatları',
         fields: [
-          { label: 'Giriş arxa fonu', kind: 'file' },
-          { label: 'Giriş mesajı', kind: 'textarea' }
+          { label: 'Giriş arxa fonu', kind: 'file', settingKey: 'general.login_background' },
+          { label: 'Giriş mesajı', kind: 'textarea', settingKey: 'general.login_message_system' }
         ]
       },
       {
         title: 'Giriş slayderi (PC)',
-        fields: [1, 2, 3].map((number) => ({ label: `Slayder şəkli ${number}`, kind: 'file' }))
+        fields: [1, 2, 3].map((number) => ({
+          label: `Slayder şəkli ${number}`,
+          kind: 'file',
+          settingKey: `general.login_slider_image_${number}`
+        }))
       },
       {
         title: 'Giriş slayderi (mobil)',
         fields: [1, 2, 3].map((number) => ({
           label: `Mobil slayder şəkli ${number}`,
-          kind: 'file'
+          kind: 'file',
+          settingKey: `general.login_slider_image_m_${number}`
         }))
       }
     ]
@@ -150,14 +214,21 @@ const sections: SettingSection[] = [
       {
         title: 'PayPal',
         fields: [
-          { label: 'Baza URL', kind: 'url' },
-          { label: 'Müştəri ID' },
-          { label: 'Müştəri gizli açarı', kind: 'password' }
+          { label: 'Baza URL', kind: 'url', settingKey: 'paypal.paypal.baseUrl' },
+          { label: 'Müştəri ID', settingKey: 'paypal.paypal.clientId' },
+          {
+            label: 'Müştəri gizli açarı',
+            kind: 'password',
+            settingKey: 'paypal.paypal.secret'
+          }
         ]
       },
       {
         title: 'Stripe',
-        fields: [{ label: 'Açıq açar' }, { label: 'Gizli açar', kind: 'password' }]
+        fields: [
+          { label: 'Açıq açar', settingKey: 'stripe.stripe.public_key' },
+          { label: 'Gizli açar', kind: 'password', settingKey: 'stripe.stripe.secret_key' }
+        ]
       }
     ]
   },
@@ -169,13 +240,22 @@ const sections: SettingSection[] = [
       {
         title: 'SMTP bağlantısı',
         fields: [
-          { label: 'Host' },
-          { label: 'Port', kind: 'number' },
-          { label: 'Şifrələmə', kind: 'select', options: ['TLS', 'SSL', 'Yoxdur'] },
-          { label: 'İstifadəçi adı' },
-          { label: 'Şifrə', kind: 'password' },
-          { label: 'Göndərən ünvanı' },
-          { label: 'Göndərən adı' }
+          { label: 'Host', settingKey: 'mail.mail.mailers.smtp.host' },
+          { label: 'Port', kind: 'number', settingKey: 'mail.mail.mailers.smtp.port' },
+          {
+            label: 'Şifrələmə',
+            kind: 'select',
+            options: ['tls', 'ssl', ''],
+            settingKey: 'mail.mail.mailers.smtp.encryption'
+          },
+          { label: 'İstifadəçi adı', settingKey: 'mail.mail.mailers.smtp.username' },
+          {
+            label: 'Şifrə',
+            kind: 'password',
+            settingKey: 'mail.mail.mailers.smtp.password'
+          },
+          { label: 'Göndərən ünvanı', settingKey: 'mail.mail.from.address' },
+          { label: 'Göndərən adı', settingKey: 'mail.mail.from.name' }
         ]
       }
     ]
@@ -188,15 +268,15 @@ const sections: SettingSection[] = [
       {
         title: 'SKU tənzimləməsi',
         fields: [
-          { label: 'Avtomatik SKU', kind: 'switch' },
-          { label: 'SKU redaktə olunsun', kind: 'switch' },
-          { label: 'Prefiks' },
-          { label: 'Suffiks' }
+          { label: 'Avtomatik SKU', kind: 'switch', settingKey: 'product_setting.sku.auto' },
+          {
+            label: 'SKU redaktə olunsun',
+            kind: 'switch',
+            settingKey: 'product_setting.sku.editable'
+          },
+          { label: 'Prefiks', settingKey: 'product_setting.sku.prefix' },
+          { label: 'Suffiks', settingKey: 'product_setting.sku.suffix' }
         ]
-      },
-      {
-        title: 'Məhsul stoku xəbərdarlığı',
-        fields: [{ label: 'E-poçt alacaq rollar' }]
       }
     ]
   },
@@ -207,10 +287,7 @@ const sections: SettingSection[] = [
     groups: [
       {
         title: 'API bağlantısı',
-        fields: [
-          { label: 'API URL', kind: 'url' },
-          { label: 'API açarı', kind: 'password' }
-        ]
+        fields: [{ label: 'API açarı', kind: 'password', settingKey: 'api_key' }]
       }
     ]
   },
@@ -222,25 +299,66 @@ const sections: SettingSection[] = [
       {
         title: 'Bağlantı',
         fields: [
-          { label: 'İnteqrasiya aktivdir', kind: 'switch' },
-          { label: 'Production baza URL', kind: 'url' },
-          { label: 'Client ID' },
-          { label: 'Client secret', kind: 'password' },
-          { label: 'POS Production Client secret', kind: 'password' },
-          { label: 'POS Production Client ID' },
-          { label: 'POS API endpoint prefiksi' },
-          { label: 'Production → POS əlaqə prefiksi' }
+          {
+            label: 'İnteqrasiya aktivdir',
+            kind: 'switch',
+            settingKey: 'production_integration.enabled'
+          },
+          {
+            label: 'Production baza URL',
+            kind: 'url',
+            settingKey: 'production_integration.production_base_url'
+          },
+          { label: 'Client ID', settingKey: 'production_integration.client_id' },
+          {
+            label: 'Client secret',
+            kind: 'password',
+            settingKey: 'production_integration.client_secret'
+          },
+          {
+            label: 'POS Production Client secret',
+            kind: 'password',
+            settingKey: 'production_integration.outbound_client_secret'
+          },
+          {
+            label: 'POS Production Client ID',
+            settingKey: 'production_integration.outbound_client_id'
+          }
         ]
       },
       {
         title: 'Sinxronizasiya seçimləri',
         fields: [
-          { label: 'POS məhsulları yarat', kind: 'switch' },
-          { label: 'POS məhsul variantlarını yarat', kind: 'switch' },
-          { label: 'POS məhsul kateqoriyalarını yarat', kind: 'switch' },
-          { label: 'POS-da satışları göndər', kind: 'switch' },
-          { label: 'Production anbarlarını POS-a aç', kind: 'switch' },
-          { label: 'POS-dan stok transferlərini göstər', kind: 'switch' }
+          {
+            label: 'POS məhsulları yarat',
+            kind: 'switch',
+            settingKey: 'production_integration.scopes:products.create'
+          },
+          {
+            label: 'POS məhsul variantlarını yarat',
+            kind: 'switch',
+            settingKey: 'production_integration.scopes:product_variants.create'
+          },
+          {
+            label: 'POS məhsul kateqoriyalarını yarat',
+            kind: 'switch',
+            settingKey: 'production_integration.scopes:product_categories.create'
+          },
+          {
+            label: 'POS-da satışları göndər',
+            kind: 'switch',
+            settingKey: 'production_integration.scopes:production_orders.sync'
+          },
+          {
+            label: 'Production anbarlarını POS-a aç',
+            kind: 'switch',
+            settingKey: 'production_integration.scopes:warehouses.sync'
+          },
+          {
+            label: 'POS-dan stok transferlərini göstər',
+            kind: 'switch',
+            settingKey: 'production_integration.scopes:stock_transfers.create'
+          }
         ]
       }
     ]
@@ -253,12 +371,36 @@ const sections: SettingSection[] = [
       {
         title: 'Bildirişlər',
         fields: [
-          { label: 'Faktura yaradıldı — sistem', kind: 'switch' },
-          { label: 'Faktura yaradıldı — e-poçt', kind: 'switch' },
-          { label: 'Faktura qaytarma — sistem', kind: 'switch' },
-          { label: 'Faktura qaytarma — e-poçt', kind: 'switch' },
-          { label: 'Stok xəbərdarlığı — sistem', kind: 'switch' },
-          { label: 'Stok xəbərdarlığı — e-poçt', kind: 'switch' }
+          {
+            label: 'Faktura yaradıldı — sistem',
+            kind: 'switch',
+            settingKey: 'notification.is_invoice_notification'
+          },
+          {
+            label: 'Faktura yaradıldı — e-poçt',
+            kind: 'switch',
+            settingKey: 'notification.is_invoice_email'
+          },
+          {
+            label: 'Faktura qaytarma — sistem',
+            kind: 'switch',
+            settingKey: 'notification.is_invoice_return_notification'
+          },
+          {
+            label: 'Faktura qaytarma — e-poçt',
+            kind: 'switch',
+            settingKey: 'notification.is_invoice_return_email'
+          },
+          {
+            label: 'Stok xəbərdarlığı — sistem',
+            kind: 'switch',
+            settingKey: 'notification.alert_quantity_notification'
+          },
+          {
+            label: 'Stok xəbərdarlığı — e-poçt',
+            kind: 'switch',
+            settingKey: 'notification.alert_quantity_email'
+          }
         ]
       }
     ]
@@ -271,10 +413,14 @@ const sections: SettingSection[] = [
       {
         title: 'Pusher',
         fields: [
-          { label: 'Pusher App ID' },
-          { label: 'Pusher App açarı' },
-          { label: 'Pusher App gizli açarı', kind: 'password' },
-          { label: 'Pusher App klasteri' }
+          { label: 'Pusher App ID', settingKey: 'pusher.app_id' },
+          { label: 'Pusher App açarı', settingKey: 'pusher.app_key' },
+          {
+            label: 'Pusher App gizli açarı',
+            kind: 'password',
+            settingKey: 'pusher.app_secret'
+          },
+          { label: 'Pusher App klasteri', settingKey: 'pusher.app_cluster' }
         ]
       }
     ]
@@ -287,8 +433,18 @@ const sections: SettingSection[] = [
       {
         title: 'Rəqəm formatı',
         fields: [
-          { label: 'Onluq ayırıcı', kind: 'select', options: [',', '.'] },
-          { label: 'Onluq sayların sayı', kind: 'number', defaultValue: '2' }
+          {
+            label: 'Onluq ayırıcı',
+            kind: 'select',
+            options: [',', '.'],
+            settingKey: 'formating.decimal_separator'
+          },
+          {
+            label: 'Onluq sayların sayı',
+            kind: 'number',
+            defaultValue: '2',
+            settingKey: 'formating.no_of_decimals'
+          }
         ]
       }
     ]
@@ -311,6 +467,90 @@ const sections: SettingSection[] = [
 ];
 
 const sectionIds = sections.map((section) => section.id);
+type SettingValue = string | boolean | File;
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function isEnabled(value: unknown): boolean {
+  return value === true || ['1', 'yes', 'on', 'true'].includes(String(value).toLowerCase());
+}
+
+function readSetting(
+  response: SystemSettingsResponse,
+  field: SettingField
+): SettingValue | undefined {
+  const key = field.settingKey;
+  if (!key || field.kind === 'password' || field.kind === 'file') return undefined;
+  const separator = key.indexOf('.');
+  const group = separator === -1 ? '' : key.slice(0, separator);
+  const child = separator === -1 ? key : key.slice(separator + 1);
+  const groupValue = group ? asRecord(response.settings[group]) : response.settings;
+  if (child.startsWith('scopes:')) {
+    const scope = child.slice('scopes:'.length);
+    const scopes = Array.isArray(groupValue.scopes) ? groupValue.scopes.map(String) : [];
+    return scopes.includes(scope);
+  }
+  const value = groupValue[child];
+  if (field.kind === 'switch') return isEnabled(value);
+  return value === null || value === undefined ? undefined : String(value);
+}
+
+function settingsPayload(
+  values: Record<string, SettingValue>,
+  dirty: ReadonlySet<string>,
+  response: SystemSettingsResponse | null
+): Record<string, unknown> {
+  const payload: Record<string, unknown> = {};
+  const scopeChanges = new Map<string, boolean>();
+  for (const key of dirty) {
+    const value = values[key];
+    const separator = key.indexOf('.');
+    const group = separator === -1 ? '' : key.slice(0, separator);
+    const child = separator === -1 ? key : key.slice(separator + 1);
+    if (child.startsWith('scopes:')) {
+      scopeChanges.set(child.slice('scopes:'.length), value === true);
+      continue;
+    }
+    const normalized = typeof value === 'boolean' ? (value ? 'yes' : 'no') : value;
+    if (!group) payload[child] = normalized;
+    else {
+      const target = asRecord(payload[group]);
+      target[child] = normalized;
+      payload[group] = target;
+    }
+  }
+  if (scopeChanges.size > 0) {
+    const existing = asRecord(response?.settings.production_integration).scopes;
+    const scopes = new Set(Array.isArray(existing) ? existing.map(String) : []);
+    for (const [scope, enabled] of scopeChanges) {
+      if (enabled) scopes.add(scope);
+      else scopes.delete(scope);
+    }
+    const target = asRecord(payload.production_integration);
+    target.scopes = [...scopes];
+    payload.production_integration = target;
+  }
+  return payload;
+}
+
+const settingsFields = [
+  ...commonStoreFields,
+  ...sections.flatMap((section) => section.groups.flatMap((group) => group.fields))
+];
+
+function hydratedValues(response: SystemSettingsResponse): Record<string, SettingValue> {
+  return Object.fromEntries(
+    settingsFields.flatMap((field) => {
+      if (!field.settingKey) return [];
+      const value = readSetting(response, field);
+      return value === undefined ? [] : [[field.settingKey, value]];
+    })
+  );
+}
 
 function FieldControl({
   field,
@@ -320,8 +560,8 @@ function FieldControl({
 }: {
   field: SettingField;
   id: string;
-  value: string | boolean | undefined;
-  onChange: (value: string | boolean) => void;
+  value: SettingValue | undefined;
+  onChange: (value: SettingValue) => void;
 }) {
   if (field.kind === 'switch') {
     return (
@@ -360,7 +600,16 @@ function FieldControl({
           ))}
         </select>
       ) : field.kind === 'file' ? (
-        <Input id={id} type='file' accept='image/*' className='h-auto py-1.5' />
+        <Input
+          id={id}
+          type='file'
+          accept='image/*'
+          className='h-auto py-1.5'
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) onChange(file);
+          }}
+        />
       ) : field.kind === 'color' ? (
         <Input
           id={id}
@@ -462,8 +711,15 @@ export function OtherSettings() {
     'section',
     parseAsStringLiteral(sectionIds).withDefault('general')
   );
-  const [values, setValues] = useState<Record<string, string | boolean>>({});
+  const [values, setValues] = useState<Record<string, SettingValue>>({});
   const [sources, setSources] = useState<Record<string, string[]>>({});
+  const [newSources, setNewSources] = useState<Record<string, string[]>>({});
+  const [remote, setRemote] = useState<SystemSettingsResponse | null>(null);
+  const [dirtyKeys, setDirtyKeys] = useState<Set<string>>(new Set());
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
   const activeSection = sections.find((section) => section.id === sectionId) ?? sections[0];
   const groups: SettingGroup[] = [
     ...(activeSection.id === 'general'
@@ -475,8 +731,75 @@ export function OtherSettings() {
       : [])
   ];
 
-  function updateValue(key: string, value: string | boolean) {
+  const canSave = useMemo(
+    () => dirtyKeys.size > 0 || Object.values(newSources).some((items) => items.length > 0),
+    [dirtyKeys, newSources]
+  );
+
+  useEffect(() => {
+    let active = true;
+    getSystemSettings()
+      .then((response) => {
+        if (!active) return;
+        setRemote(response);
+        setValues(hydratedValues(response));
+        setSources({
+          'Sosial şəbəkələr': response.socialNetworks.map((item) => item.name),
+          'Partnyor mağazalar': response.partnerStores.map((item) => item.name)
+        });
+        setError('');
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(reason instanceof Error ? reason.message : String(reason));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function updateValue(key: string, value: SettingValue) {
     setValues((current) => ({ ...current, [key]: value }));
+    setDirtyKeys((current) => new Set(current).add(key));
+    setSaved(false);
+  }
+
+  async function saveSettings() {
+    setSaving(true);
+    setSaved(false);
+    try {
+      const payload = settingsPayload(values, dirtyKeys, remote);
+      const social = newSources['Sosial şəbəkələr'] ?? [];
+      const partners = newSources['Partnyor mağazalar'] ?? [];
+      if (social.length > 0) {
+        payload.customer_acquisition_social_networks = {
+          new: social.map((name, index) => ({ name, status: 'active', sort_order: index }))
+        };
+      }
+      if (partners.length > 0) {
+        payload.customer_acquisition_partner_stores = {
+          new: partners.map((name, index) => ({ name, status: 'active', sort_order: index }))
+        };
+      }
+      await updateSystemSettings(payload, remote?.snapshot);
+      const response = await getSystemSettings();
+      setRemote(response);
+      setValues(hydratedValues(response));
+      setSources({
+        'Sosial şəbəkələr': response.socialNetworks.map((item) => item.name),
+        'Partnyor mağazalar': response.partnerStores.map((item) => item.name)
+      });
+      setDirtyKeys(new Set());
+      setNewSources({});
+      setError('');
+      setSaved(true);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -505,22 +828,47 @@ export function OtherSettings() {
         </nav>
 
         <div className='grid min-w-0 content-start gap-5'>
-          <div>
-            <h2 className='text-xl font-semibold'>{activeSection.title}</h2>
-            <p className='text-muted-foreground mt-1 text-sm'>{activeSection.description}</p>
+          <div className='flex flex-wrap items-start justify-between gap-3'>
+            <div>
+              <h2 className='text-xl font-semibold'>{activeSection.title}</h2>
+              <p className='text-muted-foreground mt-1 text-sm'>{activeSection.description}</p>
+            </div>
+            <Button disabled={loading || saving || !canSave} onClick={() => void saveSettings()}>
+              {saving ? 'Yadda saxlanılır…' : 'Yadda saxla'}
+            </Button>
           </div>
+          {isPosConfigured() ? null : (
+            <p className='text-muted-foreground text-sm'>
+              POS API sazlanmadığı üçün lokal rejim aktivdir.
+            </p>
+          )}
+          {error ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {error}
+            </p>
+          ) : null}
+          {saved ? (
+            <p role='status' className='text-sm text-emerald-700'>
+              Tənzimləmələr yadda saxlanıldı.
+            </p>
+          ) : null}
           {groups.map((group, groupIndex) =>
             activeSection.id === 'customer-sources' && group.title !== 'Mağaza məlumatları' ? (
               <SourceTable
                 key={group.title}
                 title={group.title}
                 items={sources[group.title] ?? []}
-                onAdd={(name) =>
+                onAdd={(name) => {
                   setSources((current) => ({
                     ...current,
                     [group.title]: [...(current[group.title] ?? []), name]
-                  }))
-                }
+                  }));
+                  setNewSources((current) => ({
+                    ...current,
+                    [group.title]: [...(current[group.title] ?? []), name]
+                  }));
+                  setSaved(false);
+                }}
               />
             ) : (
               <Card key={group.title}>
@@ -531,9 +879,7 @@ export function OtherSettings() {
                 <CardContent className='grid gap-4 md:grid-cols-2'>
                   {group.fields.map((field, fieldIndex) => {
                     const key =
-                      group.title === 'Mağaza məlumatları'
-                        ? `store-${fieldIndex}`
-                        : `${activeSection.id}-${groupIndex}-${fieldIndex}`;
+                      field.settingKey ?? `${activeSection.id}-${groupIndex}-${fieldIndex}`;
                     return (
                       <FieldControl
                         key={key}

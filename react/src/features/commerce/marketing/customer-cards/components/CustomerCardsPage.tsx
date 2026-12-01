@@ -20,26 +20,81 @@ import {
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import { createCustomerCard } from '@services/api/marketing/customer-cards/customerCardApi';
+import {
+  assignCustomerCard,
+  createCustomerCard,
+  deleteCustomerCard,
+  getCustomerCard,
+  getCustomerCardAssignmentOptions
+} from '@services/api/marketing/customer-cards/customerCardApi';
 import type {
+  CustomerCardAssignInput,
   CustomerCardInput,
   CustomerCardRecord,
-  CustomerCardResponse
+  CustomerCardResponse,
+  MarketingCustomerOption
 } from '@services/api/marketing/customer-cards/customerCardTypes';
 import { CustomerCardFormDialog } from './CustomerCardFormDialog';
+import { CustomerCardAssignDialog } from './CustomerCardAssignDialog';
+import { MarketingCardDetailDialog } from '../../components/MarketingCardDetailDialog';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
 export function CustomerCardsPage({ data }: { data: CustomerCardResponse }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [items, setItems] = useState(data.items);
   const [formOpen, setFormOpen] = useState(false);
+  const [detail, setDetail] = useState<CustomerCardRecord | null>(null);
+  const [assigning, setAssigning] = useState<CustomerCardRecord | null>(null);
+  const [customers, setCustomers] = useState<MarketingCustomerOption[]>([]);
+  const [saving, setSaving] = useState(false);
 
   async function save(values: CustomerCardInput) {
     const response = await createCustomerCard(values);
     setItems(response.items);
     setFormOpen(false);
     toast.success(t('marketing.cards.created'));
+  }
+
+  async function openDetails(item: CustomerCardRecord) {
+    try {
+      setDetail(await getCustomerCard(item.id));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('product.loadError'));
+    }
+  }
+
+  async function openAssign(item: CustomerCardRecord) {
+    try {
+      setCustomers(await getCustomerCardAssignmentOptions());
+      setAssigning(item);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('product.loadError'));
+    }
+  }
+
+  async function assign(values: CustomerCardAssignInput) {
+    if (!assigning) return;
+    setSaving(true);
+    try {
+      const response = await assignCustomerCard(assigning.id, values);
+      setItems(response.items);
+      setAssigning(null);
+      toast.success(t('marketing.cards.assign.success'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove(item: CustomerCardRecord) {
+    if (!window.confirm(t('marketing.cards.deleteConfirm', { barcode: item.barcode }))) return;
+    try {
+      const response = await deleteCustomerCard(item.id);
+      setItems(response.items);
+      toast.success(t('marketing.cards.deleted'));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('marketing.cards.deleteError'));
+    }
   }
 
   return (
@@ -50,7 +105,7 @@ export function CustomerCardsPage({ data }: { data: CustomerCardResponse }) {
           fillRows
           options={{
             data: items,
-            columns: getCustomerCardColumns(t),
+            columns: getCustomerCardColumns(t, openDetails, openAssign, remove),
             mode: 'client',
             shallow: true,
             debounceMs: 300,
@@ -66,11 +121,53 @@ export function CustomerCardsPage({ data }: { data: CustomerCardResponse }) {
       {formOpen ? (
         <CustomerCardFormDialog open={formOpen} onOpenChange={setFormOpen} onSave={save} />
       ) : null}
+      {detail ? (
+        <MarketingCardDetailDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setDetail(null);
+          }}
+          title={t('marketing.customerCards.title')}
+          description={t('marketing.details', { label: detail.barcode })}
+          closeLabel={t('common.close')}
+          fields={[
+            { label: 'ID', value: detail.id },
+            { label: t('marketing.cards.field.name'), value: detail.name },
+            { label: t('marketing.cards.field.barcode'), value: detail.barcode },
+            {
+              label: t('marketing.cards.field.currentDebt'),
+              value: formatCurrency(locale, detail.currentDebt)
+            },
+            { label: t('marketing.cards.field.bonusMethod'), value: detail.bonusMethod },
+            { label: t('customer.field.phone'), value: detail.phone },
+            { label: t('customer.field.email'), value: detail.email },
+            { label: t('customer.field.status'), value: detail.status },
+            { label: t('marketing.cards.field.note'), value: detail.note }
+          ]}
+        />
+      ) : null}
+      {assigning ? (
+        <CustomerCardAssignDialog
+          open
+          card={assigning}
+          customers={customers}
+          saving={saving}
+          onOpenChange={(open) => {
+            if (!open) setAssigning(null);
+          }}
+          onAssign={assign}
+        />
+      ) : null}
     </PageContainer>
   );
 }
 
-function getCustomerCardColumns(t: Translate): ColumnDef<DataTableFeatures, CustomerCardRecord>[] {
+function getCustomerCardColumns(
+  t: Translate,
+  onView: (item: CustomerCardRecord) => void,
+  onAssign: (item: CustomerCardRecord) => void,
+  onDelete: (item: CustomerCardRecord) => void
+): ColumnDef<DataTableFeatures, CustomerCardRecord>[] {
   return [
     {
       accessorKey: 'id',
@@ -132,7 +229,14 @@ function getCustomerCardColumns(t: Translate): ColumnDef<DataTableFeatures, Cust
       header: t('product.action.actions'),
       enableHiding: false,
       enableSorting: false,
-      cell: ({ row }) => <CustomerCardRowActions label={row.original.barcode} />
+      cell: ({ row }) => (
+        <CustomerCardRowActions
+          item={row.original}
+          onView={onView}
+          onAssign={onAssign}
+          onDelete={onDelete}
+        />
+      )
     }
   ];
 }
@@ -151,7 +255,17 @@ function CustomerCardStatusBadge({ status }: { status: CustomerCardRecord['statu
   );
 }
 
-function CustomerCardRowActions({ label }: { label: string }) {
+function CustomerCardRowActions({
+  item,
+  onView,
+  onAssign,
+  onDelete
+}: {
+  item: CustomerCardRecord;
+  onView: (item: CustomerCardRecord) => void;
+  onAssign: (item: CustomerCardRecord) => void;
+  onDelete: (item: CustomerCardRecord) => void;
+}) {
   const { t } = useI18n();
   return (
     <DropdownMenu modal={false}>
@@ -161,10 +275,22 @@ function CustomerCardRowActions({ label }: { label: string }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end'>
         <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
-        <DropdownMenuItem onClick={() => toast.info(t('marketing.details', { label }))}>
+        <DropdownMenuItem onClick={() => onView(item)}>
           <Icons.eye className='mr-2 size-4' />
           {t('customer.actions.view')}
         </DropdownMenuItem>
+        {item.abilities.assign ? (
+          <DropdownMenuItem onClick={() => onAssign(item)}>
+            <Icons.account className='mr-2 size-4' />
+            {t('marketing.cards.assign.action')}
+          </DropdownMenuItem>
+        ) : null}
+        {item.abilities.delete ? (
+          <DropdownMenuItem variant='destructive' onClick={() => onDelete(item)}>
+            <Icons.trash className='mr-2 size-4' />
+            {t('customer.actions.delete')}
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

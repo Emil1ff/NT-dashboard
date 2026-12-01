@@ -1,7 +1,5 @@
-import {
-  BusinessModuleRoute,
-  getBusinessModuleMetadata
-} from '@features/platform/navigation/components/BusinessModuleRoute';
+import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
+import { OrderedSaleDraftPage } from '@features/commerce/sales/components/OrderedSaleDraftPage';
 
 const route = '/dashboard/accounting/order-sales';
 
@@ -10,5 +8,5 @@ export async function generateMetadata() {
 }
 
 export default function AccountingOrderSalesPage() {
-  return <BusinessModuleRoute route={route} />;
+  return <OrderedSaleDraftPage />;
 }

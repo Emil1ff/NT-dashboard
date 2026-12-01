@@ -33,7 +33,16 @@ export function createCustomerSchema(t: Translate, editing = false) {
       address: addressSchema,
       billingSameAsAddress: z.boolean(),
       billingAddress: addressSchema,
-      avatar: z.array(z.custom<File>()).max(1),
+      avatar: z
+        .array(z.custom<File>())
+        .max(1, t('user.validation.avatar'))
+        .refine(
+          (files) =>
+            files.every(
+              (file) => file.size <= 300 * 1024 && ['image/png', 'image/jpeg'].includes(file.type)
+            ),
+          t('user.validation.avatar')
+        ),
       status: z.enum(['active', 'inactive'])
     })
     .refine((values) => values.password === values.confirmPassword, {

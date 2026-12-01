@@ -9,7 +9,7 @@ export function RoleFormDialog({
   open: boolean;
   record?: RoleRecord;
   onOpenChange: (open: boolean) => void;
-  onSave: (values: Omit<RoleRecord, 'id'>, id?: string) => void;
+  onSave: (values: Omit<RoleRecord, 'id'>, id?: string) => void | Promise<void>;
 }) {
   return (
     <ManagementFormDialog

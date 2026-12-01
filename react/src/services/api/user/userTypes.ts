@@ -1,10 +1,13 @@
 export interface User {
   id: number;
+  roleId?: number;
+  storeIds?: number[];
+  warehouseIds?: number[];
   first_name: string;
   last_name: string;
   email: string;
   phone: string;
-  status: string;
+  status: UserStatus;
   role: string;
   avatarUrl?: string;
   store?: string;
@@ -14,6 +17,8 @@ export interface User {
   created_at: string;
   updated_at: string;
 }
+
+export type UserStatus = 'active' | 'inactive';
 
 export interface UserFilters {
   page?: number;
@@ -51,7 +56,7 @@ export interface UserMutationPayload {
   email: string;
   phone: string;
   role: string;
-  status: string;
+  status: UserStatus;
 }
 
 export interface UpdateUserPayload {

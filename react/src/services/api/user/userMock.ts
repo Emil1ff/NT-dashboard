@@ -13,7 +13,7 @@ export const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve
 
 function generateRandomUserData(id: number): User {
   const roles = ['Developer', 'Designer', 'Manager', 'QA', 'DevOps', 'Product Owner'];
-  const statuses = ['Active', 'Inactive', 'Invited'];
+  const statuses = ['active', 'inactive'] as const;
 
   return {
     id,
@@ -42,7 +42,7 @@ export const fakeUsers = {
       email: `${emails[index]}@demo.mibpos.az`,
       phone: '',
       role: name,
-      status: 'Active',
+      status: 'active',
       bonusMethod: 'fixed',
       bonusPercent: 0
     }));

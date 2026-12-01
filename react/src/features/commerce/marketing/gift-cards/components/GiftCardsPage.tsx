@@ -20,26 +20,81 @@ import {
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import { createGiftCard } from '@services/api/marketing/gift-cards/giftCardApi';
+import {
+  createGiftCard,
+  deleteGiftCard,
+  getGiftCard,
+  getGiftCardIssueCustomers,
+  issueGiftCard
+} from '@services/api/marketing/gift-cards/giftCardApi';
 import type {
+  GiftCardCustomerOption,
   GiftCardInput,
+  GiftCardIssueInput,
   GiftCardRecord,
   GiftCardResponse
 } from '@services/api/marketing/gift-cards/giftCardTypes';
 import { GiftCardFormDialog } from './GiftCardFormDialog';
+import { GiftCardIssueDialog } from './GiftCardIssueDialog';
+import { MarketingCardDetailDialog } from '../../components/MarketingCardDetailDialog';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
 export function GiftCardsPage({ data }: { data: GiftCardResponse }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [items, setItems] = useState(data.items);
   const [formOpen, setFormOpen] = useState(false);
+  const [detail, setDetail] = useState<GiftCardRecord | null>(null);
+  const [issuing, setIssuing] = useState<GiftCardRecord | null>(null);
+  const [customers, setCustomers] = useState<GiftCardCustomerOption[]>([]);
+  const [saving, setSaving] = useState(false);
 
   async function save(values: GiftCardInput) {
     const response = await createGiftCard(values);
     setItems(response.items);
     setFormOpen(false);
     toast.success(t('marketing.cards.created'));
+  }
+
+  async function openDetails(item: GiftCardRecord) {
+    try {
+      setDetail(await getGiftCard(item.id));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('product.loadError'));
+    }
+  }
+
+  async function openIssue(item: GiftCardRecord) {
+    try {
+      setCustomers(await getGiftCardIssueCustomers());
+      setIssuing(item);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('product.loadError'));
+    }
+  }
+
+  async function issue(values: GiftCardIssueInput) {
+    if (!issuing) return;
+    setSaving(true);
+    try {
+      const response = await issueGiftCard(issuing.id, values);
+      setItems(response.items);
+      setIssuing(null);
+      toast.success(t('marketing.cards.issue.success'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove(item: GiftCardRecord) {
+    if (!window.confirm(t('marketing.cards.deleteConfirm', { barcode: item.barcode }))) return;
+    try {
+      const response = await deleteGiftCard(item.id);
+      setItems(response.items);
+      toast.success(t('marketing.cards.deleted'));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('marketing.cards.deleteError'));
+    }
   }
 
   return (
@@ -50,7 +105,7 @@ export function GiftCardsPage({ data }: { data: GiftCardResponse }) {
           fillRows
           options={{
             data: items,
-            columns: getGiftCardColumns(t),
+            columns: getGiftCardColumns(t, openDetails, openIssue, remove),
             mode: 'client',
             shallow: true,
             debounceMs: 300,
@@ -66,11 +121,56 @@ export function GiftCardsPage({ data }: { data: GiftCardResponse }) {
       {formOpen ? (
         <GiftCardFormDialog open={formOpen} onOpenChange={setFormOpen} onSave={save} />
       ) : null}
+      {detail ? (
+        <MarketingCardDetailDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setDetail(null);
+          }}
+          title={t('marketing.giftCards.title')}
+          description={t('marketing.details', { label: detail.barcode })}
+          closeLabel={t('common.close')}
+          fields={[
+            { label: 'ID', value: detail.id },
+            { label: t('marketing.cards.field.barcode'), value: detail.barcode },
+            {
+              label: t('marketing.cards.field.initialAmount'),
+              value: formatCurrency(locale, detail.initialAmount)
+            },
+            {
+              label: t('marketing.cards.field.currentDebt'),
+              value: formatCurrency(locale, detail.currentDebt)
+            },
+            { label: t('marketing.cards.field.name'), value: detail.name },
+            { label: t('customer.field.phone'), value: detail.phone },
+            { label: t('customer.field.email'), value: detail.email },
+            { label: t('customer.field.status'), value: detail.status },
+            { label: t('marketing.cards.field.note'), value: detail.note }
+          ]}
+        />
+      ) : null}
+      {issuing ? (
+        <GiftCardIssueDialog
+          open
+          card={issuing}
+          customers={customers}
+          saving={saving}
+          onOpenChange={(open) => {
+            if (!open) setIssuing(null);
+          }}
+          onIssue={issue}
+        />
+      ) : null}
     </PageContainer>
   );
 }
 
-function getGiftCardColumns(t: Translate): ColumnDef<DataTableFeatures, GiftCardRecord>[] {
+function getGiftCardColumns(
+  t: Translate,
+  onView: (item: GiftCardRecord) => void,
+  onIssue: (item: GiftCardRecord) => void,
+  onDelete: (item: GiftCardRecord) => void
+): ColumnDef<DataTableFeatures, GiftCardRecord>[] {
   return [
     {
       accessorKey: 'id',
@@ -125,7 +225,14 @@ function getGiftCardColumns(t: Translate): ColumnDef<DataTableFeatures, GiftCard
       header: t('product.action.actions'),
       enableHiding: false,
       enableSorting: false,
-      cell: ({ row }) => <GiftCardRowActions label={row.original.barcode} />
+      cell: ({ row }) => (
+        <GiftCardRowActions
+          item={row.original}
+          onView={onView}
+          onIssue={onIssue}
+          onDelete={onDelete}
+        />
+      )
     }
   ];
 }
@@ -144,7 +251,17 @@ function GiftCardStatusBadge({ status }: { status: GiftCardRecord['status'] }) {
   );
 }
 
-function GiftCardRowActions({ label }: { label: string }) {
+function GiftCardRowActions({
+  item,
+  onView,
+  onIssue,
+  onDelete
+}: {
+  item: GiftCardRecord;
+  onView: (item: GiftCardRecord) => void;
+  onIssue: (item: GiftCardRecord) => void;
+  onDelete: (item: GiftCardRecord) => void;
+}) {
   const { t } = useI18n();
   return (
     <DropdownMenu modal={false}>
@@ -154,10 +271,22 @@ function GiftCardRowActions({ label }: { label: string }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end'>
         <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
-        <DropdownMenuItem onClick={() => toast.info(t('marketing.details', { label }))}>
+        <DropdownMenuItem onClick={() => onView(item)}>
           <Icons.eye className='mr-2 size-4' />
           {t('customer.actions.view')}
         </DropdownMenuItem>
+        {item.abilities.issue ? (
+          <DropdownMenuItem onClick={() => onIssue(item)}>
+            <Icons.billing className='mr-2 size-4' />
+            {t('marketing.cards.issue.action')}
+          </DropdownMenuItem>
+        ) : null}
+        {item.abilities.delete ? (
+          <DropdownMenuItem variant='destructive' onClick={() => onDelete(item)}>
+            <Icons.trash className='mr-2 size-4' />
+            {t('customer.actions.delete')}
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -39,7 +39,7 @@ export function UserDetailDialog({ user, onClose }: UserDetailDialogProps) {
     { label: t('user.role'), value: getRoleLabel(user.role, t) },
     {
       label: t('customer.field.status'),
-      value: t(user.status === 'Active' ? 'customer.status.active' : 'customer.status.inactive')
+      value: t(user.status === 'active' ? 'customer.status.active' : 'customer.status.inactive')
     },
     { label: t('user.field.store'), value: user.store },
     {

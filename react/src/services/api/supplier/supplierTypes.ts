@@ -20,7 +20,9 @@ export interface Supplier {
   createdAt: string;
 }
 
-export type SupplierInput = Omit<Supplier, 'id' | 'createdAt'>;
+export type SupplierInput = Omit<Supplier, 'id' | 'createdAt'> & {
+  avatarDataUrl?: string;
+};
 
 export interface SuppliersResponse {
   success: boolean;

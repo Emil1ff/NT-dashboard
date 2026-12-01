@@ -1,5 +1,6 @@
 /** Transport shared by the dashboard's POS API adapters. */
-const baseUrl = (import.meta.env.VITE_POS_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+const baseUrl =
+  (import.meta.env.VITE_POS_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 const apiKey = (import.meta.env.VITE_POS_API_KEY as string | undefined) ?? '';
 const tokenKey = 'pos_access_token';
 const branchKey = 'pos_branch_id';
@@ -40,7 +41,10 @@ interface PosEnvelope<T> {
 }
 
 export class PosApiError extends Error {
-  constructor(message: string, public readonly statusCode: number) {
+  constructor(
+    message: string,
+    public readonly statusCode: number
+  ) {
     super(message);
     this.name = 'PosApiError';
   }
@@ -48,7 +52,10 @@ export class PosApiError extends Error {
 
 export async function posRequest<T>(
   path: string,
-  options: RequestInit & { query?: Record<string, string | number | boolean | undefined>; preserveEnvelope?: boolean } = {}
+  options: RequestInit & {
+    query?: Record<string, string | number | boolean | undefined>;
+    preserveEnvelope?: boolean;
+  } = {}
 ): Promise<T> {
   if (!isPosConfigured()) throw new Error('POS API configuration is missing');
   const url = new URL(path.replace(/^\//, ''), `${baseUrl}/`);
@@ -61,22 +68,82 @@ export async function posRequest<T>(
   const token = sessionStorage.getItem(tokenKey);
   const branch = sessionStorage.getItem(branchKey) || defaultBranchId;
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  if (branch) headers.set('X-Branch-Id', branch);
-  if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+  if (branch) {
+    headers.set('X-Branch-Id', branch);
+    headers.set('X-Store-Id', branch);
+  }
+  if (options.body && !(options.body instanceof FormData))
+    headers.set('Content-Type', 'application/json');
   const { query: _query, preserveEnvelope, ...requestOptions } = options;
   const response = await fetch(url, { ...requestOptions, headers });
-  const envelope = (await response.json()) as PosEnvelope<T>;
-  if (!response.ok || envelope.status === false || envelope.success === false) {
-    const validation = envelope.errors ?? (recordErrors(envelope.data) ?? undefined);
-    const firstError = validation && Object.values(validation)[0]?.[0];
-    throw new PosApiError(firstError ?? envelope.message ?? `POS API error ${response.status}`, response.status);
+  const responseBody = await response.text();
+  let envelope: PosEnvelope<T>;
+  try {
+    envelope = responseBody ? (JSON.parse(responseBody) as PosEnvelope<T>) : {};
+  } catch {
+    throw new PosApiError(
+      response.ok
+        ? 'POS API returned an invalid JSON response'
+        : `POS API error ${response.status}`,
+      response.status
+    );
   }
-  return (preserveEnvelope ? envelope : envelope.data ?? envelope) as T;
+  if (!response.ok || envelope.status === false || envelope.success === false) {
+    const validation = envelope.errors ?? recordErrors(envelope.data) ?? undefined;
+    const firstError = validation && Object.values(validation)[0]?.[0];
+    throw new PosApiError(
+      firstError ?? envelope.message ?? `POS API error ${response.status}`,
+      response.status
+    );
+  }
+  return (preserveEnvelope ? envelope : (envelope.data ?? envelope)) as T;
+}
+
+/** Authorized POS request for HTML, files, and other non-JSON responses. */
+export async function posRawRequest(
+  path: string,
+  options: RequestInit & {
+    query?: Record<string, string | number | boolean | undefined>;
+  } = {}
+): Promise<Response> {
+  if (!isPosConfigured()) throw new Error('POS API configuration is missing');
+  const url = new URL(path.replace(/^\//, ''), `${baseUrl}/`);
+  for (const [key, value] of Object.entries(options.query ?? {})) {
+    if (value !== undefined) url.searchParams.set(key, String(value));
+  }
+  const headers = new Headers(options.headers);
+  if (!headers.has('Accept')) headers.set('Accept', '*/*');
+  headers.set('Api-Key', apiKey);
+  const token = sessionStorage.getItem(tokenKey);
+  const branch = sessionStorage.getItem(branchKey) || defaultBranchId;
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (branch) {
+    headers.set('X-Branch-Id', branch);
+    headers.set('X-Store-Id', branch);
+  }
+  if (options.body && !(options.body instanceof FormData))
+    headers.set('Content-Type', 'application/json');
+  const { query: _query, ...requestOptions } = options;
+  const response = await fetch(url, { ...requestOptions, headers });
+  if (!response.ok) {
+    const responseBody = await response.text();
+    let message = `POS API error ${response.status}`;
+    try {
+      const envelope = JSON.parse(responseBody) as PosEnvelope<unknown>;
+      message = envelope.message ?? message;
+    } catch {
+      // Keep the status-based fallback for non-JSON responses.
+    }
+    throw new PosApiError(message, response.status);
+  }
+  return response;
 }
 
 function recordErrors(value: unknown): Record<string, string[]> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const entries = Object.entries(value).filter((entry): entry is [string, string[]] =>
-    Array.isArray(entry[1]) && entry[1].every((item) => typeof item === 'string'));
+  const entries = Object.entries(value).filter(
+    (entry): entry is [string, string[]] =>
+      Array.isArray(entry[1]) && entry[1].every((item) => typeof item === 'string')
+  );
   return entries.length > 0 ? Object.fromEntries(entries) : null;
 }
