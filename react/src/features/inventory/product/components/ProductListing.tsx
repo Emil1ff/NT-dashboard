@@ -3,7 +3,7 @@ import { ProductTable } from '@features/inventory/product/components/productTabl
 import { getProducts } from '@services/api/product/productApi';
 
 export default async function loadProductListing() {
-  const filters = { page: 1, limit: 100 };
+  const filters = {};
   const data = await getProducts(filters);
   return (
     <ProductProvider filters={filters} data={data}>

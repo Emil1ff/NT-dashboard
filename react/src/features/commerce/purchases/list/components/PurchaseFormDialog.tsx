@@ -35,32 +35,12 @@ import {
   TableRow
 } from '@shared/components/ui/Table';
 import { useAppForm } from '@shared/lib/form';
-import type { PurchaseInput, PurchaseProductLine } from '@services/api/purchase/purchaseTypes';
+import type {
+  PurchaseInput,
+  PurchaseOptions,
+  PurchaseProductLine
+} from '@services/api/purchase/purchaseTypes';
 import { createPurchaseSchema, type PurchaseFormValues } from '../schemas/purchaseSchema';
-
-const suppliers = [
-  { value: '1', label: 'Apple Təchizat', company: 'Apple Distribution' },
-  { value: '2', label: 'Demo Tech MMC', company: 'Demo Tech MMC' }
-];
-
-const products = [
-  {
-    id: 1,
-    sku: 'TECH-0001',
-    name: 'Apple iPhone 15 128GB Black',
-    packageCount: 1,
-    purchasePrice: 1899.99,
-    salePrice: 1849.99
-  },
-  {
-    id: 2,
-    sku: 'TECH-0004',
-    name: 'Apple MacBook Air 13 M3 8/256GB',
-    packageCount: 1,
-    purchasePrice: 2499.99,
-    salePrice: 2399.99
-  }
-];
 
 const defaultValues: PurchaseFormValues = {
   supplierId: '',
@@ -81,20 +61,32 @@ const defaultValues: PurchaseFormValues = {
 export function PurchaseFormDialog({
   open,
   onOpenChange,
-  onSave
+  onSave,
+  options,
+  optionsLoading,
+  optionsError,
+  onRetryOptions
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (values: PurchaseInput) => Promise<void>;
+  options: PurchaseOptions | null;
+  optionsLoading: boolean;
+  optionsError: string;
+  onRetryOptions: () => void;
 }) {
   const { locale, t } = useI18n();
   const [productId, setProductId] = useState('');
   const [lines, setLines] = useState<PurchaseProductLine[]>([]);
   const [saving, setSaving] = useState(false);
+  const optionsReady = Boolean(
+    options?.suppliers.length && options.warehouses.length && options.products.length
+  );
   const total = useMemo(
     () => lines.reduce((sum, line) => sum + line.orderQuantity * line.purchasePrice, 0),
     [lines]
   );
+
   const form = useAppForm({
     defaultValues,
     validators: { onSubmit: createPurchaseSchema(t) },
@@ -103,7 +95,7 @@ export function PurchaseFormDialog({
         toast.error(t('purchase.validation.productRequired'));
         return;
       }
-      const supplier = suppliers.find((item) => item.value === value.supplierId);
+      const supplier = options?.suppliers.find((item) => item.value === value.supplierId);
       if (!supplier) return;
 
       setSaving(true);
@@ -121,7 +113,7 @@ export function PurchaseFormDialog({
   });
 
   function addProduct() {
-    const product = products.find((item) => String(item.id) === productId);
+    const product = options?.products.find((item) => String(item.id) === productId);
     if (!product) return;
     if (lines.some((line) => line.productId === product.id)) {
       toast.info(t('purchase.form.productExists'));
@@ -185,6 +177,25 @@ export function PurchaseFormDialog({
             }}
           >
             <FieldGroup className='gap-7'>
+              {optionsLoading ? (
+                <p role='status' className='text-sm text-muted-foreground'>
+                  {t('forms.toast.loading')}
+                </p>
+              ) : optionsError ? (
+                <div
+                  role='alert'
+                  className='flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'
+                >
+                  <span>{optionsError || t('forms.toast.loadFailed')}</span>
+                  <Button type='button' size='sm' variant='outline' onClick={onRetryOptions}>
+                    {t('customer.toolbar.refresh')}
+                  </Button>
+                </div>
+              ) : !optionsReady ? (
+                <p role='status' className='rounded-lg border p-3 text-sm text-muted-foreground'>
+                  {t('table.empty.noData.title')}
+                </p>
+              ) : null}
               <FieldSet className='motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-300'>
                 <FieldLegend>{t('purchase.form.section.supplier')}</FieldLegend>
                 <div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
@@ -194,7 +205,9 @@ export function PurchaseFormDialog({
                       <field.SelectField
                         label={t('purchase.field.supplier')}
                         required
-                        options={suppliers.map(({ value, label }) => ({ value, label }))}
+                        options={
+                          options?.suppliers.map(({ value, label }) => ({ value, label })) ?? []
+                        }
                         placeholder={t('purchase.placeholder.supplier')}
                       />
                     )}
@@ -205,13 +218,7 @@ export function PurchaseFormDialog({
                       <field.SelectField
                         label={t('purchase.field.warehouse')}
                         required
-                        options={[
-                          { value: 'Default Warehouse', label: 'Default Warehouse' },
-                          {
-                            value: 'Mərkəzi Texnologiya Anbarı',
-                            label: 'Mərkəzi Texnologiya Anbarı'
-                          }
-                        ]}
+                        options={options?.warehouses ?? []}
                         placeholder={t('purchase.placeholder.warehouse')}
                       />
                     )}
@@ -243,12 +250,7 @@ export function PurchaseFormDialog({
                     children={(field) => (
                       <field.SelectField
                         label={t('customer.field.country')}
-                        options={[
-                          { value: 'az', label: t('customer.country.az') },
-                          { value: 'tr', label: t('customer.country.tr') },
-                          { value: 'ge', label: t('customer.country.ge') },
-                          { value: 'ru', label: t('customer.country.ru') }
-                        ]}
+                        options={options?.countries ?? []}
                         placeholder={t('customer.placeholder.select')}
                       />
                     )}
@@ -258,10 +260,7 @@ export function PurchaseFormDialog({
                     children={(field) => (
                       <field.SelectField
                         label={t('customer.field.region')}
-                        options={['Bakı', 'Abşeron', 'Gəncə'].map((value) => ({
-                          value,
-                          label: value
-                        }))}
+                        options={options?.regions ?? []}
                         placeholder={t('customer.placeholder.select')}
                       />
                     )}
@@ -271,10 +270,7 @@ export function PurchaseFormDialog({
                     children={(field) => (
                       <field.SelectField
                         label={t('customer.field.city')}
-                        options={['Bakı', 'Sumqayıt', 'Gəncə'].map((value) => ({
-                          value,
-                          label: value
-                        }))}
+                        options={options?.cities ?? []}
                         placeholder={t('customer.placeholder.select')}
                       />
                     )}
@@ -327,13 +323,17 @@ export function PurchaseFormDialog({
               <FieldSet className='motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:delay-75 motion-safe:duration-300'>
                 <FieldLegend>{t('purchase.form.section.products')}</FieldLegend>
                 <div className='flex flex-col gap-2 sm:flex-row'>
-                  <Select value={productId} onValueChange={(value) => setProductId(value ?? '')}>
+                  <Select
+                    value={productId}
+                    disabled={!optionsReady}
+                    onValueChange={(value) => setProductId(value ?? '')}
+                  >
                     <SelectTrigger className='w-full' aria-label={t('purchase.form.productSearch')}>
                       <SelectValue placeholder={t('purchase.form.productSearch')} />
                     </SelectTrigger>
                     <SelectContent align='start' alignItemWithTrigger={false}>
                       <SelectGroup>
-                        {products.map((product) => (
+                        {options?.products.map((product) => (
                           <SelectItem key={product.id} value={String(product.id)}>
                             {product.name} · {product.sku}
                           </SelectItem>
@@ -481,7 +481,11 @@ export function PurchaseFormDialog({
             {t('common.cancel')}
           </Button>
           <form.AppForm>
-            <form.SubmitButton form='purchase-form' size='lg' disabled={saving}>
+            <form.SubmitButton
+              form='purchase-form'
+              size='lg'
+              disabled={saving || optionsLoading || Boolean(optionsError) || !optionsReady}
+            >
               {t('management.action.save')}
             </form.SubmitButton>
           </form.AppForm>

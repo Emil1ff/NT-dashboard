@@ -11,7 +11,8 @@ import { UserTableActions } from './UserTableActions';
 export function UserTable() {
   const users = useAppSelector(selectUsers);
   const { t } = useI18n();
-  const columns = useMemo(() => getUserColumns(t), [t]);
+  const roles = useMemo(() => users.map((user) => user.role), [users]);
+  const columns = useMemo(() => getUserColumns(t, roles), [roles, t]);
   return (
     <DataListTable<User>
       ariaLabel={t('user.listTitle')}

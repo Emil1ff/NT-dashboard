@@ -6,7 +6,6 @@ export interface SalesReportRecord {
   date: string;
   warehouse: SalesReportWarehouse;
   customer: string;
-  purchasePrice: number;
   tax: number;
   discount: number;
   total: number;

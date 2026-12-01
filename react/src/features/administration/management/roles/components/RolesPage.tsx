@@ -33,10 +33,8 @@ import {
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import { isPosConfigured } from '@services/api/pos/posClient';
 import {
   loadRoleRecords,
-  readRoleRecords,
   removeRoleRecord,
   saveRoleRecord,
   type RoleRecord as ManagementRecord
@@ -65,8 +63,8 @@ export function RolesPage() {
   const description = 'management.roles.description' as const;
   const actions: { create?: boolean; exports?: boolean; refresh?: boolean } = {};
   const { t } = useI18n();
-  const [records, setRecords] = useState(() => (isPosConfigured() ? [] : readRoleRecords()));
-  const [refreshing, setRefreshing] = useState(isPosConfigured);
+  const [records, setRecords] = useState<ManagementRecord[]>([]);
+  const [refreshing, setRefreshing] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
 
   const load = useCallback(

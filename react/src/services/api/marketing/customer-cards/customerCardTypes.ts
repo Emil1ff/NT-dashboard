@@ -22,7 +22,7 @@ export interface CustomerCardRecord {
   name: string;
   barcode: string;
   currentDebt: number;
-  bonusMethod: string;
+  bonusMethod: 1 | 2;
   bonusPercent?: number;
   phone?: string;
   email?: string;

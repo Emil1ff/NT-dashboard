@@ -18,10 +18,11 @@ import {
   createCustomerCardSchema,
   type CustomerCardFormValues
 } from '../schemas/customerCardSchema';
+import { generateMarketingBarcode } from '../../utils/generateMarketingBarcode';
 
 function defaultValues(): CustomerCardFormValues {
   return {
-    barcode: `8000${String(Date.now()).slice(-15)}`,
+    barcode: generateMarketingBarcode('8000'),
     note: ''
   };
 }
@@ -37,13 +38,17 @@ export function CustomerCardFormDialog({
 }) {
   const { t } = useI18n();
   const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const form = useAppForm({
     defaultValues: defaultValues(),
     validators: { onSubmit: createCustomerCardSchema(t) },
     onSubmit: async ({ value }) => {
+      setSubmitError('');
       setSaving(true);
       try {
         await onSave(value);
+      } catch (error) {
+        setSubmitError(error instanceof Error ? error.message : String(error));
       } finally {
         setSaving(false);
       }
@@ -89,6 +94,11 @@ export function CustomerCardFormDialog({
                 />
               )}
             />
+            {submitError ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {submitError}
+              </p>
+            ) : null}
           </FieldGroup>
         </form>
         <DialogFooter className='mx-0 mb-0 rounded-b-xl px-6 py-4'>

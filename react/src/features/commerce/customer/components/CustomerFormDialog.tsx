@@ -32,13 +32,13 @@ import type {
   UpdateCustomerPayload
 } from '@services/api/customer/customerTypes';
 import { getCustomer } from '@services/api/customer/customerApi';
-import { isPosConfigured } from '@services/api/pos/posClient';
+import { getLocationOptions, type PosLocationOption } from '@services/api/pos/posLocations';
 import { createCustomerSchema, type CustomerFormValues } from '../schemas/customerSchema';
 
 const emptyAddress = {
   line1: '',
   line2: '',
-  country: 'az',
+  country: '',
   region: '',
   city: '',
   postalCode: '',
@@ -101,20 +101,11 @@ export function CustomerFormDialog() {
   const { t } = useI18n();
   const isEditing = selectedCustomer !== null;
   const [detailCustomer, setDetailCustomer] = useState<Customer | null>(null);
-
-  const sourceOptions = [
-    { value: 'recommendation', label: t('customer.source.recommendation') },
-    { value: 'social', label: t('customer.source.social') },
-    { value: 'website', label: t('customer.source.website') },
-    { value: 'other', label: t('customer.source.other') }
-  ];
-  const countryOptions = [
-    { value: 'az', label: t('customer.country.az') },
-    { value: 'tr', label: t('customer.country.tr') },
-    { value: 'ge', label: t('customer.country.ge') },
-    { value: 'ru', label: t('customer.country.ru') },
-    { value: 'other', label: t('customer.source.other') }
-  ];
+  const [loadStatus, setLoadStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [loadError, setLoadError] = useState('');
+  const [countryOptions, setCountryOptions] = useState<PosLocationOption[]>([]);
+  const [regionOptions, setRegionOptions] = useState<PosLocationOption[]>([]);
+  const [cityOptions, setCityOptions] = useState<PosLocationOption[]>([]);
   const statusOptions = [
     { value: 'active', label: t('customer.status.active') },
     { value: 'inactive', label: t('customer.status.inactive') }
@@ -128,7 +119,7 @@ export function CustomerFormDialog() {
     onSubmit: async ({ value }) => {
       const { avatar, confirmPassword: _confirmPassword, password, ...customerValues } = value;
       try {
-        if (selectedCustomer && isPosConfigured() && detailCustomer?.id !== selectedCustomer.id) {
+        if (selectedCustomer && detailCustomer?.id !== selectedCustomer.id) {
           throw new Error('Customer details are not loaded yet');
         }
         const avatarDataUrl = avatar[0]
@@ -171,30 +162,41 @@ export function CustomerFormDialog() {
     if (!isOpen) return;
     const controller = new AbortController();
     queueMicrotask(() => {
-      if (!controller.signal.aborted) setDetailCustomer(null);
+      if (controller.signal.aborted) return;
+      setDetailCustomer(null);
+      setLoadError('');
+      setLoadStatus('loading');
     });
-
-    if (!selectedCustomer) {
-      form.reset(defaultValues);
-      return () => controller.abort();
-    }
-
-    if (!isPosConfigured()) {
-      form.reset(getCustomerFormValues(selectedCustomer));
-      return () => controller.abort();
-    }
-
     form.reset(defaultValues);
-    void getCustomer(selectedCustomer.id)
-      .then((response) => {
+    const customerRequest = selectedCustomer
+      ? getCustomer(selectedCustomer.id)
+      : Promise.resolve(null);
+    void Promise.all([
+      customerRequest,
+      getLocationOptions('countries'),
+      getLocationOptions('states'),
+      getLocationOptions('cities')
+    ])
+      .then(([response, countries, regions, cities]) => {
         if (controller.signal.aborted) return;
-        if (!response.success || !response.customer) throw new Error(response.message);
-        setDetailCustomer(response.customer);
-        form.reset(getCustomerFormValues(response.customer));
+        setCountryOptions(countries);
+        setRegionOptions(regions);
+        setCityOptions(cities);
+        if (selectedCustomer) {
+          if (!response?.success || !response.customer) {
+            throw new Error(response?.message ?? t('customer.updateError'));
+          }
+          setDetailCustomer(response.customer);
+          form.reset(getCustomerFormValues(response.customer));
+        }
+        setLoadStatus('ready');
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted)
-          toast.error(error instanceof Error ? error.message : t('customer.updateError'));
+        if (controller.signal.aborted) return;
+        const message = error instanceof Error ? error.message : t('customer.updateError');
+        setLoadError(message);
+        setLoadStatus('error');
+        toast.error(message);
       });
 
     return () => controller.abort();
@@ -202,7 +204,11 @@ export function CustomerFormDialog() {
 
   useEffect(() => {
     if (isOpen) return;
-    const timeout = window.setTimeout(() => setDetailCustomer(null), 0);
+    const timeout = window.setTimeout(() => {
+      setDetailCustomer(null);
+      setLoadStatus('idle');
+      setLoadError('');
+    }, 0);
     return () => window.clearTimeout(timeout);
   }, [isOpen]);
 
@@ -210,6 +216,8 @@ export function CustomerFormDialog() {
     if (open) return;
     dispatch(closeCustomerCreateDialog());
     setDetailCustomer(null);
+    setLoadStatus('idle');
+    setLoadError('');
     form.reset();
   }
 
@@ -241,285 +249,301 @@ export function CustomerFormDialog() {
                 form.handleSubmit();
               }}
             >
-              <FieldGroup className='gap-7'>
-                <FieldSet>
-                  <FieldLegend>{t('customer.section.account')}</FieldLegend>
-                  <FieldGroup>
-                    <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
-                      <form.AppField
-                        name='firstName'
-                        children={(field) => (
-                          <field.TextField
-                            label={t('customer.field.firstName')}
-                            required
-                            autoComplete='given-name'
-                          />
-                        )}
-                      />
-                      <form.AppField
-                        name='lastName'
-                        children={(field) => (
-                          <field.TextField
-                            label={t('customer.field.lastName')}
-                            required
-                            autoComplete='family-name'
-                          />
-                        )}
-                      />
-                      <form.AppField
-                        name='email'
-                        children={(field) => (
-                          <field.TextField
-                            label={t('customer.field.email')}
-                            required
-                            type='email'
-                            autoComplete='email'
-                            spellCheck={false}
-                          />
-                        )}
-                      />
-                      <form.AppField
-                        name='phone'
-                        children={(field) => (
-                          <field.TextField
-                            label={t('customer.field.phone')}
-                            required
-                            type='tel'
-                            autoComplete='tel'
-                            placeholder='+994 50 000 00 00'
-                          />
-                        )}
-                      />
-                      <form.AppField
-                        name='password'
-                        children={(field) => (
-                          <field.TextField
-                            label={t('customer.field.password')}
-                            required={!isEditing}
-                            type='password'
-                            autoComplete='new-password'
-                          />
-                        )}
-                      />
-                      <form.AppField
-                        name='confirmPassword'
-                        children={(field) => (
-                          <field.TextField
-                            label={t('customer.field.confirmPassword')}
-                            required={!isEditing}
-                            type='password'
-                            autoComplete='new-password'
-                          />
-                        )}
-                      />
-                      <form.AppField
-                        name='company'
-                        children={(field) => (
-                          <field.TextField
-                            label={t('customer.field.company')}
-                            autoComplete='organization'
-                          />
-                        )}
-                      />
-                      <form.AppField
-                        name='position'
-                        children={(field) => (
-                          <field.TextField
-                            label={t('customer.field.position')}
-                            autoComplete='organization-title'
-                          />
-                        )}
-                      />
-                    </div>
-                    {!isPosConfigured() ? (
-                      <form.AppField
-                        name='source'
-                        children={(field) => (
-                          <field.SelectField
-                            label={t('customer.field.source')}
-                            alignItemWithTrigger={false}
-                            options={sourceOptions}
-                            placeholder={t('customer.placeholder.select')}
-                          />
-                        )}
-                      />
-                    ) : null}
-                  </FieldGroup>
-                </FieldSet>
-
-                <FieldSet>
-                  <FieldLegend>{t('customer.section.address')}</FieldLegend>
-                  <FieldGroup>
-                    <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
-                      <form.AppField
-                        name='address.line1'
-                        children={(field) => (
-                          <field.TextField
-                            label={t('customer.field.addressLine1')}
-                            autoComplete='address-line1'
-                          />
-                        )}
-                      />
-                      <form.AppField
-                        name='address.line2'
-                        children={(field) => (
-                          <field.TextField
-                            label={t('customer.field.addressLine2')}
-                            autoComplete='address-line2'
-                          />
-                        )}
-                      />
-                      <form.AppField
-                        name='address.country'
-                        children={(field) => (
-                          <field.SelectField
-                            label={t('customer.field.country')}
-                            alignItemWithTrigger={false}
-                            options={countryOptions}
-                            placeholder={t('customer.placeholder.select')}
-                          />
-                        )}
-                      />
-                      <form.AppField
-                        name='address.region'
-                        children={(field) => (
-                          <field.TextField
-                            label={t('customer.field.region')}
-                            autoComplete='address-level1'
-                          />
-                        )}
-                      />
-                      <form.AppField
-                        name='address.city'
-                        children={(field) => (
-                          <field.TextField
-                            label={t('customer.field.city')}
-                            autoComplete='address-level2'
-                          />
-                        )}
-                      />
-                      <form.AppField
-                        name='address.postalCode'
-                        children={(field) => (
-                          <field.TextField
-                            label={t('customer.field.postalCode')}
-                            autoComplete='postal-code'
-                          />
-                        )}
-                      />
-                    </div>
-                    <form.AppField
-                      name='address.shortAddress'
-                      children={(field) => (
-                        <field.TextareaField
-                          label={t('customer.field.shortAddress')}
-                          rows={3}
-                          maxLength={500}
-                          showCount
+              {loadStatus !== 'ready' ? (
+                <div
+                  role={loadStatus === 'error' ? 'alert' : 'status'}
+                  className={
+                    loadStatus === 'error'
+                      ? 'text-destructive rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm'
+                      : 'text-muted-foreground rounded-lg border p-4 text-sm'
+                  }
+                >
+                  {loadStatus === 'error'
+                    ? `${t('common.error')}: ${loadError}`
+                    : t('common.loading')}
+                </div>
+              ) : (
+                <FieldGroup className='gap-7'>
+                  <FieldSet>
+                    <FieldLegend>{t('customer.section.account')}</FieldLegend>
+                    <FieldGroup>
+                      <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
+                        <form.AppField
+                          name='firstName'
+                          children={(field) => (
+                            <field.TextField
+                              label={t('customer.field.firstName')}
+                              required
+                              autoComplete='given-name'
+                            />
+                          )}
                         />
-                      )}
-                    />
-                    <form.AppField
-                      name='billingSameAsAddress'
-                      children={(field) => (
-                        <field.CheckboxField label={t('customer.field.billingSame')} />
-                      )}
-                    />
-                  </FieldGroup>
-                </FieldSet>
+                        <form.AppField
+                          name='lastName'
+                          children={(field) => (
+                            <field.TextField
+                              label={t('customer.field.lastName')}
+                              required
+                              autoComplete='family-name'
+                            />
+                          )}
+                        />
+                        <form.AppField
+                          name='email'
+                          children={(field) => (
+                            <field.TextField
+                              label={t('customer.field.email')}
+                              required
+                              type='email'
+                              autoComplete='email'
+                              spellCheck={false}
+                            />
+                          )}
+                        />
+                        <form.AppField
+                          name='phone'
+                          children={(field) => (
+                            <field.TextField
+                              label={t('customer.field.phone')}
+                              required
+                              type='tel'
+                              autoComplete='tel'
+                              placeholder='+994 50 000 00 00'
+                            />
+                          )}
+                        />
+                        <form.AppField
+                          name='password'
+                          children={(field) => (
+                            <field.TextField
+                              label={t('customer.field.password')}
+                              required={!isEditing}
+                              type='password'
+                              autoComplete='new-password'
+                            />
+                          )}
+                        />
+                        <form.AppField
+                          name='confirmPassword'
+                          children={(field) => (
+                            <field.TextField
+                              label={t('customer.field.confirmPassword')}
+                              required={!isEditing}
+                              type='password'
+                              autoComplete='new-password'
+                            />
+                          )}
+                        />
+                        <form.AppField
+                          name='company'
+                          children={(field) => (
+                            <field.TextField
+                              label={t('customer.field.company')}
+                              autoComplete='organization'
+                            />
+                          )}
+                        />
+                        <form.AppField
+                          name='position'
+                          children={(field) => (
+                            <field.TextField
+                              label={t('customer.field.position')}
+                              autoComplete='organization-title'
+                            />
+                          )}
+                        />
+                      </div>
+                    </FieldGroup>
+                  </FieldSet>
 
-                <form.Subscribe selector={(state) => state.values.billingSameAsAddress}>
-                  {(billingSameAsAddress) =>
-                    billingSameAsAddress ? null : (
-                      <FieldSet>
-                        <FieldLegend>{t('customer.section.billingAddress')}</FieldLegend>
-                        <FieldGroup>
-                          <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
-                            <form.AppField
-                              name='billingAddress.line1'
-                              children={(field) => (
-                                <field.TextField label={t('customer.field.addressLine1')} />
-                              )}
+                  <FieldSet>
+                    <FieldLegend>{t('customer.section.address')}</FieldLegend>
+                    <FieldGroup>
+                      <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
+                        <form.AppField
+                          name='address.line1'
+                          children={(field) => (
+                            <field.TextField
+                              label={t('customer.field.addressLine1')}
+                              autoComplete='address-line1'
                             />
-                            <form.AppField
-                              name='billingAddress.line2'
-                              children={(field) => (
-                                <field.TextField label={t('customer.field.addressLine2')} />
-                              )}
+                          )}
+                        />
+                        <form.AppField
+                          name='address.line2'
+                          children={(field) => (
+                            <field.TextField
+                              label={t('customer.field.addressLine2')}
+                              autoComplete='address-line2'
                             />
+                          )}
+                        />
+                        <form.AppField
+                          name='address.country'
+                          children={(field) => (
+                            <field.SelectField
+                              label={t('customer.field.country')}
+                              alignItemWithTrigger={false}
+                              options={countryOptions}
+                              placeholder={t('customer.placeholder.select')}
+                            />
+                          )}
+                        />
+                        <form.AppField
+                          name='address.region'
+                          children={(field) => (
+                            <field.SelectField
+                              label={t('customer.field.region')}
+                              alignItemWithTrigger={false}
+                              options={regionOptions}
+                              placeholder={t('customer.placeholder.select')}
+                            />
+                          )}
+                        />
+                        <form.AppField
+                          name='address.city'
+                          children={(field) => (
+                            <field.SelectField
+                              label={t('customer.field.city')}
+                              alignItemWithTrigger={false}
+                              options={cityOptions}
+                              placeholder={t('customer.placeholder.select')}
+                            />
+                          )}
+                        />
+                        <form.AppField
+                          name='address.postalCode'
+                          children={(field) => (
+                            <field.TextField
+                              label={t('customer.field.postalCode')}
+                              autoComplete='postal-code'
+                            />
+                          )}
+                        />
+                      </div>
+                      <form.AppField
+                        name='address.shortAddress'
+                        children={(field) => (
+                          <field.TextareaField
+                            label={t('customer.field.shortAddress')}
+                            rows={3}
+                            maxLength={500}
+                            showCount
+                          />
+                        )}
+                      />
+                      <form.AppField
+                        name='billingSameAsAddress'
+                        children={(field) => (
+                          <field.CheckboxField label={t('customer.field.billingSame')} />
+                        )}
+                      />
+                    </FieldGroup>
+                  </FieldSet>
+
+                  <form.Subscribe selector={(state) => state.values.billingSameAsAddress}>
+                    {(billingSameAsAddress) =>
+                      billingSameAsAddress ? null : (
+                        <FieldSet>
+                          <FieldLegend>{t('customer.section.billingAddress')}</FieldLegend>
+                          <FieldGroup>
+                            <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
+                              <form.AppField
+                                name='billingAddress.line1'
+                                children={(field) => (
+                                  <field.TextField label={t('customer.field.addressLine1')} />
+                                )}
+                              />
+                              <form.AppField
+                                name='billingAddress.line2'
+                                children={(field) => (
+                                  <field.TextField label={t('customer.field.addressLine2')} />
+                                )}
+                              />
+                              <form.AppField
+                                name='billingAddress.country'
+                                children={(field) => (
+                                  <field.SelectField
+                                    label={t('customer.field.country')}
+                                    alignItemWithTrigger={false}
+                                    options={countryOptions}
+                                    placeholder={t('customer.placeholder.select')}
+                                  />
+                                )}
+                              />
+                              <form.AppField
+                                name='billingAddress.region'
+                                children={(field) => (
+                                  <field.SelectField
+                                    label={t('customer.field.region')}
+                                    alignItemWithTrigger={false}
+                                    options={regionOptions}
+                                    placeholder={t('customer.placeholder.select')}
+                                  />
+                                )}
+                              />
+                              <form.AppField
+                                name='billingAddress.city'
+                                children={(field) => (
+                                  <field.SelectField
+                                    label={t('customer.field.city')}
+                                    alignItemWithTrigger={false}
+                                    options={cityOptions}
+                                    placeholder={t('customer.placeholder.select')}
+                                  />
+                                )}
+                              />
+                              <form.AppField
+                                name='billingAddress.postalCode'
+                                children={(field) => (
+                                  <field.TextField label={t('customer.field.postalCode')} />
+                                )}
+                              />
+                            </div>
                             <form.AppField
-                              name='billingAddress.country'
+                              name='billingAddress.shortAddress'
                               children={(field) => (
-                                <field.SelectField
-                                  label={t('customer.field.country')}
-                                  alignItemWithTrigger={false}
-                                  options={countryOptions}
-                                  placeholder={t('customer.placeholder.select')}
+                                <field.TextareaField
+                                  label={t('customer.field.shortAddress')}
+                                  rows={3}
+                                  maxLength={500}
                                 />
                               )}
                             />
-                            <form.AppField
-                              name='billingAddress.region'
-                              children={(field) => (
-                                <field.TextField label={t('customer.field.region')} />
-                              )}
-                            />
-                            <form.AppField
-                              name='billingAddress.city'
-                              children={(field) => (
-                                <field.TextField label={t('customer.field.city')} />
-                              )}
-                            />
-                            <form.AppField
-                              name='billingAddress.postalCode'
-                              children={(field) => (
-                                <field.TextField label={t('customer.field.postalCode')} />
-                              )}
-                            />
-                          </div>
-                          <form.AppField
-                            name='billingAddress.shortAddress'
-                            children={(field) => (
-                              <field.TextareaField
-                                label={t('customer.field.shortAddress')}
-                                rows={3}
-                                maxLength={500}
-                              />
-                            )}
-                          />
-                        </FieldGroup>
-                      </FieldSet>
-                    )
-                  }
-                </form.Subscribe>
+                          </FieldGroup>
+                        </FieldSet>
+                      )
+                    }
+                  </form.Subscribe>
 
-                <FieldSet>
-                  <FieldLegend>{t('customer.section.profile')}</FieldLegend>
-                  <FieldGroup>
-                    <form.AppField
-                      name='avatar'
-                      children={(field) => (
-                        <field.FileUploadField
-                          label={t('customer.field.avatar')}
-                          description={t('customer.field.avatarDescription')}
-                          maxFiles={1}
-                          maxSize={300 * 1024}
-                        />
-                      )}
-                    />
-                    <form.AppField
-                      name='status'
-                      children={(field) => (
-                        <field.RadioGroupField
-                          label={t('customer.field.status')}
-                          required
-                          options={statusOptions}
-                        />
-                      )}
-                    />
-                  </FieldGroup>
-                </FieldSet>
-              </FieldGroup>
+                  <FieldSet>
+                    <FieldLegend>{t('customer.section.profile')}</FieldLegend>
+                    <FieldGroup>
+                      <form.AppField
+                        name='avatar'
+                        children={(field) => (
+                          <field.FileUploadField
+                            label={t('customer.field.avatar')}
+                            description={t('customer.field.avatarDescription')}
+                            maxFiles={1}
+                            maxSize={300 * 1024}
+                          />
+                        )}
+                      />
+                      <form.AppField
+                        name='status'
+                        children={(field) => (
+                          <field.RadioGroupField
+                            label={t('customer.field.status')}
+                            required
+                            options={statusOptions}
+                          />
+                        )}
+                      />
+                    </FieldGroup>
+                  </FieldSet>
+                </FieldGroup>
+              )}
             </form>
           </ScrollArea>
 
@@ -541,11 +565,8 @@ export function CustomerFormDialog() {
                 className='min-w-28'
                 disabled={
                   saveStatus === 'loading' ||
-                  Boolean(
-                    selectedCustomer &&
-                    isPosConfigured() &&
-                    detailCustomer?.id !== selectedCustomer.id
-                  )
+                  loadStatus !== 'ready' ||
+                  Boolean(selectedCustomer && detailCustomer?.id !== selectedCustomer.id)
                 }
               >
                 {isEditing ? t('customer.update') : t('customer.save')}

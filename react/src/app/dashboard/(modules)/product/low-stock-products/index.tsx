@@ -9,7 +9,7 @@ export async function generateMetadata() {
 }
 
 export default async function ProductLowStockProductsPage() {
-  const filters = { page: 1, limit: 100 };
+  const filters = {};
   const data = await getProducts(filters);
   return (
     <ProductProvider filters={filters} data={data}>

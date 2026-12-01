@@ -78,9 +78,13 @@ export function CouponPage({ data }: { data: CouponResponse }) {
   }
 
   async function refresh() {
-    const response = await getCoupons();
-    setItems(response.items);
-    toast.success(t('marketing.refreshed'));
+    try {
+      const response = await getCoupons();
+      setItems(response.items);
+      toast.success(t('marketing.refreshed'));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('product.loadError'));
+    }
   }
 
   async function remove(item: CouponRecord) {

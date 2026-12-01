@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import type { TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
@@ -24,10 +25,10 @@ import {
 import { FieldGroup, FieldLegend, FieldSet } from '@shared/components/ui/Field';
 import { ScrollArea } from '@shared/components/ui/ScrollArea';
 import { useAppForm } from '@shared/lib/form';
+import { getUser, getUserRoleOptions } from '@services/api/user/userApi';
 import type { User } from '@services/api/user/userTypes';
 import { toast } from 'sonner';
 import { createUserSchema, type UserFormValues } from '../schemas/userSchema';
-import { getRoleOptions } from './userTable/UserOptions';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
@@ -65,33 +66,45 @@ async function readAvatar(file: File, t: Translate): Promise<string> {
   });
 }
 
+function userFormValues(user?: User): UserFormValues {
+  const bonusTiers = user?.bonusTiers?.length ? user.bonusTiers : [{ from: 0, percent: 0 }];
+  return {
+    first_name: user?.first_name ?? '',
+    last_name: user?.last_name ?? '',
+    email: user?.email ?? '',
+    phone: user?.phone ?? '',
+    password: '',
+    confirmPassword: '',
+    role: user?.role ?? '',
+    status: user?.status ?? 'active',
+    avatar: [],
+    bonusMethod: user?.bonusMethod ?? 'fixed',
+    bonusPercent: user?.bonusPercent ?? 0,
+    bonusTiers
+  };
+}
+
 function UserDialog({ user, open, onOpenChange }: Props) {
   const dispatch = useAppDispatch();
   const status = useAppSelector(selectUserSaveStatus);
   const { t } = useI18n();
   const isEdit = Boolean(user);
-  const roleOptions = getRoleOptions(t);
+  const [detailUser, setDetailUser] = useState<User | null>(null);
+  const [roleOptions, setRoleOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [loadStatus, setLoadStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [loadError, setLoadError] = useState('');
+  const requiredLookupEmpty = loadStatus === 'ready' && roleOptions.length === 0;
   const form = useAppForm({
-    defaultValues: {
-      first_name: user?.first_name ?? '',
-      last_name: user?.last_name ?? '',
-      email: user?.email ?? '',
-      phone: user?.phone ?? '',
-      password: '',
-      confirmPassword: '',
-      role: user?.role ?? '',
-      status: user?.status ?? 'active',
-      avatar: [],
-      bonusMethod: user?.bonusMethod ?? 'fixed',
-      bonusPercent: user?.bonusPercent ?? 0,
-      bonusTiers: user?.bonusTiers ?? [{ from: 0, percent: 0 }]
-    } as UserFormValues,
+    defaultValues: userFormValues(),
     validators: { onSubmit: createUserSchema(t, isEdit) },
     onSubmit: async ({ value }) => {
       const { avatar, confirmPassword: _confirmation, password, ...rest } = value;
 
       try {
-        const avatarUrl = avatar[0] ? await readAvatar(avatar[0], t) : user?.avatarUrl;
+        if (user && detailUser?.id !== user.id) throw new Error(t('user.updateError'));
+        const avatarUrl = avatar[0]
+          ? await readAvatar(avatar[0], t)
+          : (detailUser?.avatarUrl ?? user?.avatarUrl);
         const values = { ...rest, avatarUrl, ...(password ? { password } : {}) };
 
         if (user) await dispatch(updateUser({ id: user.id, values })).unwrap();
@@ -99,11 +112,52 @@ function UserDialog({ user, open, onOpenChange }: Props) {
 
         toast.success(t(isEdit ? 'user.updated' : 'user.created'));
         onOpenChange(false);
-      } catch {
-        toast.error(t(isEdit ? 'user.updateError' : 'user.createError'));
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : t(isEdit ? 'user.updateError' : 'user.createError')
+        );
       }
     }
   });
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setDetailUser(null);
+      setRoleOptions([]);
+      setLoadError('');
+      setLoadStatus('loading');
+      form.reset(userFormValues());
+    });
+    const userRequest = user ? getUser(user.id) : Promise.resolve(null);
+    void Promise.all([getUserRoleOptions(), userRequest])
+      .then(([roles, response]) => {
+        if (!active) return;
+        setRoleOptions(roles);
+        if (user) {
+          if (!response?.success || !response.user) {
+            throw new Error(response?.message ?? t('user.updateError'));
+          }
+          setDetailUser(response.user);
+          form.reset(userFormValues(response.user));
+        }
+        setLoadStatus('ready');
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        const message = error instanceof Error ? error.message : t('user.updateError');
+        setLoadError(message);
+        setLoadStatus('error');
+        toast.error(message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [form, open, t, user]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -125,208 +179,227 @@ function UserDialog({ user, open, onOpenChange }: Props) {
               void form.handleSubmit();
             }}
           >
-            <FieldGroup className='gap-7'>
-              <FieldSet>
-                <FieldLegend>{t('user.section.account')}</FieldLegend>
-                <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
-                  <form.AppField
-                    name='first_name'
-                    children={(field) => (
-                      <field.TextField
-                        label={t('customer.field.firstName')}
-                        required
-                        autoComplete='name'
-                      />
-                    )}
-                  />
-                  <form.AppField
-                    name='email'
-                    children={(field) => (
-                      <field.TextField
-                        label={t('customer.field.email')}
-                        type='email'
-                        required
-                        autoComplete='email'
-                      />
-                    )}
-                  />
-                  <form.AppField
-                    name='phone'
-                    children={(field) => (
-                      <field.TextField
-                        label={t('customer.field.phone')}
-                        type='tel'
-                        placeholder='+994 50 000 00 00'
-                        autoComplete='tel'
-                      />
-                    )}
-                  />
-                  <form.AppField
-                    name='role'
-                    children={(field) => (
-                      <field.SelectField
-                        label={t('user.role')}
-                        required
-                        options={roleOptions}
-                        placeholder={t('customer.placeholder.select')}
-                      />
-                    )}
-                  />
-                  <form.AppField
-                    name='password'
-                    children={(field) => (
-                      <field.TextField
-                        label={t('customer.field.password')}
-                        type='password'
-                        required={!isEdit}
-                        autoComplete='new-password'
-                        description={isEdit ? t('user.password.editHint') : undefined}
-                      />
-                    )}
-                  />
-                  <form.AppField
-                    name='confirmPassword'
-                    children={(field) => (
-                      <field.TextField
-                        label={t('customer.field.confirmPassword')}
-                        type='password'
-                        required={!isEdit}
-                        autoComplete='new-password'
-                      />
-                    )}
-                  />
-                </div>
-              </FieldSet>
+            {loadStatus !== 'ready' ? (
+              <div
+                role={loadStatus === 'error' ? 'alert' : 'status'}
+                className={
+                  loadStatus === 'error'
+                    ? 'text-destructive rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm'
+                    : 'text-muted-foreground rounded-lg border p-4 text-sm'
+                }
+              >
+                {loadStatus === 'error'
+                  ? `${t('common.error')}: ${loadError}`
+                  : t('common.loading')}
+              </div>
+            ) : requiredLookupEmpty ? (
+              <div role='status' className='text-muted-foreground rounded-lg border p-4 text-sm'>
+                {t('table.empty.noData.title')}
+              </div>
+            ) : (
+              <FieldGroup className='gap-7'>
+                <FieldSet>
+                  <FieldLegend>{t('user.section.account')}</FieldLegend>
+                  <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
+                    <form.AppField
+                      name='first_name'
+                      children={(field) => (
+                        <field.TextField
+                          label={t('customer.field.firstName')}
+                          required
+                          autoComplete='name'
+                        />
+                      )}
+                    />
+                    <form.AppField
+                      name='email'
+                      children={(field) => (
+                        <field.TextField
+                          label={t('customer.field.email')}
+                          type='email'
+                          required
+                          autoComplete='email'
+                        />
+                      )}
+                    />
+                    <form.AppField
+                      name='phone'
+                      children={(field) => (
+                        <field.TextField
+                          label={t('customer.field.phone')}
+                          type='tel'
+                          placeholder='+994 50 000 00 00'
+                          autoComplete='tel'
+                        />
+                      )}
+                    />
+                    <form.AppField
+                      name='role'
+                      children={(field) => (
+                        <field.SelectField
+                          label={t('user.role')}
+                          required
+                          options={roleOptions}
+                          placeholder={t('customer.placeholder.select')}
+                        />
+                      )}
+                    />
+                    <form.AppField
+                      name='password'
+                      children={(field) => (
+                        <field.TextField
+                          label={t('customer.field.password')}
+                          type='password'
+                          required={!isEdit}
+                          autoComplete='new-password'
+                          description={isEdit ? t('user.password.editHint') : undefined}
+                        />
+                      )}
+                    />
+                    <form.AppField
+                      name='confirmPassword'
+                      children={(field) => (
+                        <field.TextField
+                          label={t('customer.field.confirmPassword')}
+                          type='password'
+                          required={!isEdit}
+                          autoComplete='new-password'
+                        />
+                      )}
+                    />
+                  </div>
+                </FieldSet>
 
-              <FieldSet>
-                <FieldLegend>{t('user.section.profile')}</FieldLegend>
-                <form.AppField
-                  name='avatar'
-                  children={(field) => (
-                    <field.FileUploadField
-                      label={t('customer.field.avatar')}
-                      maxSize={300 * 1024}
-                      maxFiles={1}
-                      description={t('user.field.avatarDescription')}
-                    />
-                  )}
-                />
-                <form.AppField
-                  name='status'
-                  children={(field) => (
-                    <field.RadioGroupField
-                      label={t('customer.field.status')}
-                      required
-                      options={[
-                        { value: 'active', label: t('customer.status.active') },
-                        { value: 'inactive', label: t('customer.status.inactive') }
-                      ]}
-                    />
-                  )}
-                />
-              </FieldSet>
-
-              <FieldSet>
-                <FieldLegend>{t('user.section.bonus')}</FieldLegend>
-                <form.AppField
-                  name='bonusMethod'
-                  children={(field) => (
-                    <field.RadioGroupField
-                      label={t('user.field.bonusMethod')}
-                      options={[
-                        { value: 'fixed', label: t('user.bonus.fixed') },
-                        { value: 'tiered', label: t('user.bonus.tiered') }
-                      ]}
-                    />
-                  )}
-                />
-                <form.Subscribe
-                  selector={(state) => state.values.bonusMethod}
-                  children={(method) =>
-                    method === 'fixed' ? (
-                      <form.AppField
-                        name='bonusPercent'
-                        children={(field) => (
-                          <field.TextField
-                            type='number'
-                            min={0}
-                            max={100}
-                            step='0.01'
-                            label={t('user.field.bonusPercent')}
-                            description={t('user.bonus.calculation')}
-                          />
-                        )}
+                <FieldSet>
+                  <FieldLegend>{t('user.section.profile')}</FieldLegend>
+                  <form.AppField
+                    name='avatar'
+                    children={(field) => (
+                      <field.FileUploadField
+                        label={t('customer.field.avatar')}
+                        maxSize={300 * 1024}
+                        maxFiles={1}
+                        description={t('user.field.avatarDescription')}
                       />
-                    ) : (
-                      <form.Field
-                        name='bonusTiers'
-                        mode='array'
-                        children={(field) => (
-                          <div className='space-y-4'>
-                            {field.state.value.map((_tier, index) => (
-                              <div
-                                key={index}
-                                className='grid grid-cols-[1fr_1fr_auto] items-end gap-3'
-                              >
-                                <form.AppField
-                                  name={`bonusTiers[${index}].from`}
-                                  children={(tierField) => (
-                                    <tierField.TextField
-                                      label={t('user.field.tierFrom')}
-                                      type='number'
-                                      min={0}
-                                    />
-                                  )}
-                                />
-                                <form.AppField
-                                  name={`bonusTiers[${index}].percent`}
-                                  children={(tierField) => (
-                                    <tierField.TextField
-                                      label={t('user.field.tierPercent')}
-                                      type='number'
-                                      min={0}
-                                      max={100}
-                                    />
-                                  )}
-                                />
-                                <Button
-                                  type='button'
-                                  variant='outline'
-                                  size='icon'
-                                  aria-label={t('user.bonus.removeTier')}
-                                  disabled={field.state.value.length === 1}
-                                  onClick={() => field.removeValue(index)}
+                    )}
+                  />
+                  <form.AppField
+                    name='status'
+                    children={(field) => (
+                      <field.RadioGroupField
+                        label={t('customer.field.status')}
+                        required
+                        options={[
+                          { value: 'active', label: t('customer.status.active') },
+                          { value: 'inactive', label: t('customer.status.inactive') }
+                        ]}
+                      />
+                    )}
+                  />
+                </FieldSet>
+
+                <FieldSet>
+                  <FieldLegend>{t('user.section.bonus')}</FieldLegend>
+                  <form.AppField
+                    name='bonusMethod'
+                    children={(field) => (
+                      <field.RadioGroupField
+                        label={t('user.field.bonusMethod')}
+                        options={[
+                          { value: 'fixed', label: t('user.bonus.fixed') },
+                          { value: 'tiered', label: t('user.bonus.tiered') }
+                        ]}
+                      />
+                    )}
+                  />
+                  <form.Subscribe
+                    selector={(state) => state.values.bonusMethod}
+                    children={(method) =>
+                      method === 'fixed' ? (
+                        <form.AppField
+                          name='bonusPercent'
+                          children={(field) => (
+                            <field.TextField
+                              type='number'
+                              min={0}
+                              max={100}
+                              step='0.01'
+                              label={t('user.field.bonusPercent')}
+                              description={t('user.bonus.calculation')}
+                            />
+                          )}
+                        />
+                      ) : (
+                        <form.Field
+                          name='bonusTiers'
+                          mode='array'
+                          children={(field) => (
+                            <div className='space-y-4'>
+                              {field.state.value.map((_tier, index) => (
+                                <div
+                                  key={index}
+                                  className='grid grid-cols-[1fr_1fr_auto] items-end gap-3'
                                 >
-                                  <Icons.trash aria-hidden='true' />
-                                </Button>
-                              </div>
-                            ))}
-                            <Button
-                              type='button'
-                              variant='outline'
-                              onClick={() =>
-                                field.pushValue({
-                                  from: (field.state.value.at(-1)?.from ?? 0) + 1000,
-                                  percent: 0
-                                })
-                              }
-                            >
-                              <Icons.add aria-hidden='true' />
-                              {t('user.bonus.addTier')}
-                            </Button>
-                            {field.state.meta.errors.length > 0 && (
-                              <p role='alert' className='text-destructive text-sm'>
-                                {t('user.validation.tiersAscending')}
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      />
-                    )
-                  }
-                />
-              </FieldSet>
-            </FieldGroup>
+                                  <form.AppField
+                                    name={`bonusTiers[${index}].from`}
+                                    children={(tierField) => (
+                                      <tierField.TextField
+                                        label={t('user.field.tierFrom')}
+                                        type='number'
+                                        min={0}
+                                      />
+                                    )}
+                                  />
+                                  <form.AppField
+                                    name={`bonusTiers[${index}].percent`}
+                                    children={(tierField) => (
+                                      <tierField.TextField
+                                        label={t('user.field.tierPercent')}
+                                        type='number'
+                                        min={0}
+                                        max={100}
+                                      />
+                                    )}
+                                  />
+                                  <Button
+                                    type='button'
+                                    variant='outline'
+                                    size='icon'
+                                    aria-label={t('user.bonus.removeTier')}
+                                    disabled={field.state.value.length === 1}
+                                    onClick={() => field.removeValue(index)}
+                                  >
+                                    <Icons.trash aria-hidden='true' />
+                                  </Button>
+                                </div>
+                              ))}
+                              <Button
+                                type='button'
+                                variant='outline'
+                                onClick={() =>
+                                  field.pushValue({
+                                    from: (field.state.value.at(-1)?.from ?? 0) + 1000,
+                                    percent: 0
+                                  })
+                                }
+                              >
+                                <Icons.add aria-hidden='true' />
+                                {t('user.bonus.addTier')}
+                              </Button>
+                              {field.state.meta.errors.length > 0 && (
+                                <p role='alert' className='text-destructive text-sm'>
+                                  {t('user.validation.tiersAscending')}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        />
+                      )
+                    }
+                  />
+                </FieldSet>
+              </FieldGroup>
+            )}
           </form>
         </ScrollArea>
 
@@ -335,7 +408,16 @@ function UserDialog({ user, open, onOpenChange }: Props) {
             {t('customer.cancel')}
           </Button>
           <form.AppForm>
-            <form.SubmitButton form='user-form-sheet' size='lg' disabled={status === 'loading'}>
+            <form.SubmitButton
+              form='user-form-sheet'
+              size='lg'
+              disabled={
+                status === 'loading' ||
+                loadStatus !== 'ready' ||
+                requiredLookupEmpty ||
+                Boolean(user && detailUser?.id !== user.id)
+              }
+            >
               {isEdit ? t('customer.update') : t('user.confirm')}
             </form.SubmitButton>
           </form.AppForm>

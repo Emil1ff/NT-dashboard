@@ -17,10 +17,10 @@ import { Switch } from '@shared/components/ui/Switch';
 import { Textarea } from '@shared/components/ui/Textarea';
 import { useAppForm } from '@shared/lib/form';
 import { cn } from '@shared/lib/utils';
-import { isPosConfigured } from '@services/api/pos/posClient';
 import {
   getSystemSettings,
   updateSystemSettings,
+  type SettingsOption,
   type SystemSettingsResponse
 } from '@services/api/settings/settingsApi';
 import {
@@ -45,7 +45,6 @@ interface SettingField {
   kind?: FieldKind;
   hint?: string;
   placeholder?: string;
-  defaultValue?: string;
   options?: string[];
   full?: boolean;
 }
@@ -110,13 +109,11 @@ const sections: SettingSection[] = [
           {
             label: 'Əsas rəng',
             kind: 'color',
-            defaultValue: '#2aa9a4',
             settingKey: 'general.primary_color'
           },
           {
             label: 'İkinci rəng',
             kind: 'color',
-            defaultValue: '#292b5e',
             settingKey: 'general.secondary_color'
           },
           {
@@ -127,19 +124,16 @@ const sections: SettingSection[] = [
           {
             label: 'Valyuta məzənnəsi',
             kind: 'number',
-            defaultValue: '1',
             settingKey: 'general.currency_exchange_rate'
           },
           {
             label: 'Valyuta mübadiləsi mənbəyi',
-            defaultValue: 'USD',
             settingKey: 'general.currency_exchange_from'
           },
           { label: 'Standart vergi (%)', kind: 'number', settingKey: 'general.default_tax' },
           {
             label: 'Şübhəli borc gün limiti',
             kind: 'number',
-            defaultValue: '90',
             settingKey: 'general.bad_debt_days'
           },
           {
@@ -168,7 +162,6 @@ const sections: SettingSection[] = [
             label: 'Gözləməyə alınmış söhbətin müddəti (dəqiqə)',
             settingKey: 'pos_cart.cart_minutes',
             kind: 'number',
-            defaultValue: '15',
             hint: 'Vaxt yalnız “Gözləməyə al” seçildikdə başlayır.',
             full: true
           }
@@ -442,7 +435,6 @@ const sections: SettingSection[] = [
           {
             label: 'Onluq sayların sayı',
             kind: 'number',
-            defaultValue: '2',
             settingKey: 'formating.no_of_decimals'
           }
         ]
@@ -467,7 +459,47 @@ const sections: SettingSection[] = [
 ];
 
 const sectionIds = sections.map((section) => section.id);
+interface SectionVisibilityRule {
+  any: readonly string[];
+  all?: readonly string[];
+}
+
+const sectionVisibilityRules: Record<(typeof sectionIds)[number], SectionVisibilityRule> = {
+  general: { any: ['general', 'general_settings'] },
+  chat: { any: ['chat', 'chat_settings', 'pos_cart'] },
+  login: { any: ['login', 'login_settings', 'general_login'] },
+  payment: {
+    any: ['payment', 'payment_method', 'payment_methods'],
+    all: ['paypal', 'stripe']
+  },
+  smtp: { any: ['smtp', 'smtp_mail', 'mail'] },
+  product: { any: ['product', 'product_settings', 'product_setting'] },
+  api: { any: ['api', 'api_settings', 'api_key'] },
+  production: { any: ['production', 'production_settings', 'production_integration'] },
+  notifications: { any: ['notification', 'notifications', 'notification_settings'] },
+  pusher: { any: ['pusher', 'pusher_settings'] },
+  formatting: { any: ['formatting', 'formating', 'formatting_settings'] },
+  'customer-sources': {
+    any: ['customer_sources', 'customer_source', 'customer_acquisition']
+  }
+};
 type SettingValue = string | boolean | File;
+type SourceItem = Pick<SettingsOption, 'name' | 'sortOrder'>;
+
+function normalizeVisibilityKey(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s.-]+/g, '_');
+}
+
+function isSectionVisible(sectionId: string, allowed: ReadonlySet<string>): boolean {
+  const rule = sectionVisibilityRules[sectionId];
+  if (!rule) return false;
+  return (
+    rule.any.some((key) => allowed.has(key)) || Boolean(rule.all?.every((key) => allowed.has(key)))
+  );
+}
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -582,14 +614,14 @@ function FieldControl({
       {field.kind === 'textarea' ? (
         <Textarea
           id={id}
-          value={String(value ?? field.defaultValue ?? '')}
+          value={String(value ?? '')}
           onChange={(event) => onChange(event.target.value)}
           className='min-h-28'
         />
       ) : field.kind === 'select' ? (
         <select
           id={id}
-          value={String(value ?? field.options?.[0] ?? '')}
+          value={String(value ?? '')}
           onChange={(event) => onChange(event.target.value)}
           className='border-input bg-background h-9 w-full rounded-lg border px-3 text-sm'
         >
@@ -614,7 +646,7 @@ function FieldControl({
         <Input
           id={id}
           type='color'
-          value={String(value ?? field.defaultValue ?? '#000000')}
+          value={String(value ?? '')}
           onChange={(event) => onChange(event.target.value)}
           className='h-9 w-full p-1'
         />
@@ -622,7 +654,7 @@ function FieldControl({
         <Input
           id={id}
           type={field.kind ?? 'text'}
-          value={String(value ?? field.defaultValue ?? '')}
+          value={String(value ?? '')}
           onChange={(event) => onChange(event.target.value)}
           placeholder={field.placeholder}
           autoComplete={field.kind === 'password' ? 'off' : undefined}
@@ -639,7 +671,7 @@ function SourceTable({
   onAdd
 }: {
   title: string;
-  items: string[];
+  items: SourceItem[];
   onAdd: (name: string) => void;
 }) {
   const defaultValues: SettingsSourceFormValues = { name: '' };
@@ -689,13 +721,13 @@ function SourceTable({
           {items.length === 0 ? (
             <p className='text-muted-foreground px-3 py-5 text-sm'>Hələ mənbə əlavə edilməyib.</p>
           ) : (
-            items.map((item, index) => (
+            items.map((item) => (
               <div
-                key={`${item}-${index}`}
+                key={`${item.name}-${item.sortOrder}`}
                 className='grid grid-cols-[1fr_auto] gap-4 border-t border-border px-3 py-2 text-sm'
               >
-                <span>{item}</span>
-                <span className='text-muted-foreground'>{index + 1}</span>
+                <span>{item.name}</span>
+                <span className='text-muted-foreground'>{item.sortOrder}</span>
               </div>
             ))
           )}
@@ -706,35 +738,46 @@ function SourceTable({
 }
 
 export function OtherSettings() {
-  const { translateNavigation } = useI18n();
+  const { t, translateNavigation } = useI18n();
   const [sectionId, setSectionId] = useQueryState(
     'section',
     parseAsStringLiteral(sectionIds).withDefault('general')
   );
   const [values, setValues] = useState<Record<string, SettingValue>>({});
-  const [sources, setSources] = useState<Record<string, string[]>>({});
-  const [newSources, setNewSources] = useState<Record<string, string[]>>({});
+  const [sources, setSources] = useState<Record<string, SourceItem[]>>({});
+  const [newSources, setNewSources] = useState<Record<string, SourceItem[]>>({});
   const [remote, setRemote] = useState<SystemSettingsResponse | null>(null);
   const [dirtyKeys, setDirtyKeys] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
-  const activeSection = sections.find((section) => section.id === sectionId) ?? sections[0];
-  const groups: SettingGroup[] = [
-    ...(activeSection.id === 'general'
-      ? []
-      : [{ title: 'Mağaza məlumatları', fields: commonStoreFields }]),
-    ...activeSection.groups,
-    ...(activeSection.id === 'general'
-      ? [{ title: 'Mağaza məlumatları', fields: commonStoreFields }]
-      : [])
-  ];
+  const visibleSections = useMemo(() => {
+    if (!remote) return [];
+    if (remote.visibleSections === null) return sections;
+    const allowed = new Set(remote.visibleSections.map(normalizeVisibilityKey));
+    return sections.filter((section) => isSectionVisible(section.id, allowed));
+  }, [remote]);
+  const activeSection =
+    visibleSections.find((section) => section.id === sectionId) ?? visibleSections[0];
+  const activeSectionId = activeSection?.id;
+  const groups: SettingGroup[] = activeSection
+    ? [
+        ...activeSection.groups,
+        ...(activeSection.id === 'general'
+          ? [{ title: 'Mağaza məlumatları', fields: commonStoreFields }]
+          : [])
+      ]
+    : [];
 
   const canSave = useMemo(
     () => dirtyKeys.size > 0 || Object.values(newSources).some((items) => items.length > 0),
     [dirtyKeys, newSources]
   );
+
+  useEffect(() => {
+    if (activeSectionId && activeSectionId !== sectionId) void setSectionId(activeSectionId);
+  }, [activeSectionId, sectionId, setSectionId]);
 
   useEffect(() => {
     let active = true;
@@ -744,8 +787,14 @@ export function OtherSettings() {
         setRemote(response);
         setValues(hydratedValues(response));
         setSources({
-          'Sosial şəbəkələr': response.socialNetworks.map((item) => item.name),
-          'Partnyor mağazalar': response.partnerStores.map((item) => item.name)
+          'Sosial şəbəkələr': response.socialNetworks.map(({ name, sortOrder }) => ({
+            name,
+            sortOrder
+          })),
+          'Partnyor mağazalar': response.partnerStores.map(({ name, sortOrder }) => ({
+            name,
+            sortOrder
+          }))
         });
         setError('');
       })
@@ -775,12 +824,20 @@ export function OtherSettings() {
       const partners = newSources['Partnyor mağazalar'] ?? [];
       if (social.length > 0) {
         payload.customer_acquisition_social_networks = {
-          new: social.map((name, index) => ({ name, status: 'active', sort_order: index }))
+          new: social.map(({ name, sortOrder }) => ({
+            name,
+            status: 'active',
+            sort_order: sortOrder
+          }))
         };
       }
       if (partners.length > 0) {
         payload.customer_acquisition_partner_stores = {
-          new: partners.map((name, index) => ({ name, status: 'active', sort_order: index }))
+          new: partners.map(({ name, sortOrder }) => ({
+            name,
+            status: 'active',
+            sort_order: sortOrder
+          }))
         };
       }
       await updateSystemSettings(payload, remote?.snapshot);
@@ -788,8 +845,14 @@ export function OtherSettings() {
       setRemote(response);
       setValues(hydratedValues(response));
       setSources({
-        'Sosial şəbəkələr': response.socialNetworks.map((item) => item.name),
-        'Partnyor mağazalar': response.partnerStores.map((item) => item.name)
+        'Sosial şəbəkələr': response.socialNetworks.map(({ name, sortOrder }) => ({
+          name,
+          sortOrder
+        })),
+        'Partnyor mağazalar': response.partnerStores.map(({ name, sortOrder }) => ({
+          name,
+          sortOrder
+        }))
       });
       setDirtyKeys(new Set());
       setNewSources({});
@@ -811,13 +874,13 @@ export function OtherSettings() {
               <CardTitle>Bölmələr</CardTitle>
             </CardHeader>
             <CardContent className='flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible'>
-              {sections.map((section) => (
+              {visibleSections.map((section) => (
                 <Button
                   key={section.id}
                   type='button'
-                  variant={section.id === sectionId ? 'secondary' : 'ghost'}
+                  variant={section.id === activeSectionId ? 'secondary' : 'ghost'}
                   onClick={() => void setSectionId(section.id)}
-                  aria-current={section.id === sectionId ? 'page' : undefined}
+                  aria-current={section.id === activeSectionId ? 'page' : undefined}
                   className='min-w-max justify-start lg:w-full lg:min-w-0'
                 >
                   <span className='truncate'>{section.title}</span>
@@ -830,69 +893,93 @@ export function OtherSettings() {
         <div className='grid min-w-0 content-start gap-5'>
           <div className='flex flex-wrap items-start justify-between gap-3'>
             <div>
-              <h2 className='text-xl font-semibold'>{activeSection.title}</h2>
-              <p className='text-muted-foreground mt-1 text-sm'>{activeSection.description}</p>
+              <h2 className='text-xl font-semibold'>{activeSection?.title ?? 'Digər'}</h2>
+              {activeSection ? (
+                <p className='text-muted-foreground mt-1 text-sm'>{activeSection.description}</p>
+              ) : null}
             </div>
-            <Button disabled={loading || saving || !canSave} onClick={() => void saveSettings()}>
+            <Button
+              disabled={loading || saving || !remote || !activeSection || !canSave}
+              onClick={() => void saveSettings()}
+            >
               {saving ? 'Yadda saxlanılır…' : 'Yadda saxla'}
             </Button>
           </div>
-          {isPosConfigured() ? null : (
-            <p className='text-muted-foreground text-sm'>
-              POS API sazlanmadığı üçün lokal rejim aktivdir.
+          {loading ? (
+            <p role='status' className='text-sm text-muted-foreground'>
+              {t('branch.loading')}
             </p>
-          )}
-          {error ? (
+          ) : error && !remote ? (
             <p role='alert' className='text-sm text-destructive'>
               {error}
             </p>
-          ) : null}
-          {saved ? (
-            <p role='status' className='text-sm text-emerald-700'>
-              Tənzimləmələr yadda saxlanıldı.
+          ) : !activeSection ? (
+            <p role='alert' className='text-sm text-destructive'>
+              Bu tənzimləmə bölmələrinə giriş icazəsi yoxdur.
             </p>
-          ) : null}
-          {groups.map((group, groupIndex) =>
-            activeSection.id === 'customer-sources' && group.title !== 'Mağaza məlumatları' ? (
-              <SourceTable
-                key={group.title}
-                title={group.title}
-                items={sources[group.title] ?? []}
-                onAdd={(name) => {
-                  setSources((current) => ({
-                    ...current,
-                    [group.title]: [...(current[group.title] ?? []), name]
-                  }));
-                  setNewSources((current) => ({
-                    ...current,
-                    [group.title]: [...(current[group.title] ?? []), name]
-                  }));
-                  setSaved(false);
-                }}
-              />
-            ) : (
-              <Card key={group.title}>
-                <CardHeader>
-                  <CardTitle>{group.title}</CardTitle>
-                  {group.description && <CardDescription>{group.description}</CardDescription>}
-                </CardHeader>
-                <CardContent className='grid gap-4 md:grid-cols-2'>
-                  {group.fields.map((field, fieldIndex) => {
-                    const key =
-                      field.settingKey ?? `${activeSection.id}-${groupIndex}-${fieldIndex}`;
-                    return (
-                      <FieldControl
-                        key={key}
-                        id={`setting-${key}`}
-                        field={field}
-                        value={values[key]}
-                        onChange={(value) => updateValue(key, value)}
-                      />
-                    );
-                  })}
-                </CardContent>
-              </Card>
-            )
+          ) : (
+            <>
+              {error ? (
+                <p role='alert' className='text-sm text-destructive'>
+                  {error}
+                </p>
+              ) : null}
+              {saved ? (
+                <p role='status' className='text-sm text-emerald-700'>
+                  Tənzimləmələr yadda saxlanıldı.
+                </p>
+              ) : null}
+              {groups.map((group, groupIndex) =>
+                activeSection.id === 'customer-sources' && group.title !== 'Mağaza məlumatları' ? (
+                  <SourceTable
+                    key={group.title}
+                    title={group.title}
+                    items={sources[group.title] ?? []}
+                    onAdd={(name) => {
+                      const currentItems = sources[group.title] ?? [];
+                      const item: SourceItem = {
+                        name,
+                        sortOrder:
+                          currentItems.length === 0
+                            ? 0
+                            : Math.max(...currentItems.map((source) => source.sortOrder)) + 1
+                      };
+                      setSources((current) => ({
+                        ...current,
+                        [group.title]: [...(current[group.title] ?? []), item]
+                      }));
+                      setNewSources((current) => ({
+                        ...current,
+                        [group.title]: [...(current[group.title] ?? []), item]
+                      }));
+                      setSaved(false);
+                    }}
+                  />
+                ) : (
+                  <Card key={group.title}>
+                    <CardHeader>
+                      <CardTitle>{group.title}</CardTitle>
+                      {group.description && <CardDescription>{group.description}</CardDescription>}
+                    </CardHeader>
+                    <CardContent className='grid gap-4 md:grid-cols-2'>
+                      {group.fields.map((field, fieldIndex) => {
+                        const key =
+                          field.settingKey ?? `${activeSection.id}-${groupIndex}-${fieldIndex}`;
+                        return (
+                          <FieldControl
+                            key={key}
+                            id={`setting-${key}`}
+                            field={field}
+                            value={values[key]}
+                            onChange={(value) => updateValue(key, value)}
+                          />
+                        );
+                      })}
+                    </CardContent>
+                  </Card>
+                )
+              )}
+            </>
           )}
         </div>
       </div>

@@ -97,8 +97,7 @@ export const navGroups = [
           },
           {
             title: 'Qaytarma Sorğuları',
-            url: '/dashboard/sales-returns/requests',
-            label: '0'
+            url: '/dashboard/sales-returns/requests'
           }
         ]
       },

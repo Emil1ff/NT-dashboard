@@ -1,9 +1,3 @@
-import {
-  createWarehouseRecord,
-  deleteWarehouseRecord,
-  getWarehouseDataRecords,
-  updateWarehouseRecord
-} from './warehouseMock';
 import type {
   UpdateWarehouseRequest,
   WarehouseDataResponse,
@@ -11,7 +5,7 @@ import type {
   WarehouseInput,
   WarehouseResponse
 } from './warehouseTypes';
-import { isPosConfigured, posRequest } from '@services/api/pos/posClient';
+import { posRequest } from '@services/api/pos/posClient';
 import { posCollection } from '@services/api/pos/posCollection';
 import {
   id,
@@ -81,74 +75,70 @@ async function warehouseBody(values: WarehouseInput) {
 }
 
 export function getWarehouseData(): Promise<WarehouseDataResponse> {
-  if (isPosConfigured())
-    return Promise.all([
-      posCollection('api/v100/admin/warehouses'),
-      posCollection('api/v100/admin/warehouse-transfers')
-    ]).then(([warehouses, transfers]) => ({
-      success: true,
-      message: 'Warehouse data loaded',
-      warehouses: warehouses.map(posWarehouse),
-      transfers: transfers.map((item) => ({
-        id: id(item.id),
-        date: text(item.date),
-        type: text(item.transfer_type),
-        sourceWarehouse: relationName(item.from_warehouse),
-        destinationWarehouse: relationName(item.to_warehouse),
-        status:
-          item.status === 'completed' || item.status === 'cancelled' ? item.status : 'pending',
-        createdBy: relationName(item.creator)
-      }))
-    }));
-  return getWarehouseDataRecords();
+  return Promise.all([
+    posCollection('api/v100/admin/warehouses'),
+    posCollection('api/v100/admin/warehouse-transfers')
+  ]).then(([warehouses, transfers]) => ({
+    success: true,
+    message: 'Warehouse data loaded',
+    warehouses: warehouses.map(posWarehouse),
+    transfers: transfers.map((item) => ({
+      id: id(item.id),
+      date: text(item.date),
+      type: text(item.transfer_type),
+      sourceWarehouse: relationName(item.from_warehouse),
+      destinationWarehouse: relationName(item.to_warehouse),
+      status: item.status === 'completed' || item.status === 'cancelled' ? item.status : 'pending',
+      createdBy: relationName(item.creator)
+    }))
+  }));
 }
 
 export async function getWarehouseOptions(): Promise<Array<{ id: number; name: string }>> {
-  if (isPosConfigured()) {
-    return (await posCollection('api/v100/admin/warehouses')).map((item) => ({
-      id: requiredId(item.id, 'Warehouse'),
-      name: requiredText(item.name, 'Warehouse')
-    }));
-  }
-  const response = await getWarehouseDataRecords();
-  return response.warehouses.map(({ id: warehouseId, name }) => ({ id: warehouseId, name }));
+  return (await posCollection('api/v100/admin/warehouses')).map((item) => ({
+    id: requiredId(item.id, 'Warehouse'),
+    name: requiredText(item.name, 'Warehouse')
+  }));
+}
+
+export async function getWarehouse(id: number): Promise<WarehouseResponse> {
+  const item = await posRequest<PosRecord>(`api/v100/admin/warehouses/${id}`);
+  return {
+    success: true,
+    message: 'Warehouse loaded',
+    warehouse: posWarehouse(item)
+  };
 }
 
 export async function createWarehouse(values: WarehouseInput): Promise<WarehouseResponse> {
-  if (isPosConfigured())
-    return posRequest<PosRecord>('api/v100/admin/warehouses', {
-      method: 'POST',
-      body: JSON.stringify(await warehouseBody(values))
-    }).then((item) => ({
-      success: true,
-      message: 'Warehouse created',
-      warehouse: posWarehouse(item)
-    }));
-  return createWarehouseRecord(values);
+  return posRequest<PosRecord>('api/v100/admin/warehouses', {
+    method: 'POST',
+    body: JSON.stringify(await warehouseBody(values))
+  }).then((item) => ({
+    success: true,
+    message: 'Warehouse created',
+    warehouse: posWarehouse(item)
+  }));
 }
 
 export async function updateWarehouse({
   id,
   values
 }: UpdateWarehouseRequest): Promise<WarehouseResponse> {
-  if (isPosConfigured())
-    return posRequest<PosRecord>(`api/v100/admin/warehouses/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(await warehouseBody(values))
-    }).then((item) => ({
-      success: true,
-      message: 'Warehouse updated',
-      warehouse: posWarehouse(item)
-    }));
-  return updateWarehouseRecord(id, values);
+  return posRequest<PosRecord>(`api/v100/admin/warehouses/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(await warehouseBody(values))
+  }).then((item) => ({
+    success: true,
+    message: 'Warehouse updated',
+    warehouse: posWarehouse(item)
+  }));
 }
 
 export function deleteWarehouse(id: number): Promise<WarehouseDeleteResponse> {
-  if (isPosConfigured())
-    return posRequest(`api/v100/admin/warehouses/${id}`, { method: 'DELETE' }).then(() => ({
-      success: true,
-      message: 'Warehouse deleted',
-      id
-    }));
-  return deleteWarehouseRecord(id);
+  return posRequest(`api/v100/admin/warehouses/${id}`, { method: 'DELETE' }).then(() => ({
+    success: true,
+    message: 'Warehouse deleted',
+    id
+  }));
 }

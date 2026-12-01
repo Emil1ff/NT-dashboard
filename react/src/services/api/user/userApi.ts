@@ -1,5 +1,3 @@
-import { z } from 'zod';
-import { fakeUsers } from './userMock';
 import type {
   UpdateUserPayload,
   UserFilters,
@@ -7,7 +5,7 @@ import type {
   UserResponse,
   UsersResponse
 } from './userTypes';
-import { getPosBranch, isPosConfigured, posRequest } from '@services/api/pos/posClient';
+import { getPosBranch, posRequest } from '@services/api/pos/posClient';
 import { posCollection } from '@services/api/pos/posCollection';
 import {
   id,
@@ -135,84 +133,59 @@ function sameRole(
 
 /** User transport layer. Redux state and request lifecycles belong to userSlice. */
 export async function getUsers(filters: UserFilters): Promise<UsersResponse> {
-  if (isPosConfigured()) {
-    const all = (await posCollection('api/v100/admin/users')).map(posUser);
-    const filtered = all.filter(
-      (item) =>
-        (!filters.search ||
-          `${item.first_name} ${item.last_name} ${item.email}`
-            .toLocaleLowerCase()
-            .includes(filters.search.toLocaleLowerCase())) &&
-        (!filters.roles || item.role === filters.roles)
-    );
-    const limit = filters.limit ?? 10;
-    const offset = Math.max(0, (filters.page ?? 1) - 1) * limit;
-    return {
-      success: true,
-      message: 'Users loaded',
-      time: new Date().toISOString(),
-      total_users: filtered.length,
-      offset,
-      limit,
-      users: filtered.slice(offset, offset + limit)
-    };
-  }
-  return fakeUsers.getUsers(filters);
+  const all = (await posCollection('api/v100/admin/users')).map(posUser);
+  const filtered = all.filter(
+    (item) =>
+      (!filters.search ||
+        `${item.first_name} ${item.last_name} ${item.email}`
+          .toLocaleLowerCase()
+          .includes(filters.search.toLocaleLowerCase())) &&
+      (!filters.roles || item.role === filters.roles)
+  );
+  const limit = filters.limit ?? 10;
+  const offset = Math.max(0, (filters.page ?? 1) - 1) * limit;
+  return {
+    success: true,
+    message: 'Users loaded',
+    time: new Date().toISOString(),
+    total_users: filtered.length,
+    offset,
+    limit,
+    users: filtered.slice(offset, offset + limit)
+  };
+}
+
+export async function getUser(id: number): Promise<UserResponse> {
+  const item = await posRequest<PosRecord>(`api/v100/admin/users/${id}`);
+  return { success: true, message: 'User loaded', user: posUser(item) };
+}
+
+export async function getUserRoleOptions(): Promise<Array<{ value: string; label: string }>> {
+  const roles = await posCollection('api/v100/admin/roles');
+  return roles.flatMap((role) => {
+    const name = text(role.name).trim();
+    return name ? [{ value: name, label: name }] : [];
+  });
 }
 
 export async function createUser(values: UserMutationPayload): Promise<UserResponse> {
-  if (isPosConfigured()) {
-    const item = await posRequest<PosRecord>('api/v100/admin/users', {
-      method: 'POST',
-      body: JSON.stringify(await userBody(values))
-    });
-    return { success: true, message: 'User created', user: posUser(item) };
-  }
-  z.object({
-    first_name: z.string().trim().min(1),
-    email: z.string().email(),
-    role: z.string().min(1),
-    password: z.string().min(8)
-  }).parse(values);
-  if (
-    fakeUsers.records.some((user) => user.email.toLowerCase() === values.email.trim().toLowerCase())
-  ) {
-    return { success: false, message: 'Bu e-poçt artıq istifadə olunur' };
-  }
-  const { password: _password, ...profile } = values;
-  return fakeUsers.createUser(profile);
+  const item = await posRequest<PosRecord>('api/v100/admin/users', {
+    method: 'POST',
+    body: JSON.stringify(await userBody(values))
+  });
+  return { success: true, message: 'User created', user: posUser(item) };
 }
 
 export async function updateUser({ id, values }: UpdateUserPayload): Promise<UserResponse> {
-  if (isPosConfigured()) {
-    const existing = posUser(await posRequest<PosRecord>(`api/v100/admin/users/${id}`));
-    const item = await posRequest<PosRecord>(`api/v100/admin/users/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(await userBody(values, existing))
-    });
-    return { success: true, message: 'User updated', user: posUser(item) };
-  }
-  z.object({
-    first_name: z.string().trim().min(1),
-    email: z.string().trim().email(),
-    role: z.string().min(1),
-    password: z.string().min(8).optional()
-  }).parse(values);
-  if (
-    fakeUsers.records.some(
-      (user) => user.id !== id && user.email.toLowerCase() === values.email.trim().toLowerCase()
-    )
-  ) {
-    return { success: false, message: 'Bu e-poçt artıq istifadə olunur' };
-  }
-  const { password: _password, ...profile } = values;
-  return fakeUsers.updateUser(id, profile);
+  const existing = posUser(await posRequest<PosRecord>(`api/v100/admin/users/${id}`));
+  const item = await posRequest<PosRecord>(`api/v100/admin/users/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(await userBody(values, existing))
+  });
+  return { success: true, message: 'User updated', user: posUser(item) };
 }
 
 export async function deleteUser(id: number): Promise<UserResponse> {
-  if (isPosConfigured()) {
-    await posRequest(`api/v100/admin/users/${id}`, { method: 'DELETE' });
-    return { success: true, message: 'User deleted' };
-  }
-  return fakeUsers.deleteUser(id);
+  await posRequest(`api/v100/admin/users/${id}`, { method: 'DELETE' });
+  return { success: true, message: 'User deleted' };
 }

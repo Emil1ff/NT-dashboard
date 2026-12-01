@@ -10,7 +10,6 @@ import { Switch } from '@shared/components/ui/Switch';
 import type { Product } from '@services/api/product/productTypes';
 import { ProductFormDialog } from '../ProductFormDialog';
 import { ProductImportDialog } from '../ProductImportDialog';
-import { ProductTransferDialog } from '../ProductTransferDialog';
 import { getProductColumns } from './ProductColumns';
 import { ProductDeleteDialog } from './ProductDeleteDialog';
 import { ProductTableActions } from './ProductTableActions';
@@ -57,7 +56,6 @@ export function ProductTable() {
       </div>
       <ProductFormDialog />
       <ProductImportDialog />
-      <ProductTransferDialog />
       <ProductDeleteDialog />
     </>
   );

@@ -37,7 +37,6 @@ import type {
   SalesReportResponse,
   SalesReportWarehouse
 } from '@services/api/reports/salesReportTypes';
-import { isPosConfigured } from '@services/api/pos/posClient';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 type WarehouseFilter = SalesReportWarehouse | 'all';
@@ -48,18 +47,12 @@ interface SalesReportRow {
   date: string;
   warehouse: string;
   customer: string;
-  purchasePrice: number;
   tax: number;
   discount: number;
   total: number;
   paid: number;
   debt: number;
 }
-
-const warehouseKeys: Record<string, TranslationKey> = {
-  central: 'salesReport.warehouse.central',
-  branch28May: 'salesReport.warehouse.branch28May'
-};
 
 export function SalesReportPage({ data }: { data: SalesReportResponse }) {
   const { locale, t } = useI18n();
@@ -90,16 +83,15 @@ export function SalesReportPage({ data }: { data: SalesReportResponse }) {
         id: item.id,
         invoiceId: item.invoiceId,
         date: formatReportDate(item.date, locale),
-        warehouse: warehouseKeys[item.warehouse] ? t(warehouseKeys[item.warehouse]) : item.warehouse,
+        warehouse: item.warehouse,
         customer: item.customer,
-        purchasePrice: item.purchasePrice,
         tax: item.tax,
         discount: item.discount,
         total: item.total,
         paid: item.paid,
         debt: item.debt
       })),
-    [filteredItems, locale, t]
+    [filteredItems, locale]
   );
 
   const totals = filteredItems.reduce(
@@ -151,7 +143,9 @@ export function SalesReportPage({ data }: { data: SalesReportResponse }) {
                   <SelectGroup>
                     <SelectItem value='all'>{t('salesReport.warehouse.all')}</SelectItem>
                     {warehouses.map((warehouse) => (
-                      <SelectItem key={warehouse} value={warehouse}>{getWarehouseLabel(warehouse, t)}</SelectItem>
+                      <SelectItem key={warehouse} value={warehouse}>
+                        {getWarehouseLabel(warehouse, t)}
+                      </SelectItem>
                     ))}
                   </SelectGroup>
                 </SelectContent>
@@ -297,7 +291,6 @@ function getColumns(t: Translate): ColumnDef<DataTableFeatures, SalesReportRow>[
     reportColumn('date', 'sales.date', t),
     reportColumn('warehouse', 'sales.warehouse', t),
     reportColumn('customer', 'sales.customer', t),
-    ...(!isPosConfigured() ? [currencyColumn('purchasePrice', 'salesReport.purchasePrice', t)] : []),
     currencyColumn('tax', 'salesReport.tax', t),
     currencyColumn('discount', 'sales.discount', t),
     currencyColumn('total', 'sales.total', t),
@@ -346,7 +339,6 @@ function SalesReportActions({
     { label: t('sales.date'), getValue: (item) => item.date },
     { label: t('sales.warehouse'), getValue: (item) => item.warehouse },
     { label: t('sales.customer'), getValue: (item) => item.customer },
-    ...(!isPosConfigured() ? [{ label: t('salesReport.purchasePrice'), getValue: (item: SalesReportRow) => item.purchasePrice }] : []),
     { label: t('salesReport.tax'), getValue: (item) => item.tax },
     { label: t('sales.discount'), getValue: (item) => item.discount },
     { label: t('sales.total'), getValue: (item) => item.total },
@@ -371,7 +363,7 @@ function SalesReportActions({
 }
 
 function getWarehouseLabel(value: WarehouseFilter, t: Translate) {
-  return value === 'all' ? t('salesReport.warehouse.all') : warehouseKeys[value] ? t(warehouseKeys[value]) : value;
+  return value === 'all' ? t('salesReport.warehouse.all') : value;
 }
 
 function formatReportDate(date: string, locale: 'az' | 'en' | 'ru') {

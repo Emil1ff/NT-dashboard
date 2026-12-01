@@ -38,18 +38,16 @@ export async function getManagementRoles(): Promise<ManagementRecord[]> {
   return (await posCollection('api/v100/admin/roles'))
     .map((item): ManagementRecord | null => {
       const roleId = posId(item.id);
-      return roleId > 0
-        ? { id: String(roleId), name: text(item.name ?? item.display_name) }
-        : null;
+      return roleId > 0 ? { id: String(roleId), name: text(item.name ?? item.display_name) } : null;
     })
     .filter((role): role is ManagementRecord => role !== null);
 }
 
 export async function saveManagementRole(name: string, roleId?: string): Promise<void> {
-  await posRequest<PosRecord>(
-    roleId ? `api/v100/admin/roles/${roleId}` : 'api/v100/admin/roles',
-    { method: roleId ? 'PUT' : 'POST', body: JSON.stringify({ name: name.trim() }) }
-  );
+  await posRequest<PosRecord>(roleId ? `api/v100/admin/roles/${roleId}` : 'api/v100/admin/roles', {
+    method: roleId ? 'PUT' : 'POST',
+    body: JSON.stringify({ name: name.trim() })
+  });
 }
 
 export async function deleteManagementRole(roleId: string): Promise<void> {
@@ -73,19 +71,11 @@ function hasField(item: PosRecord, ...keys: string[]): boolean {
   return keys.some((key) => Object.prototype.hasOwnProperty.call(item, key));
 }
 
-async function optionalCollection(path: string): Promise<PosRecord[]> {
-  try {
-    return await posCollection(path);
-  } catch {
-    return [];
-  }
-}
-
 export async function getManagementStores(): Promise<ManagementStoreData> {
   const [stores, users, warehouses] = await Promise.all([
     posCollection('api/v100/admin/stores'),
-    optionalCollection('api/v100/admin/users'),
-    optionalCollection('api/v100/admin/warehouses')
+    posCollection('api/v100/admin/users'),
+    posCollection('api/v100/admin/warehouses')
   ]);
   const userOptions = users
     .map(managementOption)
@@ -231,8 +221,7 @@ function salesRepresentativePayload(
     status: representative.status === 'inactive' ? 'inactive' : 'active',
     bonusMethod,
     bonusPercent: Number.parseFloat(representative.bonusPercent) || 0,
-    bonusTiers:
-      bonusMethod === 'tiered' ? parseBonusStages(representative.bonusStages ?? '') : [],
+    bonusTiers: bonusMethod === 'tiered' ? parseBonusStages(representative.bonusStages ?? '') : [],
     ...(representative.password ? { password: representative.password } : {})
   };
 }
@@ -250,9 +239,7 @@ export async function saveManagementSalesRepresentative(
   if (!response.success) throw new Error(response.message);
 }
 
-export async function deleteManagementSalesRepresentative(
-  representativeId: string
-): Promise<void> {
+export async function deleteManagementSalesRepresentative(representativeId: string): Promise<void> {
   const response = await deleteUser(Number(representativeId));
   if (!response.success) throw new Error(response.message);
 }

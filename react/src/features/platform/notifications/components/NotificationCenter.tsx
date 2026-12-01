@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { Icons } from '@shared/components/Icons';
 import { localeTags } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
@@ -14,20 +15,24 @@ import { useRouter } from 'next/navigation';
 
 const MAX_VISIBLE = 5;
 
-const actionRoutes: Record<string, string> = {
-  view: '/dashboard/overview',
-  'view-product': '/dashboard/product',
-  billing: '/dashboard/overview',
-  open: '/dashboard/kanban',
-  'open-chat': '/dashboard/chat'
-};
-
 export function NotificationCenter() {
-  const { notifications, markAsRead, markAllAsRead, unreadCount } = useNotificationStore();
+  const {
+    notifications,
+    loading,
+    error,
+    loadNotifications,
+    markAsRead,
+    markAllAsRead,
+    unreadCount
+  } = useNotificationStore();
   const router = useRouter();
   const { locale, t, tp } = useI18n();
   const count = unreadCount();
   const visibleNotifications = notifications.slice(0, MAX_VISIBLE);
+
+  useEffect(() => {
+    loadNotifications();
+  }, [loadNotifications]);
 
   return (
     <Popover>
@@ -85,7 +90,13 @@ export function NotificationCenter() {
         </div>
         <Separator />
         <ScrollArea className='h-[400px]'>
-          {notifications.length === 0 ? (
+          {error ? (
+            <p role='alert' className='p-4 text-sm text-destructive'>
+              {error}
+            </p>
+          ) : loading ? (
+            <p className='p-4 text-sm text-muted-foreground'>{t('branch.loading')}</p>
+          ) : notifications.length === 0 ? (
             <div className='flex flex-col items-center justify-center py-12'>
               <Icons.notification className='text-muted-foreground/40 mb-2 h-8 w-8' />
               <p className='text-muted-foreground text-sm'>{t('notifications.emptyYet')}</p>
@@ -96,22 +107,25 @@ export function NotificationCenter() {
                 <NotificationCard
                   key={notification.id}
                   id={notification.id}
-                  title={t(notification.title)}
-                  body={t(notification.body)}
+                  title={notification.title}
+                  body={notification.body}
                   status={notification.status}
                   createdAt={notification.createdAt}
                   actions={notification.actions?.map((action) => ({
                     ...action,
-                    label: t(action.label)
+                    label: action.label || t('customer.actions.view')
                   }))}
                   locale={localeTags[locale]}
                   markAsReadLabel={t('notifications.markAsRead')}
                   onMarkAsRead={markAsRead}
                   onAction={(notifId, actionId) => {
-                    const route = actionRoutes[actionId];
+                    const route = notification.actions?.find(
+                      (action) => action.id === actionId
+                    )?.route;
                     if (route) {
                       markAsRead(notifId);
-                      router.push(route);
+                      if (route.startsWith('/dashboard')) router.push(route);
+                      else if (/^https?:\/\//.test(route)) window.location.assign(route);
                     }
                   }}
                 />

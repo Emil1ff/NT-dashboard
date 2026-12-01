@@ -26,6 +26,16 @@ export interface ProductionOrder {
 
 export type ProductionOrderInput = Omit<ProductionOrder, 'id' | 'remainingQuantity'>;
 
+export interface ProductionOrderOption {
+  value: string;
+  label: string;
+}
+
+export interface ProductionOrderOptions {
+  warehouses: ProductionOrderOption[];
+  responsibles: ProductionOrderOption[];
+}
+
 export interface ProductionBatch {
   id: number;
   code: string;

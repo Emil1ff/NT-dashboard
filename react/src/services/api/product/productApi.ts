@@ -1,4 +1,3 @@
-import { fakeProducts } from './productMock';
 import type {
   ProductFilters,
   ProductFormAccess,
@@ -9,7 +8,7 @@ import type {
   ProductsResponse,
   UpdateProductPayload
 } from './productTypes';
-import { isPosConfigured, posRequest } from '@services/api/pos/posClient';
+import { posRequest } from '@services/api/pos/posClient';
 import { posCollection } from '@services/api/pos/posCollection';
 import {
   number,
@@ -244,66 +243,39 @@ async function productBody(values: ProductMutationPayload): Promise<Record<strin
 
 /** Product transport layer. Redux state and request lifecycles belong to productSlice. */
 export async function getProducts(filters: ProductFilters): Promise<ProductsResponse> {
-  if (isPosConfigured()) {
-    const all = (await posCollection('api/v100/admin/product-list')).map(posProduct);
-    const search = filters.search?.toLocaleLowerCase();
-    const filtered = all.filter(
-      (item) =>
-        (!search ||
-          `${item.name} ${item.sku} ${item.barcode}`.toLocaleLowerCase().includes(search)) &&
-        (!filters.categories || item.category === filters.categories)
-    );
-    const limit = filters.limit ?? 10;
-    const offset = Math.max(0, (filters.page ?? 1) - 1) * limit;
-    return {
-      success: true,
-      time: new Date().toISOString(),
-      message: 'Products loaded',
-      total_products: filtered.length,
-      offset,
-      limit,
-      products: filtered.slice(offset, offset + limit)
-    };
-  }
-  return fakeProducts.getProducts(filters);
+  const all = (await posCollection('api/v100/admin/product-list')).map(posProduct);
+  const search = filters.search?.toLocaleLowerCase();
+  const filtered = all.filter(
+    (item) =>
+      (!search ||
+        `${item.name} ${item.sku} ${item.barcode}`.toLocaleLowerCase().includes(search)) &&
+      (!filters.categories || item.category === filters.categories)
+  );
+  const hasLimit = typeof filters.limit === 'number' && filters.limit > 0;
+  const limit = hasLimit ? filters.limit! : filtered.length;
+  const offset = hasLimit ? Math.max(0, (filters.page ?? 1) - 1) * limit : 0;
+  return {
+    success: true,
+    time: new Date().toISOString(),
+    message: 'Products loaded',
+    total_products: filtered.length,
+    offset,
+    limit,
+    products: hasLimit ? filtered.slice(offset, offset + limit) : filtered
+  };
 }
 
 export async function getProduct(id: number): Promise<ProductResponse> {
-  if (isPosConfigured())
-    return {
-      success: true,
-      message: 'Product loaded',
-      product: posProduct(record(await posRequest(`api/v100/admin/products/${id}`)))
-    };
-  return fakeProducts.getProductById(id);
+  return {
+    success: true,
+    message: 'Product loaded',
+    product: posProduct(record(await posRequest(`api/v100/admin/products/${id}`)))
+  };
 }
 
 export async function getProductStockPriceDetails(
   productId: number
 ): Promise<ProductStockPriceDetails> {
-  if (!isPosConfigured()) {
-    const response = await fakeProducts.getProductById(productId);
-    if (!response.product) throw new Error(response.message);
-    return {
-      productId,
-      productName: response.product.name,
-      isVariant: response.product.variant,
-      alertQuantity: response.product.alertQuantity,
-      canEdit: false,
-      permissions: {},
-      rows: [
-        {
-          id: productId,
-          warehouseId: 0,
-          warehouseName: '—',
-          quantity: response.product.stockQuantity,
-          purchasePrice: response.product.purchasePrice,
-          salePrice: response.product.salePrice
-        }
-      ]
-    };
-  }
-
   const payload = record(await posRequest<unknown>(`api/v100/admin/product-stocks/${productId}`));
   const product = record(record(payload.product_details).product);
   const warehouseOptions = rows(payload.warehouses).map((warehouse) => ({
@@ -374,7 +346,6 @@ export async function updateProductStockPrice(
   productId: number,
   values: ProductStockPriceMutation
 ): Promise<ProductStockPriceDetails> {
-  if (!isPosConfigured()) throw new Error('Stock price editing requires the POS API');
   if (!values.warehouseId) throw new Error('A warehouse is required');
   const stock: Record<string, unknown> = {
     warehouse: values.warehouseId,
@@ -393,72 +364,64 @@ export async function updateProductStockPrice(
 }
 
 export async function createProduct(values: ProductMutationPayload): Promise<ProductResponse> {
-  if (isPosConfigured()) {
-    if (values.variant && number(values.stockQuantity) > 0)
-      throw new Error('Variant products cannot be created with initial stock from this form');
-    if (number(values.stockQuantity) > 0 && !values.warehouseId)
-      throw new Error('Select a warehouse for initial stock');
-    const created = record(
-      await posRequest('api/v100/admin/products/store', {
+  if (values.variant && number(values.stockQuantity) > 0)
+    throw new Error('Variant products cannot be created with initial stock from this form');
+  if (number(values.stockQuantity) > 0 && !values.warehouseId)
+    throw new Error('Select a warehouse for initial stock');
+  const created = record(
+    await posRequest('api/v100/admin/products/store', {
+      method: 'POST',
+      body: JSON.stringify(await productBody(values))
+    })
+  );
+  const productId = requiredId(created.id, 'Created product');
+  if (number(values.stockQuantity) > 0) {
+    try {
+      await posRequest('api/v100/admin/product-stocks', {
         method: 'POST',
-        body: JSON.stringify(await productBody(values))
-      })
-    );
-    const productId = requiredId(created.id, 'Created product');
-    if (number(values.stockQuantity) > 0) {
-      try {
-        await posRequest('api/v100/admin/product-stocks', {
-          method: 'POST',
-          body: JSON.stringify({
-            product_id: productId,
-            alert_quantity: values.alertQuantity ?? 0,
-            warehouse_stock: [
-              {
-                warehouse: values.warehouseId,
-                quantity: values.stockQuantity,
-                adjust_type: 'Add',
-                price: values.purchasePrice ?? values.price,
-                customer_buying_price: values.salePrice ?? values.price
-              }
-            ]
-          })
-        });
-      } catch (error) {
-        throw new Error(
-          `Product ${productId} was created, but initial stock failed: ${error instanceof Error ? error.message : String(error)}`,
-          { cause: error }
-        );
-      }
+        body: JSON.stringify({
+          product_id: productId,
+          alert_quantity: values.alertQuantity ?? 0,
+          warehouse_stock: [
+            {
+              warehouse: values.warehouseId,
+              quantity: values.stockQuantity,
+              adjust_type: 'Add',
+              price: values.purchasePrice ?? values.price,
+              customer_buying_price: values.salePrice ?? values.price
+            }
+          ]
+        })
+      });
+    } catch (error) {
+      throw new Error(
+        `Product ${productId} was created, but initial stock failed: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error }
+      );
     }
-    return { success: true, message: 'Product created', product: posProduct(created) };
   }
-  return fakeProducts.createProduct(values);
+  return { success: true, message: 'Product created', product: posProduct(created) };
 }
 
 export async function updateProduct({
   id,
   values
 }: UpdateProductPayload): Promise<ProductResponse> {
-  if (isPosConfigured())
-    return {
-      success: true,
-      message: 'Product updated',
-      product: posProduct(
-        record(
-          await posRequest(`api/v100/admin/products/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(await productBody(values))
-          })
-        )
+  return {
+    success: true,
+    message: 'Product updated',
+    product: posProduct(
+      record(
+        await posRequest(`api/v100/admin/products/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify(await productBody(values))
+        })
       )
-    };
-  return fakeProducts.updateProduct(id, values);
+    )
+  };
 }
 
 export async function deleteProduct(id: number): Promise<ProductResponse> {
-  if (isPosConfigured()) {
-    await posRequest(`api/v100/admin/products/${id}`, { method: 'DELETE' });
-    return { success: true, message: 'Product deleted' };
-  }
-  return fakeProducts.deleteProduct(id);
+  await posRequest(`api/v100/admin/products/${id}`, { method: 'DELETE' });
+  return { success: true, message: 'Product deleted' };
 }

@@ -8,7 +8,6 @@ import {
   fetchProducts,
   openProductCreate,
   openProductImport,
-  openProductTransfer,
   selectProductListStatus
 } from '@core/store/slices/productSlice';
 import { Icons } from '@shared/components/Icons';
@@ -30,7 +29,7 @@ export function ProductTableActions({
   const { locale, t } = useI18n();
   async function refresh() {
     try {
-      await dispatch(fetchProducts({ page: 1, limit: 100 })).unwrap();
+      await dispatch(fetchProducts({})).unwrap();
       toast.success(t('product.management.refresh.success'));
     } catch {
       toast.error(t('product.management.refresh.error'));
@@ -72,10 +71,6 @@ export function ProductTableActions({
           className={status === 'loading' ? 'motion-safe:animate-spin' : undefined}
         />
         {t('customer.toolbar.refresh')}
-      </Button>
-      <Button variant='outline' onClick={() => dispatch(openProductTransfer())}>
-        <Icons.arrowRight data-icon='inline-start' />
-        {t('product.management.action.transfer')}
       </Button>
     </DataTableActionGroup>
   );

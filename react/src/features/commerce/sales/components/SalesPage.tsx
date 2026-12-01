@@ -19,7 +19,6 @@ import { Button } from '@shared/components/ui/Button';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { SaleDetailAction } from './SaleDetailAction';
 import { createSale, getSaleOptions, getSales } from '@services/api/sales/salesApi';
-import { isPosConfigured } from '@services/api/pos/posClient';
 import type {
   SaleInput,
   SaleOptions,
@@ -35,17 +34,25 @@ export function SalesPage({ data }: { data: SalesResponse }) {
   const [items, setItems] = useState(data.items);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [saleOptions, setSaleOptions] = useState<SaleOptions | null>(null);
+  const [optionsLoading, setOptionsLoading] = useState(false);
+  const [optionsError, setOptionsError] = useState('');
 
-  async function openCheckout() {
-    if (isPosConfigured()) {
-      try {
-        setSaleOptions(await getSaleOptions());
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : String(error));
-        return;
-      }
+  async function loadSaleOptions() {
+    setOptionsLoading(true);
+    setOptionsError('');
+    setSaleOptions(null);
+    try {
+      setSaleOptions(await getSaleOptions());
+    } catch (error) {
+      setOptionsError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setOptionsLoading(false);
     }
+  }
+
+  function openCheckout() {
     setCheckoutOpen(true);
+    void loadSaleOptions();
   }
 
   async function refresh() {
@@ -88,6 +95,9 @@ export function SalesPage({ data }: { data: SalesResponse }) {
           onOpenChange={setCheckoutOpen}
           onSave={save}
           options={saleOptions}
+          optionsLoading={optionsLoading}
+          optionsError={optionsError}
+          onRetryOptions={() => void loadSaleOptions()}
         />
       ) : null}
     </PageContainer>
@@ -181,8 +191,9 @@ function CurrencyCell({ value }: { value: number }) {
   return <span className='font-medium tabular-nums'>{formatCurrency(locale, value)}</span>;
 }
 
-function PaymentBadge({ type }: { type: SaleRecord['paymentType'] }) {
+function PaymentBadge({ type }: { type?: SaleRecord['paymentType'] }) {
   const { t } = useI18n();
+  if (!type) return <span className='text-muted-foreground'>—</span>;
   return <Badge variant='outline'>{t(`sales.payment.${type}`)}</Badge>;
 }
 

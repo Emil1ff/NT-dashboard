@@ -3,11 +3,9 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { useI18n } from '@core/i18n/I18nProvider';
 import PageContainer from '@core/layout/PageContainer';
-import { Icons } from '@shared/components/Icons';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
-import { Button } from '@shared/components/ui/Button';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import type {
   ProductionResponse,
@@ -33,7 +31,7 @@ export function ProductionStockReceiptsPage({
             shallow: true,
             initialState: {
               pagination: { pageIndex: 0, pageSize: 20 },
-              columnPinning: { start: [], end: ['actions'] }
+              columnPinning: { start: [], end: [] }
             }
           }}
         />
@@ -66,18 +64,7 @@ function getColumns(t: Translate): ColumnDef<DataTableFeatures, ProductionStockR
         <Badge variant='secondary'>{t(`production.status.${row.original.status}`)}</Badge>
       )
     },
-    receiptColumn('syncedAt', t('production.field.syncedAt')),
-    {
-      id: 'actions',
-      header: t('product.action.actions'),
-      enableHiding: false,
-      enableSorting: false,
-      cell: () => (
-        <Button variant='outline' size='icon' aria-label={t('customer.actions.openMenu')}>
-          <Icons.ellipsis className='size-4' />
-        </Button>
-      )
-    }
+    receiptColumn('syncedAt', t('production.field.syncedAt'))
   ];
 }
 

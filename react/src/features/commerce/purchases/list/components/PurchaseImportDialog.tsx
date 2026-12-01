@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { Icons } from '@shared/components/Icons';
@@ -17,46 +18,77 @@ import {
   createImportFileSchema,
   type ImportFileFormValues
 } from '@shared/schemas/importFileSchema';
+import {
+  downloadPurchaseImportTemplate,
+  importPurchases
+} from '@services/api/purchase/purchaseApi';
+import type { PurchaseResponse } from '@services/api/purchase/purchaseTypes';
 
 const defaultValues: ImportFileFormValues = { files: [] };
 
-function downloadSample() {
-  const content = '\uFEFFpurchaseNumber,supplier,warehouse,date,total\r\n';
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'purchase-import-sample.csv';
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 export function PurchaseImportDialog({
   open,
-  onOpenChange
+  onOpenChange,
+  onImported
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onImported: (response: PurchaseResponse) => void;
 }) {
   const { t } = useI18n();
+  const [saving, setSaving] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [error, setError] = useState('');
   const form = useAppForm({
     defaultValues,
     validators: {
       onSubmit: createImportFileSchema({
         requiredMessage: t('purchase.import.fileRequired'),
         invalidTypeMessage: t('purchase.import.fileRequired'),
-        extensions: ['.csv', '.xls', '.xlsx']
+        extensions: ['.csv', '.xlsx']
       })
     },
-    onSubmit: ({ value }) => {
-      toast.success(t('purchase.import.success', { file: value.files[0].name }));
-      form.reset();
-      onOpenChange(false);
+    onSubmit: async ({ value }) => {
+      setSaving(true);
+      setError('');
+      try {
+        const response = await importPurchases(value.files[0]);
+        onImported(response);
+        toast.success(t('purchase.import.success', { file: value.files[0].name }));
+        form.reset();
+        onOpenChange(false);
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : String(reason));
+      } finally {
+        setSaving(false);
+      }
     }
   });
 
+  async function downloadTemplate() {
+    setDownloading(true);
+    setError('');
+    try {
+      const { blob, fileName } = await downloadPurchaseImportTemplate();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   function handleOpenChange(nextOpen: boolean) {
     onOpenChange(nextOpen);
-    if (!nextOpen) form.reset();
+    if (!nextOpen) {
+      form.reset();
+      setError('');
+    }
   }
 
   return (
@@ -86,17 +118,28 @@ export function PurchaseImportDialog({
               />
             )}
           />
-          <Button type='button' variant='ghost' className='justify-start' onClick={downloadSample}>
+          <Button
+            type='button'
+            variant='ghost'
+            className='justify-start'
+            disabled={downloading}
+            onClick={() => void downloadTemplate()}
+          >
             <Icons.download data-icon='inline-start' />
             {t('purchase.import.sample')}
           </Button>
+          {error ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {error}
+            </p>
+          ) : null}
         </form>
         <DialogFooter className='mx-0 mb-0 rounded-b-xl px-6 py-4'>
           <Button type='button' variant='outline' onClick={() => handleOpenChange(false)}>
             {t('common.cancel')}
           </Button>
           <form.AppForm>
-            <form.SubmitButton form='purchase-import-form'>
+            <form.SubmitButton form='purchase-import-form' disabled={saving}>
               <Icons.upload data-icon='inline-start' />
               {t('purchase.import.action')}
             </form.SubmitButton>

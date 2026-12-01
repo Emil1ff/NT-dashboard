@@ -3,15 +3,14 @@ import type { TranslationKey } from '@core/i18n/i18n';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
-export function createProductManagementSchema(t: Translate) {
-  const required = z.string().trim().min(1, t('customer.validation.required'));
+export function createProductManagementSchema(_t: Translate) {
   return z.object({
     image: z.array(z.custom<File>()).max(1),
-    name: required.min(2, t('product.validation.name')),
+    name: z.string().trim(),
     muk: z.string().trim(),
     sku: z.string().trim(),
-    barcode: required.regex(/^\d{6,20}$/, t('product.management.validation.barcode')),
-    category: required,
+    barcode: z.string().trim(),
+    category: z.string().trim(),
     brand: z.string().trim(),
     manufacturer: z.string().trim(),
     model: z.string().trim(),
@@ -33,7 +32,6 @@ export function createProductManagementSchema(t: Translate) {
     description: z.string().trim(),
     status: z.enum(['active', 'inactive']),
     availability: z.enum(['customer', 'warehouse', 'both']),
-    installment: z.boolean(),
     variant: z.boolean(),
     batch: z.boolean(),
     partial: z.boolean()
@@ -41,12 +39,3 @@ export function createProductManagementSchema(t: Translate) {
 }
 
 export type ProductManagementFormValues = z.infer<ReturnType<typeof createProductManagementSchema>>;
-
-export function createProductTransferSchema(t: Translate) {
-  return z.object({
-    warehouse: z.string().trim().min(1, t('customer.validation.required')),
-    quantity: z.number().int().min(1)
-  });
-}
-
-export type ProductTransferFormValues = z.infer<ReturnType<typeof createProductTransferSchema>>;

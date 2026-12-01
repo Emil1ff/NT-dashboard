@@ -1,10 +1,3 @@
-import {
-  createSupplierRecord,
-  deleteSupplierRecord,
-  getSupplierRecords,
-  importSupplierRecords,
-  updateSupplierRecord
-} from './supplierMock';
 import type {
   SupplierDeleteResponse,
   SupplierInput,
@@ -12,7 +5,7 @@ import type {
   SuppliersResponse,
   UpdateSupplierRequest
 } from './supplierTypes';
-import { isPosConfigured, posRequest } from '@services/api/pos/posClient';
+import { posRequest } from '@services/api/pos/posClient';
 import { posCollection } from '@services/api/pos/posCollection';
 import { locationId, locationValue } from '@services/api/pos/posLocations';
 import { requiredId, status, text, type PosRecord } from '@services/api/pos/posPayload';
@@ -73,75 +66,54 @@ function supplierAvatar(values: SupplierInput): Record<string, unknown> {
 }
 
 export async function getSuppliers(): Promise<SuppliersResponse> {
-  if (isPosConfigured()) {
-    const items = await posCollection('api/v100/admin/suppliers');
-    return {
-      success: true,
-      message: 'Suppliers loaded',
-      suppliers: await Promise.all(items.map(posSupplier)),
-      total: items.length
-    };
-  }
-  return getSupplierRecords();
-}
-
-export async function getSupplier(id: number): Promise<SupplierResponse> {
-  if (isPosConfigured()) {
-    const item = await posRequest<PosRecord>(`api/v100/admin/suppliers/${id}`);
-    return { success: true, message: 'Supplier loaded', supplier: await posSupplier(item) };
-  }
-  const response = await getSupplierRecords();
+  const items = await posCollection('api/v100/admin/suppliers');
   return {
     success: true,
-    message: 'Supplier loaded',
-    supplier: response.suppliers.find((supplier) => supplier.id === id)
+    message: 'Suppliers loaded',
+    suppliers: await Promise.all(items.map(posSupplier)),
+    total: items.length
   };
 }
 
+export async function getSupplier(id: number): Promise<SupplierResponse> {
+  const item = await posRequest<PosRecord>(`api/v100/admin/suppliers/${id}`);
+  return { success: true, message: 'Supplier loaded', supplier: await posSupplier(item) };
+}
+
 export async function createSupplier(values: SupplierInput): Promise<SupplierResponse> {
-  if (isPosConfigured())
-    return posRequest<PosRecord>('api/v100/admin/suppliers', {
-      method: 'POST',
-      body: JSON.stringify({ ...(await supplierBody(values)), ...supplierAvatar(values) })
-    }).then(async (item) => ({
-      success: true,
-      message: 'Supplier created',
-      supplier: await posSupplier(item)
-    }));
-  return createSupplierRecord(values);
+  return posRequest<PosRecord>('api/v100/admin/suppliers', {
+    method: 'POST',
+    body: JSON.stringify({ ...(await supplierBody(values)), ...supplierAvatar(values) })
+  }).then(async (item) => ({
+    success: true,
+    message: 'Supplier created',
+    supplier: await posSupplier(item)
+  }));
 }
 
 export async function updateSupplier({
   id,
   values
 }: UpdateSupplierRequest): Promise<SupplierResponse> {
-  if (isPosConfigured())
-    return posRequest<PosRecord>(`api/v100/admin/suppliers/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify({ ...(await supplierBody(values)), ...supplierAvatar(values) })
-    }).then(async (item) => ({
-      success: true,
-      message: 'Supplier updated',
-      supplier: await posSupplier(item)
-    }));
-  return updateSupplierRecord(id, values);
+  return posRequest<PosRecord>(`api/v100/admin/suppliers/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ ...(await supplierBody(values)), ...supplierAvatar(values) })
+  }).then(async (item) => ({
+    success: true,
+    message: 'Supplier updated',
+    supplier: await posSupplier(item)
+  }));
 }
 
-export function importSuppliers(values: SupplierInput[]): Promise<SuppliersResponse> {
-  if (isPosConfigured())
-    return (async () => {
-      for (const supplier of values) await createSupplier(supplier);
-      return getSuppliers();
-    })();
-  return importSupplierRecords(values);
+export async function importSuppliers(values: SupplierInput[]): Promise<SuppliersResponse> {
+  for (const supplier of values) await createSupplier(supplier);
+  return getSuppliers();
 }
 
 export function deleteSupplier(id: number): Promise<SupplierDeleteResponse> {
-  if (isPosConfigured())
-    return posRequest(`api/v100/admin/suppliers/${id}`, { method: 'DELETE' }).then(() => ({
-      success: true,
-      message: 'Supplier deleted',
-      id
-    }));
-  return deleteSupplierRecord(id);
+  return posRequest(`api/v100/admin/suppliers/${id}`, { method: 'DELETE' }).then(() => ({
+    success: true,
+    message: 'Supplier deleted',
+    id
+  }));
 }

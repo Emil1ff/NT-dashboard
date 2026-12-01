@@ -15,7 +15,6 @@ import { FieldGroup, FieldLegend, FieldSet } from '@shared/components/ui/Field';
 import { ScrollArea } from '@shared/components/ui/ScrollArea';
 import { useAppForm } from '@shared/lib/form';
 import { cn } from '@shared/lib/utils';
-import { isPosConfigured } from '@services/api/pos/posClient';
 import {
   createManagementFormSchema,
   type ManagementFormValues
@@ -125,17 +124,10 @@ export function ManagementFormDialog({
   const copy = getDialogCopy(kind);
   const formId = `management-${kind}-form`;
   const isEdit = Boolean(record);
-  const posConfigured = isPosConfigured();
   const form = useAppForm({
     defaultValues: getInitialValues(record),
     validators: {
-      onSubmit: createManagementFormSchema(
-        t,
-        kind,
-        isEdit,
-        record?.returnCodeRequired === 'true',
-        posConfigured
-      )
+      onSubmit: createManagementFormSchema(t, kind, isEdit, record?.returnCodeRequired === 'true')
     },
     onSubmit: async ({ value }) => {
       try {
@@ -264,9 +256,7 @@ export function ManagementFormDialog({
                         <field.SelectField
                           label={t('management.field.manager')}
                           placeholder={t('management.placeholder.manager')}
-                          options={
-                            storeOptions?.managers ?? [{ value: 'manager-1', label: 'Manager' }]
-                          }
+                          options={storeOptions?.managers ?? []}
                         />
                       )}
                     />
@@ -276,9 +266,7 @@ export function ManagementFormDialog({
                         <field.SelectField
                           label={t('management.field.cashier')}
                           placeholder={t('management.placeholder.cashier')}
-                          options={
-                            storeOptions?.cashiers ?? [{ value: 'cashier-1', label: 'Kassir 1' }]
-                          }
+                          options={storeOptions?.cashiers ?? []}
                         />
                       )}
                     />
@@ -288,11 +276,7 @@ export function ManagementFormDialog({
                         <field.SelectField
                           label={t('management.field.warehouse')}
                           placeholder={t('management.placeholder.warehouse')}
-                          options={
-                            storeOptions?.warehouses ?? [
-                              { value: 'main', label: t('management.option.mainWarehouse') }
-                            ]
-                          }
+                          options={storeOptions?.warehouses ?? []}
                         />
                       )}
                     />
@@ -317,7 +301,7 @@ export function ManagementFormDialog({
                     <form.Subscribe
                       selector={(state) => state.values.returnCodeRequired}
                       children={(enabled) =>
-                        enabled && posConfigured ? (
+                        enabled ? (
                           <>
                             <form.AppField
                               name='returnCode'
@@ -368,44 +352,40 @@ export function ManagementFormDialog({
                           label={t('management.field.email')}
                           placeholder={t('management.placeholder.email')}
                           type='email'
-                          required={posConfigured}
+                          required
                         />
                       )}
                     />
-                    {posConfigured ? (
-                      <>
-                        <form.AppField
-                          name='phone'
-                          children={(field) => (
-                            <field.TextField label={t('management.field.phone')} type='tel' />
-                          )}
+                    <form.AppField
+                      name='phone'
+                      children={(field) => (
+                        <field.TextField label={t('management.field.phone')} type='tel' />
+                      )}
+                    />
+                    <form.AppField
+                      name='password'
+                      children={(field) => (
+                        <field.TextField
+                          label={t('customer.field.password')}
+                          type='password'
+                          autoComplete='new-password'
+                          required={!isEdit}
+                          description={isEdit ? t('user.password.editHint') : undefined}
                         />
-                        <form.AppField
-                          name='password'
-                          children={(field) => (
-                            <field.TextField
-                              label={t('customer.field.password')}
-                              type='password'
-                              autoComplete='new-password'
-                              required={!isEdit}
-                              description={isEdit ? t('user.password.editHint') : undefined}
-                            />
-                          )}
+                      )}
+                    />
+                    <form.AppField
+                      name='status'
+                      children={(field) => (
+                        <field.RadioGroupField
+                          label={t('management.field.status')}
+                          options={[
+                            { value: 'active', label: t('management.status.active') },
+                            { value: 'inactive', label: t('management.status.inactive') }
+                          ]}
                         />
-                        <form.AppField
-                          name='status'
-                          children={(field) => (
-                            <field.RadioGroupField
-                              label={t('management.field.status')}
-                              options={[
-                                { value: 'active', label: t('management.status.active') },
-                                { value: 'inactive', label: t('management.status.inactive') }
-                              ]}
-                            />
-                          )}
-                        />
-                      </>
-                    ) : null}
+                      )}
+                    />
                     <div className='md:col-span-2'>
                       <form.AppField
                         name='bonusMethod'
@@ -423,7 +403,7 @@ export function ManagementFormDialog({
                     <form.Subscribe
                       selector={(state) => state.values.bonusMethod}
                       children={(method) =>
-                        !posConfigured || method === 'flat' ? (
+                        method === 'flat' ? (
                           <form.AppField
                             name='bonusPercent'
                             children={(field) => (

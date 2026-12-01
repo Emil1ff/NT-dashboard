@@ -33,10 +33,16 @@ export interface ProductionReportItem {
   total: number;
 }
 
+export interface ProfitLossPeriod {
+  sales: number;
+  cogs: number;
+  expenses: number;
+}
+
 export interface ProfitLossReport {
-  current: { sales: number; services: number; other: number; cogs: number; expenses?: number };
-  previous: { sales: number; services: number; other: number; cogs: number; expenses?: number };
-  hasPrevious?: boolean;
+  current: ProfitLossPeriod;
+  previous?: ProfitLossPeriod;
+  hasPrevious: boolean;
 }
 
 export interface PosProductionReport {

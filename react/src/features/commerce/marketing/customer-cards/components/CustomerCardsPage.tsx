@@ -138,7 +138,14 @@ export function CustomerCardsPage({ data }: { data: CustomerCardResponse }) {
               label: t('marketing.cards.field.currentDebt'),
               value: formatCurrency(locale, detail.currentDebt)
             },
-            { label: t('marketing.cards.field.bonusMethod'), value: detail.bonusMethod },
+            {
+              label: t('marketing.cards.field.bonusMethod'),
+              value: t(
+                detail.bonusMethod === 2
+                  ? 'marketing.cards.assign.tiered'
+                  : 'marketing.cards.assign.fixed'
+              )
+            },
             { label: t('customer.field.phone'), value: detail.phone },
             { label: t('customer.field.email'), value: detail.email },
             { label: t('customer.field.status'), value: detail.status },
@@ -214,7 +221,13 @@ function getCustomerCardColumns(
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label={t('marketing.cards.field.bonusMethod')} />
       ),
-      meta: { label: t('marketing.cards.field.bonusMethod') }
+      meta: { label: t('marketing.cards.field.bonusMethod') },
+      cell: ({ row }) =>
+        t(
+          row.original.bonusMethod === 2
+            ? 'marketing.cards.assign.tiered'
+            : 'marketing.cards.assign.fixed'
+        )
     },
     {
       accessorKey: 'status',

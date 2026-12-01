@@ -33,10 +33,8 @@ import {
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import { isPosConfigured } from '@services/api/pos/posClient';
 import {
   loadSalesRepresentativeRecords,
-  readSalesRepresentativeRecords,
   removeSalesRepresentativeRecord,
   saveSalesRepresentativeRecord,
   type SalesRepresentativeRecord as ManagementRecord
@@ -79,10 +77,8 @@ export function SalesRepresentativesPage() {
   const description = 'management.salesRepresentatives.description' as const;
   const actions: { create?: boolean; exports?: boolean; refresh?: boolean } = {};
   const { t } = useI18n();
-  const [records, setRecords] = useState(() =>
-    isPosConfigured() ? [] : readSalesRepresentativeRecords()
-  );
-  const [refreshing, setRefreshing] = useState(isPosConfigured);
+  const [records, setRecords] = useState<ManagementRecord[]>([]);
+  const [refreshing, setRefreshing] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
 
   const load = useCallback(

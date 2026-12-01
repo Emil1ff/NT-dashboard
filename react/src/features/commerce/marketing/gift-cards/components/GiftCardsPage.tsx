@@ -7,7 +7,6 @@ import { formatCurrency, type TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
 import PageContainer from '@core/layout/PageContainer';
 import { Icons } from '@shared/components/Icons';
-import { DataTableActionGroup } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
@@ -21,7 +20,6 @@ import {
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import {
-  createGiftCard,
   deleteGiftCard,
   getGiftCard,
   getGiftCardIssueCustomers,
@@ -29,12 +27,10 @@ import {
 } from '@services/api/marketing/gift-cards/giftCardApi';
 import type {
   GiftCardCustomerOption,
-  GiftCardInput,
   GiftCardIssueInput,
   GiftCardRecord,
   GiftCardResponse
 } from '@services/api/marketing/gift-cards/giftCardTypes';
-import { GiftCardFormDialog } from './GiftCardFormDialog';
 import { GiftCardIssueDialog } from './GiftCardIssueDialog';
 import { MarketingCardDetailDialog } from '../../components/MarketingCardDetailDialog';
 
@@ -43,18 +39,10 @@ type Translate = (key: TranslationKey, values?: Record<string, string | number>)
 export function GiftCardsPage({ data }: { data: GiftCardResponse }) {
   const { locale, t } = useI18n();
   const [items, setItems] = useState(data.items);
-  const [formOpen, setFormOpen] = useState(false);
   const [detail, setDetail] = useState<GiftCardRecord | null>(null);
   const [issuing, setIssuing] = useState<GiftCardRecord | null>(null);
   const [customers, setCustomers] = useState<GiftCardCustomerOption[]>([]);
   const [saving, setSaving] = useState(false);
-
-  async function save(values: GiftCardInput) {
-    const response = await createGiftCard(values);
-    setItems(response.items);
-    setFormOpen(false);
-    toast.success(t('marketing.cards.created'));
-  }
 
   async function openDetails(item: GiftCardRecord) {
     try {
@@ -100,7 +88,7 @@ export function GiftCardsPage({ data }: { data: GiftCardResponse }) {
   return (
     <PageContainer pageTitle={t('marketing.giftCards.title')} scrollMode='contained'>
       <div className='flex min-h-0 flex-1 flex-col'>
-        <DataListTable<GiftCardRecord, { onCreate: () => void }>
+        <DataListTable<GiftCardRecord>
           ariaLabel={t('marketing.giftCards.title')}
           fillRows
           options={{
@@ -114,13 +102,8 @@ export function GiftCardsPage({ data }: { data: GiftCardResponse }) {
               columnPinning: { start: [], end: ['actions'] }
             }
           }}
-          actionComponent={GiftCardActions}
-          actionProps={{ onCreate: () => setFormOpen(true) }}
         />
       </div>
-      {formOpen ? (
-        <GiftCardFormDialog open={formOpen} onOpenChange={setFormOpen} onSave={save} />
-      ) : null}
       {detail ? (
         <MarketingCardDetailDialog
           open
@@ -289,17 +272,5 @@ function GiftCardRowActions({
         ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-function GiftCardActions({ onCreate }: { onCreate: () => void }) {
-  const { t } = useI18n();
-  return (
-    <DataTableActionGroup>
-      <Button onClick={onCreate}>
-        <Icons.add data-icon='inline-start' />
-        {t('marketing.giftCards.add')}
-      </Button>
-    </DataTableActionGroup>
   );
 }

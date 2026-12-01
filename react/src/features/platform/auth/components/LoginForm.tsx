@@ -18,15 +18,7 @@ import { createLoginSchema } from '@features/platform/auth/schemas/loginSchema';
 import type { LoginPayload } from '@services/api/auth/authTypes';
 import styles from './loginExperience.module.css';
 
-const demoCredentials: LoginPayload = { email: 'demo@nt.local', password: 'demo123' };
-
-export function LoginForm({
-  demoMode,
-  copyrightYear
-}: {
-  demoMode: boolean;
-  copyrightYear: number;
-}) {
+export function LoginForm({ copyrightYear }: { copyrightYear: number }) {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const status = useAppSelector(selectAuthStatus);
@@ -35,9 +27,7 @@ export function LoginForm({
   const [showPassword, setShowPassword] = useState(false);
   const isPending = status === 'loading' || status === 'authenticated';
   const form = useAppForm({
-    defaultValues: demoMode
-      ? demoCredentials
-      : ({ email: '', password: '' } satisfies LoginPayload),
+    defaultValues: { email: '', password: '' } satisfies LoginPayload,
     validators: {
       onSubmit: createLoginSchema(t('auth.email'), t('auth.password'))
     },
@@ -89,7 +79,7 @@ export function LoginForm({
                     <field.TextField
                       label={t('auth.password')}
                       type={showPassword ? 'text' : 'password'}
-                      autoComplete={demoMode ? 'off' : 'current-password'}
+                      autoComplete='current-password'
                       placeholder='••••••••'
                       required
                       disabled={isPending}

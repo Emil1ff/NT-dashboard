@@ -15,10 +15,11 @@ import { FieldGroup } from '@shared/components/ui/Field';
 import { useAppForm } from '@shared/lib/form';
 import type { GiftCardInput } from '@services/api/marketing/gift-cards/giftCardTypes';
 import { createGiftCardSchema, type GiftCardFormValues } from '../schemas/giftCardSchema';
+import { generateMarketingBarcode } from '../../utils/generateMarketingBarcode';
 
 function defaultValues(): GiftCardFormValues {
   return {
-    barcode: `7000${String(Date.now()).slice(-15)}`,
+    barcode: generateMarketingBarcode('7000'),
     note: ''
   };
 }
@@ -34,13 +35,17 @@ export function GiftCardFormDialog({
 }) {
   const { t } = useI18n();
   const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const form = useAppForm({
     defaultValues: defaultValues(),
     validators: { onSubmit: createGiftCardSchema(t) },
     onSubmit: async ({ value }) => {
+      setSubmitError('');
       setSaving(true);
       try {
         await onSave(value);
+      } catch (error) {
+        setSubmitError(error instanceof Error ? error.message : String(error));
       } finally {
         setSaving(false);
       }
@@ -86,6 +91,11 @@ export function GiftCardFormDialog({
                 />
               )}
             />
+            {submitError ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {submitError}
+              </p>
+            ) : null}
           </FieldGroup>
         </form>
         <DialogFooter className='mx-0 mb-0 rounded-b-xl px-6 py-4'>

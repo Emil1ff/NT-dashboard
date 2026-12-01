@@ -67,10 +67,10 @@ export function CustomerCardAssignDialog({
   const [submitError, setSubmitError] = useState('');
   const defaults: CustomerCardAssignFormValues = {
     customerId: '',
-    bonusMethod: card.bonusMethod.toLocaleLowerCase().includes('mərhəl') ? '2' : '1',
-    bonusPercent: String(card.bonusPercent ?? 1),
-    tierBase: '0',
-    tiers: '0,,1',
+    bonusMethod: String(card.bonusMethod) as '1' | '2',
+    bonusPercent: card.bonusPercent === undefined ? '' : String(card.bonusPercent),
+    tierBase: '',
+    tiers: '',
     note: card.note ?? ''
   };
   const form = useAppForm({
@@ -83,7 +83,7 @@ export function CustomerCardAssignDialog({
           customerId: Number(value.customerId),
           bonusMethod: value.bonusMethod === '2' ? 2 : 1,
           bonusPercent: Number(value.bonusPercent),
-          bonusPercentTierBase: Number(value.tierBase) || 0,
+          bonusPercentTierBase: value.tierBase ? Number(value.tierBase) : undefined,
           tiers: value.bonusMethod === '2' ? parseTiers(value.tiers) : [],
           note: value.note
         });

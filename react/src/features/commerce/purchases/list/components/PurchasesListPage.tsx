@@ -18,9 +18,14 @@ import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { PurchaseDetailAction } from '../../components/PurchaseDetailAction';
-import { createPurchase, getPurchases } from '@services/api/purchase/purchaseApi';
+import {
+  createPurchase,
+  getPurchaseOptions,
+  getPurchases
+} from '@services/api/purchase/purchaseApi';
 import type {
   PurchaseInput,
+  PurchaseOptions,
   PurchasePageKind,
   PurchaseRecord,
   PurchaseResponse
@@ -43,6 +48,27 @@ export function PurchasesListPage({ data }: { data: PurchaseResponse }) {
   const [items, setItems] = useState(data.items);
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [purchaseOptions, setPurchaseOptions] = useState<PurchaseOptions | null>(null);
+  const [optionsLoading, setOptionsLoading] = useState(false);
+  const [optionsError, setOptionsError] = useState('');
+
+  async function loadPurchaseOptions() {
+    setOptionsLoading(true);
+    setOptionsError('');
+    setPurchaseOptions(null);
+    try {
+      setPurchaseOptions(await getPurchaseOptions());
+    } catch (reason) {
+      setOptionsError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setOptionsLoading(false);
+    }
+  }
+
+  function openForm() {
+    setFormOpen(true);
+    void loadPurchaseOptions();
+  }
 
   async function refresh() {
     const response = await getPurchases(kind);
@@ -78,7 +104,7 @@ export function PurchasesListPage({ data }: { data: PurchaseResponse }) {
           actionComponent={PurchaseTableActions}
           actionProps={{
             kind,
-            onCreate: () => setFormOpen(true),
+            onCreate: openForm,
             onImport: () => setImportOpen(true),
             onRefresh: refresh
           }}
@@ -86,10 +112,22 @@ export function PurchasesListPage({ data }: { data: PurchaseResponse }) {
       </div>
 
       {kind === 'list' && formOpen ? (
-        <PurchaseFormDialog open={formOpen} onOpenChange={setFormOpen} onSave={save} />
+        <PurchaseFormDialog
+          open={formOpen}
+          onOpenChange={setFormOpen}
+          onSave={save}
+          options={purchaseOptions}
+          optionsLoading={optionsLoading}
+          optionsError={optionsError}
+          onRetryOptions={() => void loadPurchaseOptions()}
+        />
       ) : null}
       {kind === 'list' && importOpen ? (
-        <PurchaseImportDialog open={importOpen} onOpenChange={setImportOpen} />
+        <PurchaseImportDialog
+          open={importOpen}
+          onOpenChange={setImportOpen}
+          onImported={(response) => setItems(response.items)}
+        />
       ) : null}
     </PageContainer>
   );

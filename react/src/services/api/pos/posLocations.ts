@@ -3,6 +3,11 @@ import { id, record, relationName, text, type PosRecord } from './posPayload';
 
 type LocationKind = 'countries' | 'states' | 'cities';
 
+export interface PosLocationOption {
+  value: string;
+  label: string;
+}
+
 const locationCollections = new Map<LocationKind, Promise<PosRecord[]>>();
 
 function locationItems(kind: LocationKind): Promise<PosRecord[]> {
@@ -20,6 +25,24 @@ function locationCandidates(item: PosRecord, kind: LocationKind): unknown[] {
   return kind === 'countries'
     ? [item.name, item.shortname, item.code, item.iso2, item.iso_code]
     : [item.name];
+}
+
+/** Load select options from the POS location catalogs without inventing local entries. */
+export async function getLocationOptions(kind: LocationKind): Promise<PosLocationOption[]> {
+  const options = (await locationItems(kind)).flatMap((item) => {
+    const label = text(item.name ?? item.shortname).trim();
+    if (!label) return [];
+    const value =
+      kind === 'countries'
+        ? text(item.shortname ?? item.code ?? item.iso2 ?? item.name)
+            .trim()
+            .toLocaleLowerCase()
+        : label;
+    return value ? [{ value, label }] : [];
+  });
+  return options.filter(
+    (option, index) => options.findIndex((candidate) => candidate.value === option.value) === index
+  );
 }
 
 /** Resolve dashboard text inputs to the numeric location IDs required by POS. */

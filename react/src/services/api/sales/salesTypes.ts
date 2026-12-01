@@ -11,7 +11,7 @@ export interface SaleRecord {
   total: number;
   paid: number;
   debt: number;
-  paymentType: SalePaymentType;
+  paymentType?: SalePaymentType;
   status: SaleStatus;
   deliveryStatus: SaleDeliveryStatus;
 }
@@ -38,7 +38,16 @@ export interface SaleInput {
 }
 
 export interface SaleOptions {
-  products: Array<{ id: number; productId: number; infoId: number; warehouseId: number; name: string; code: string; stock: number; price: number }>;
+  products: Array<{
+    id: number;
+    productId: number;
+    infoId?: number;
+    warehouseId: number;
+    name: string;
+    code: string;
+    stock: number;
+    price: number;
+  }>;
   customers: Array<{ id: number; name: string }>;
   warehouses: Array<{ id: number; name: string }>;
 }

@@ -1,10 +1,3 @@
-import {
-  createCustomerRecord,
-  deleteCustomerRecord,
-  getCustomerRecords,
-  setCustomerVerifiedRecord,
-  updateCustomerRecord
-} from './customerMock';
 import type {
   CreateCustomerPayload,
   CustomerDeleteResponse,
@@ -13,7 +6,7 @@ import type {
   CustomerVerificationRequest,
   UpdateCustomerRequest
 } from './customerTypes';
-import { isPosConfigured, posRequest } from '@services/api/pos/posClient';
+import { posRequest } from '@services/api/pos/posClient';
 import { posCollection } from '@services/api/pos/posCollection';
 import { locationId, locationValue } from '@services/api/pos/posLocations';
 import { requiredId, status, text, type PosRecord } from '@services/api/pos/posPayload';
@@ -110,78 +103,55 @@ async function customerBody(
 }
 
 export async function getCustomers(): Promise<CustomersResponse> {
-  if (isPosConfigured()) {
-    const items = await posCollection('api/v100/admin/customers');
-    return {
-      success: true,
-      message: 'Customers loaded',
-      customers: await Promise.all(items.map(posCustomer)),
-      total: items.length
-    };
-  }
-  return getCustomerRecords();
-}
-
-export async function getCustomer(id: number): Promise<CustomerResponse> {
-  if (isPosConfigured()) {
-    const item = await posRequest<PosRecord>(`api/v100/admin/customers/${id}`);
-    return { success: true, message: 'Customer loaded', customer: await posCustomer(item) };
-  }
-  const response = await getCustomerRecords();
+  const items = await posCollection('api/v100/admin/customers');
   return {
     success: true,
-    message: 'Customer loaded',
-    customer: response.customers.find((customer) => customer.id === id)
+    message: 'Customers loaded',
+    customers: await Promise.all(items.map(posCustomer)),
+    total: items.length
   };
 }
 
+export async function getCustomer(id: number): Promise<CustomerResponse> {
+  const item = await posRequest<PosRecord>(`api/v100/admin/customers/${id}`);
+  return { success: true, message: 'Customer loaded', customer: await posCustomer(item) };
+}
+
 export async function createCustomer(values: CreateCustomerPayload): Promise<CustomerResponse> {
-  if (isPosConfigured()) {
-    const item = await posRequest<PosRecord>('api/v100/admin/customers', {
-      method: 'POST',
-      body: JSON.stringify(await customerBody(values))
-    });
-    return { success: true, message: 'Customer created', customer: await posCustomer(item) };
-  }
-  return createCustomerRecord(values);
+  const item = await posRequest<PosRecord>('api/v100/admin/customers', {
+    method: 'POST',
+    body: JSON.stringify(await customerBody(values))
+  });
+  return { success: true, message: 'Customer created', customer: await posCustomer(item) };
 }
 
 export async function updateCustomer({
   id,
   values
 }: UpdateCustomerRequest): Promise<CustomerResponse> {
-  if (isPosConfigured()) {
-    const item = await posRequest<PosRecord>(`api/v100/admin/customers/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(await customerBody(values))
-    });
-    return { success: true, message: 'Customer updated', customer: await posCustomer(item) };
-  }
-  return updateCustomerRecord(id, values);
+  const item = await posRequest<PosRecord>(`api/v100/admin/customers/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(await customerBody(values))
+  });
+  return { success: true, message: 'Customer updated', customer: await posCustomer(item) };
 }
 
 export async function deleteCustomer(id: number): Promise<CustomerDeleteResponse> {
-  if (isPosConfigured()) {
-    await posRequest(`api/v100/admin/customers/${id}`, { method: 'DELETE' });
-    return { success: true, message: 'Customer deleted', id };
-  }
-  return deleteCustomerRecord(id);
+  await posRequest(`api/v100/admin/customers/${id}`, { method: 'DELETE' });
+  return { success: true, message: 'Customer deleted', id };
 }
 
 export async function setCustomerVerified({
   id,
   verified
 }: CustomerVerificationRequest): Promise<CustomerResponse> {
-  if (isPosConfigured()) {
-    const item = await posRequest<PosRecord>(`api/v100/admin/customers/verify/${id}`, {
-      method: 'POST',
-      body: JSON.stringify({ is_verified: verified ? 'verified' : 'unverified' })
-    });
-    return {
-      success: true,
-      message: 'Customer verification updated',
-      customer: await posCustomer(item)
-    };
-  }
-  return setCustomerVerifiedRecord(id, verified);
+  const item = await posRequest<PosRecord>(`api/v100/admin/customers/verify/${id}`, {
+    method: 'POST',
+    body: JSON.stringify({ is_verified: verified ? 'verified' : 'unverified' })
+  });
+  return {
+    success: true,
+    message: 'Customer verification updated',
+    customer: await posCustomer(item)
+  };
 }

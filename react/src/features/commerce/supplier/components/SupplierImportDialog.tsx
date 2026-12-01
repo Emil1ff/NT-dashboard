@@ -30,7 +30,7 @@ const defaultValues: ImportFileFormValues = { files: [] };
 
 function downloadSample() {
   const content =
-    'firstName,lastName,email,phone,company,position,status\nApple,Təchizat,supplier@example.az,+994501234567,Demo Tech,Menecer,active';
+    'firstName,lastName,email,phone,company,position,status\nApple,Təchizat,supplier@example.az,+994501234567,Nümunə Şirkət,Menecer,active';
   const url = URL.createObjectURL(new Blob([`\uFEFF${content}`], { type: 'text/csv' }));
   const link = document.createElement('a');
   link.href = url;

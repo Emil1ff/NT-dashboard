@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { localeTags, type TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
@@ -22,7 +22,8 @@ import {
 } from '@shared/components/ui/Dialog';
 import { ScrollArea } from '@shared/components/ui/ScrollArea';
 import { Separator } from '@shared/components/ui/Separator';
-import type { CustomerAddress } from '@services/api/customer/customerTypes';
+import { getCustomer } from '@services/api/customer/customerApi';
+import type { Customer, CustomerAddress } from '@services/api/customer/customerTypes';
 import { cn } from '@shared/lib/utils';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
@@ -47,7 +48,7 @@ function getInitials(firstName: string, lastName: string): string {
 
 function getCountryLabel(country: string, t: Translate): string {
   const key = countryKeys[country as keyof typeof countryKeys];
-  return key ? t(key) : t('customer.source.other');
+  return key ? t(key) : country || '—';
 }
 
 function addressesMatch(first: CustomerAddress, second: CustomerAddress): boolean {
@@ -56,14 +57,48 @@ function addressesMatch(first: CustomerAddress, second: CustomerAddress): boolea
 
 export function CustomerDetailDialog() {
   const dispatch = useAppDispatch();
-  const customer = useAppSelector(selectCustomerDetail);
+  const selectedCustomer = useAppSelector(selectCustomerDetail);
   const { locale, t } = useI18n();
+  const [detailCustomer, setDetailCustomer] = useState<Customer | null>(null);
+  const [loadStatus, setLoadStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    if (!selectedCustomer) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setDetailCustomer(null);
+      setLoadError('');
+      setLoadStatus('loading');
+    });
+    void getCustomer(selectedCustomer.id)
+      .then((response) => {
+        if (!active) return;
+        if (!response.success || !response.customer) throw new Error(response.message);
+        setDetailCustomer(response.customer);
+        setLoadStatus('ready');
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadError(error instanceof Error ? error.message : t('customer.updateError'));
+        setLoadStatus('error');
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedCustomer, t]);
 
   function closeDialog(): void {
     dispatch(closeCustomerDetail());
+    setDetailCustomer(null);
+    setLoadStatus('idle');
+    setLoadError('');
   }
 
-  if (!customer) return null;
+  if (!selectedCustomer) return null;
+
+  const customer = detailCustomer ?? selectedCustomer;
 
   const fullName = `${customer.firstName} ${customer.lastName}`;
   const billingMatchesMain = addressesMatch(customer.address, customer.billingAddress);
@@ -97,74 +132,89 @@ export function CustomerDetailDialog() {
           </div>
         </DialogHeader>
         <ScrollArea className='min-h-0 flex-1 [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:w-3 [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:rounded-full [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:bg-muted/80 [&_[data-slot=scroll-area-thumb]]:bg-muted-foreground/55'>
-          <div className='flex flex-col gap-6 px-6 py-5'>
-            <DetailSection title={t('customer.section.account')}>
-              <DetailItem label={t('customer.field.firstName')} value={customer.firstName} />
-              <DetailItem label={t('customer.field.lastName')} value={customer.lastName} />
-              <DetailItem label={t('customer.field.email')} value={customer.email} />
-              <DetailItem label={t('customer.field.phone')} value={customer.phone} />
-            </DetailSection>
+          {loadStatus !== 'ready' || !detailCustomer ? (
+            <div
+              role={loadStatus === 'error' ? 'alert' : 'status'}
+              className={
+                loadStatus === 'error'
+                  ? 'text-destructive m-6 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm'
+                  : 'text-muted-foreground m-6 rounded-lg border p-4 text-sm'
+              }
+            >
+              {loadStatus === 'error' ? `${t('common.error')}: ${loadError}` : t('common.loading')}
+            </div>
+          ) : (
+            <div className='flex flex-col gap-6 px-6 py-5'>
+              <DetailSection title={t('customer.section.account')}>
+                <DetailItem label={t('customer.field.firstName')} value={customer.firstName} />
+                <DetailItem label={t('customer.field.lastName')} value={customer.lastName} />
+                <DetailItem label={t('customer.field.email')} value={customer.email} />
+                <DetailItem label={t('customer.field.phone')} value={customer.phone} />
+              </DetailSection>
 
-            <Separator />
+              <Separator />
 
-            <DetailSection title={t('customer.section.profile')}>
-              <DetailItem label={t('customer.field.company')} value={customer.company || '—'} />
-              <DetailItem
-                label={t('customer.field.position')}
-                value={customer.position || t('customer.table.noPosition')}
-              />
-              <DetailItem
-                label={t('customer.field.source')}
-                value={t(
-                  sourceKeys[customer.source as keyof typeof sourceKeys] ?? sourceKeys.other
-                )}
-              />
-              <DetailItem
-                label={t('customer.field.status')}
-                value={
-                  customer.status === 'active'
-                    ? t('customer.status.active')
-                    : t('customer.status.inactive')
-                }
-              />
-              <DetailItem
-                label={t('customer.table.verified')}
-                value={customer.verified ? t('customer.table.yes') : t('customer.table.no')}
-              />
-              <DetailItem
-                label={t('customer.field.avatar')}
-                value={customer.avatarName || t('customer.detail.noAvatar')}
-              />
-              <DetailItem
-                label={t('customer.detail.createdAt')}
-                value={new Intl.DateTimeFormat(localeTags[locale], {
-                  dateStyle: 'long',
-                  timeStyle: 'short'
-                }).format(new Date(customer.createdAt))}
-              />
-            </DetailSection>
+              <DetailSection title={t('customer.section.profile')}>
+                <DetailItem label={t('customer.field.company')} value={customer.company || '—'} />
+                <DetailItem
+                  label={t('customer.field.position')}
+                  value={customer.position || t('customer.table.noPosition')}
+                />
+                <DetailItem
+                  label={t('customer.field.source')}
+                  value={
+                    sourceKeys[customer.source as keyof typeof sourceKeys]
+                      ? t(sourceKeys[customer.source as keyof typeof sourceKeys])
+                      : customer.source || '—'
+                  }
+                />
+                <DetailItem
+                  label={t('customer.field.status')}
+                  value={
+                    customer.status === 'active'
+                      ? t('customer.status.active')
+                      : t('customer.status.inactive')
+                  }
+                />
+                <DetailItem
+                  label={t('customer.table.verified')}
+                  value={customer.verified ? t('customer.table.yes') : t('customer.table.no')}
+                />
+                <DetailItem
+                  label={t('customer.field.avatar')}
+                  value={customer.avatarName || t('customer.detail.noAvatar')}
+                />
+                <DetailItem
+                  label={t('customer.detail.createdAt')}
+                  value={new Intl.DateTimeFormat(localeTags[locale], {
+                    dateStyle: 'long',
+                    timeStyle: 'short'
+                  }).format(new Date(customer.createdAt))}
+                />
+              </DetailSection>
 
-            <Separator />
+              <Separator />
 
-            <DetailSection title={t('customer.section.address')}>
-              <AddressItems address={customer.address} t={t} />
-            </DetailSection>
+              <DetailSection title={t('customer.section.address')}>
+                <AddressItems address={customer.address} t={t} />
+              </DetailSection>
 
-            <Separator />
+              <Separator />
 
-            <DetailSection title={t('customer.section.billingAddress')}>
-              <DetailItem
-                className='sm:col-span-2'
-                label={t('customer.detail.addressRelation')}
-                value={
-                  billingMatchesMain
-                    ? t('customer.detail.sameAddress')
-                    : t('customer.detail.differentAddress')
-                }
-              />
-              <AddressItems address={customer.billingAddress} t={t} />
-            </DetailSection>
-          </div>
+              <DetailSection title={t('customer.section.billingAddress')}>
+                <DetailItem
+                  className='sm:col-span-2'
+                  label={t('customer.detail.addressRelation')}
+                  value={
+                    billingMatchesMain
+                      ? t('customer.detail.sameAddress')
+                      : t('customer.detail.differentAddress')
+                  }
+                />
+                <AddressItems address={customer.billingAddress} t={t} />
+              </DetailSection>
+            </div>
+          )}
         </ScrollArea>
 
         <DialogFooter className='mx-0 mb-0 shrink-0 px-6 py-4'>
@@ -181,6 +231,7 @@ export function CustomerDetailDialog() {
             type='button'
             size='lg'
             className='min-w-28'
+            disabled={loadStatus !== 'ready' || !detailCustomer}
             onClick={() => {
               dispatch(openCustomerEditDialog(customer.id));
             }}

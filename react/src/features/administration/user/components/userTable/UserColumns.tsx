@@ -13,7 +13,10 @@ import { getRoleLabel, getRoleOptions } from './UserOptions';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
-export function getUserColumns(t: Translate): ColumnDef<DataTableFeatures, User>[] {
+export function getUserColumns(
+  t: Translate,
+  roles: string[]
+): ColumnDef<DataTableFeatures, User>[] {
   return [
     {
       accessorKey: 'id',
@@ -72,9 +75,9 @@ export function getUserColumns(t: Translate): ColumnDef<DataTableFeatures, User>
     {
       accessorKey: 'role',
       header: ({ column }) => <DataTableColumnHeader column={column} label={t('user.role')} />,
-      cell: ({ row }) => getRoleLabel(row.original.role, t),
+      cell: ({ row }) => getRoleLabel(row.original.role),
       enableColumnFilter: true,
-      meta: { label: t('user.role'), variant: 'multiSelect', options: getRoleOptions(t) }
+      meta: { label: t('user.role'), variant: 'multiSelect', options: getRoleOptions(roles) }
     },
     {
       accessorKey: 'status',

@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { Icons } from '@shared/components/Icons';
 import { localeTags } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
@@ -10,19 +11,23 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@shared/components/ui/
 import { useRouter } from 'next/navigation';
 import { useNotificationStore } from '../utils/notificationStore';
 
-const actionRoutes: Record<string, string> = {
-  view: '/dashboard/overview',
-  'view-product': '/dashboard/product',
-  billing: '/dashboard/overview',
-  open: '/dashboard/kanban',
-  'open-chat': '/dashboard/chat'
-};
-
 export default function NotificationsPage() {
-  const { notifications, markAsRead, markAllAsRead, unreadCount } = useNotificationStore();
+  const {
+    notifications,
+    loading,
+    error,
+    loadNotifications,
+    markAsRead,
+    markAllAsRead,
+    unreadCount
+  } = useNotificationStore();
   const router = useRouter();
   const { locale, t } = useI18n();
   const count = unreadCount();
+
+  useEffect(() => {
+    loadNotifications();
+  }, [loadNotifications]);
 
   const unreadNotifications = notifications.filter((n) => n.status === 'unread');
   const readNotifications = notifications.filter((n) => n.status === 'read');
@@ -43,22 +48,23 @@ export default function NotificationsPage() {
           <NotificationCard
             key={notification.id}
             id={notification.id}
-            title={t(notification.title)}
-            body={t(notification.body)}
+            title={notification.title}
+            body={notification.body}
             status={notification.status}
             createdAt={notification.createdAt}
             actions={notification.actions?.map((action) => ({
               ...action,
-              label: t(action.label)
+              label: action.label || t('customer.actions.view')
             }))}
             locale={localeTags[locale]}
             markAsReadLabel={t('notifications.markAsRead')}
             onMarkAsRead={markAsRead}
             onAction={(notifId, actionId) => {
-              const route = actionRoutes[actionId];
+              const route = notification.actions?.find((action) => action.id === actionId)?.route;
               if (route) {
                 markAsRead(notifId);
-                router.push(route);
+                if (route.startsWith('/dashboard')) router.push(route);
+                else if (/^https?:\/\//.test(route)) window.location.assign(route);
               }
             }}
           />
@@ -79,28 +85,36 @@ export default function NotificationsPage() {
         ) : undefined
       }
     >
-      <Tabs defaultValue='all'>
-        <TabsList>
-          <TabsTrigger value='all'>
-            {t('notifications.tabs.all', { count: notifications.length })}
-          </TabsTrigger>
-          <TabsTrigger value='unread'>
-            {t('notifications.tabs.unread', { count: unreadNotifications.length })}
-          </TabsTrigger>
-          <TabsTrigger value='read'>
-            {t('notifications.tabs.read', { count: readNotifications.length })}
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value='all' className='mt-4'>
-          {renderList(notifications)}
-        </TabsContent>
-        <TabsContent value='unread' className='mt-4'>
-          {renderList(unreadNotifications)}
-        </TabsContent>
-        <TabsContent value='read' className='mt-4'>
-          {renderList(readNotifications)}
-        </TabsContent>
-      </Tabs>
+      {error ? (
+        <p role='alert' className='text-sm text-destructive'>
+          {error}
+        </p>
+      ) : loading ? (
+        <p className='text-sm text-muted-foreground'>{t('branch.loading')}</p>
+      ) : (
+        <Tabs defaultValue='all'>
+          <TabsList>
+            <TabsTrigger value='all'>
+              {t('notifications.tabs.all', { count: notifications.length })}
+            </TabsTrigger>
+            <TabsTrigger value='unread'>
+              {t('notifications.tabs.unread', { count: unreadNotifications.length })}
+            </TabsTrigger>
+            <TabsTrigger value='read'>
+              {t('notifications.tabs.read', { count: readNotifications.length })}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value='all' className='mt-4'>
+            {renderList(notifications)}
+          </TabsContent>
+          <TabsContent value='unread' className='mt-4'>
+            {renderList(unreadNotifications)}
+          </TabsContent>
+          <TabsContent value='read' className='mt-4'>
+            {renderList(readNotifications)}
+          </TabsContent>
+        </Tabs>
+      )}
     </PageContainer>
   );
 }

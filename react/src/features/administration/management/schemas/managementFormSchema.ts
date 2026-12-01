@@ -7,8 +7,7 @@ export function createManagementFormSchema(
   t: Translate,
   kind: 'roles' | 'stores' | 'salesRepresentatives',
   isEdit: boolean,
-  returnCodeWasEnabled = false,
-  posConfigured = false
+  returnCodeWasEnabled = false
 ) {
   return z
     .object({
@@ -30,7 +29,7 @@ export function createManagementFormSchema(
       bonusStages: z.string().trim()
     })
     .superRefine((values, context) => {
-      if (posConfigured && kind === 'stores') {
+      if (kind === 'stores') {
         const needsNewReturnCode = values.returnCodeRequired && (!isEdit || !returnCodeWasEnabled);
         const invalidReturnCode = needsNewReturnCode
           ? values.returnCode.length < 4 || values.returnCode.length > 50
@@ -52,7 +51,7 @@ export function createManagementFormSchema(
         }
       }
 
-      if (!posConfigured || kind !== 'salesRepresentatives') return;
+      if (kind !== 'salesRepresentatives') return;
       if (!values.email) {
         context.addIssue({
           code: 'custom',

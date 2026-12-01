@@ -34,10 +34,8 @@ import {
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import { isPosConfigured } from '@services/api/pos/posClient';
 import {
   loadStoreManagementData,
-  readStoreRecords,
   removeStoreRecord,
   saveStoreRecord,
   type StoreFormOptions,
@@ -84,9 +82,9 @@ export function StoresPage() {
   const description = 'management.stores.description' as const;
   const actions: { create?: boolean; exports?: boolean; refresh?: boolean } = { exports: false };
   const { t } = useI18n();
-  const [records, setRecords] = useState(() => (isPosConfigured() ? [] : readStoreRecords()));
+  const [records, setRecords] = useState<ManagementRecord[]>([]);
   const [formOptions, setFormOptions] = useState<StoreFormOptions>();
-  const [refreshing, setRefreshing] = useState(isPosConfigured);
+  const [refreshing, setRefreshing] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
 
   const load = useCallback(

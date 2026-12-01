@@ -7,7 +7,6 @@ import { Icons } from '@shared/components/Icons';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
-import { Button } from '@shared/components/ui/Button';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import type {
   ProductionPackage,
@@ -30,7 +29,7 @@ export function ProductionPackagesPage({ data }: { data: ProductionResponse<Prod
             debounceMs: 300,
             initialState: {
               pagination: { pageIndex: 0, pageSize: 20 },
-              columnPinning: { start: [], end: ['actions'] }
+              columnPinning: { start: [], end: [] }
             }
           }}
         />
@@ -92,17 +91,6 @@ function getColumns(t: Translate): ColumnDef<DataTableFeatures, ProductionPackag
       )
     },
     column('label', t('production.field.label')),
-    column('date', t('production.field.date')),
-    {
-      id: 'actions',
-      header: t('product.action.actions'),
-      enableHiding: false,
-      enableSorting: false,
-      cell: () => (
-        <Button variant='outline' size='icon' aria-label={t('customer.actions.openMenu')}>
-          <Icons.ellipsis className='size-4' />
-        </Button>
-      )
-    }
+    column('date', t('production.field.date'))
   ];
 }

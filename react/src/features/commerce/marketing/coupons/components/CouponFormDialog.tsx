@@ -16,9 +16,10 @@ import { ScrollArea } from '@shared/components/ui/ScrollArea';
 import { useAppForm } from '@shared/lib/form';
 import type { CouponInput, CouponRecord } from '@services/api/marketing/coupons/couponTypes';
 import { createCouponSchema, type CouponFormValues } from '../schemas/couponSchema';
+import { generateMarketingBarcode } from '../../utils/generateMarketingBarcode';
 
 function generateCouponCode() {
-  return `6000${String(Date.now()).slice(-15)}`;
+  return generateMarketingBarcode('6000');
 }
 
 function defaultValues(coupon?: CouponRecord | null): CouponFormValues {
@@ -57,10 +58,12 @@ export function CouponFormDialog({
 }) {
   const { t } = useI18n();
   const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const form = useAppForm({
     defaultValues: defaultValues(coupon),
     validators: { onSubmit: createCouponSchema(t) },
     onSubmit: async ({ value }) => {
+      setSubmitError('');
       setSaving(true);
       try {
         const bannerDataUrl = value.banner[0] ? await readImage(value.banner[0]) : undefined;
@@ -76,6 +79,8 @@ export function CouponFormDialog({
           bannerDataUrl,
           status: value.status
         });
+      } catch (error) {
+        setSubmitError(error instanceof Error ? error.message : String(error));
       } finally {
         setSaving(false);
       }
@@ -193,6 +198,11 @@ export function CouponFormDialog({
                   />
                 </div>
               </FieldSet>
+              {submitError ? (
+                <p role='alert' className='text-sm text-destructive'>
+                  {submitError}
+                </p>
+              ) : null}
             </FieldGroup>
           </form>
         </ScrollArea>

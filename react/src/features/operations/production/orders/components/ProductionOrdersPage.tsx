@@ -20,10 +20,15 @@ import {
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import { createProductionOrder, getProductionOrders } from '@services/api/production/productionApi';
+import {
+  createProductionOrder,
+  getProductionOrderOptions,
+  getProductionOrders
+} from '@services/api/production/productionApi';
 import type {
   ProductionOrder,
   ProductionOrderInput,
+  ProductionOrderOptions,
   ProductionResponse
 } from '@services/api/production/productionTypes';
 import { ProductionOrderFormDialog } from './ProductionOrderFormDialog';
@@ -32,6 +37,27 @@ export function ProductionOrdersPage({ data }: { data: ProductionResponse<Produc
   const { t } = useI18n();
   const [items, setItems] = useState(data.items);
   const [formOpen, setFormOpen] = useState(false);
+  const [formOptions, setFormOptions] = useState<ProductionOrderOptions | null>(null);
+  const [optionsLoading, setOptionsLoading] = useState(false);
+  const [optionsError, setOptionsError] = useState('');
+
+  async function loadFormOptions() {
+    setOptionsLoading(true);
+    setOptionsError('');
+    setFormOptions(null);
+    try {
+      setFormOptions(await getProductionOrderOptions());
+    } catch (reason) {
+      setOptionsError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setOptionsLoading(false);
+    }
+  }
+
+  function openForm() {
+    setFormOpen(true);
+    void loadFormOptions();
+  }
 
   async function save(values: ProductionOrderInput) {
     const response = await createProductionOrder(values);
@@ -67,11 +93,19 @@ export function ProductionOrdersPage({ data }: { data: ProductionResponse<Produc
             }
           }}
           actionComponent={OrderActions}
-          actionProps={{ onCreate: () => setFormOpen(true), onRefresh: refresh }}
+          actionProps={{ onCreate: openForm, onRefresh: refresh }}
         />
       </div>
       {formOpen ? (
-        <ProductionOrderFormDialog open={formOpen} onOpenChange={setFormOpen} onSave={save} />
+        <ProductionOrderFormDialog
+          open={formOpen}
+          onOpenChange={setFormOpen}
+          onSave={save}
+          options={formOptions}
+          optionsLoading={optionsLoading}
+          optionsError={optionsError}
+          onRetryOptions={() => void loadFormOptions()}
+        />
       ) : null}
     </PageContainer>
   );

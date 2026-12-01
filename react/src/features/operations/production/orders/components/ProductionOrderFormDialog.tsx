@@ -13,7 +13,10 @@ import {
 } from '@shared/components/ui/Dialog';
 import { ScrollArea } from '@shared/components/ui/ScrollArea';
 import { useAppForm } from '@shared/lib/form';
-import type { ProductionOrderInput } from '@services/api/production/productionTypes';
+import type {
+  ProductionOrderInput,
+  ProductionOrderOptions
+} from '@services/api/production/productionTypes';
 import {
   createProductionOrderSchema,
   type ProductionOrderFormValues
@@ -44,14 +47,23 @@ const initialValues: ProductionOrderFormValues = {
 export function ProductionOrderFormDialog({
   open,
   onOpenChange,
-  onSave
+  onSave,
+  options,
+  optionsLoading,
+  optionsError,
+  onRetryOptions
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (values: ProductionOrderInput) => Promise<void>;
+  options: ProductionOrderOptions | null;
+  optionsLoading: boolean;
+  optionsError: string;
+  onRetryOptions: () => void;
 }) {
   const { t } = useI18n();
   const [saving, setSaving] = useState(false);
+  const hasOptions = Boolean(options?.warehouses.length || options?.responsibles.length);
   const form = useAppForm({
     defaultValues: initialValues,
     validators: { onSubmit: createProductionOrderSchema(t) },
@@ -88,6 +100,25 @@ export function ProductionOrderFormDialog({
               form.handleSubmit();
             }}
           >
+            {optionsLoading ? (
+              <p role='status' className='mb-4 text-sm text-muted-foreground'>
+                {t('forms.toast.loading')}
+              </p>
+            ) : optionsError ? (
+              <div
+                role='alert'
+                className='mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'
+              >
+                <span>{optionsError}</span>
+                <Button type='button' size='sm' variant='outline' onClick={onRetryOptions}>
+                  {t('customer.toolbar.refresh')}
+                </Button>
+              </div>
+            ) : !hasOptions ? (
+              <p role='status' className='mb-4 rounded-lg border p-3 text-sm text-muted-foreground'>
+                {t('table.empty.noData.title')}
+              </p>
+            ) : null}
             <div className='grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3'>
               <form.AppField
                 name='remoteId'
@@ -141,10 +172,7 @@ export function ProductionOrderFormDialog({
                 children={(field) => (
                   <field.SelectField
                     label={t('production.field.warehouse')}
-                    options={[
-                      { value: 'Default Warehouse', label: 'Default Warehouse' },
-                      { value: 'Mərkəzi Anbar', label: 'Mərkəzi Anbar' }
-                    ]}
+                    options={options?.warehouses ?? []}
                   />
                 )}
               />
@@ -157,10 +185,7 @@ export function ProductionOrderFormDialog({
                 children={(field) => (
                   <field.SelectField
                     label={t('production.field.responsible')}
-                    options={[
-                      { value: 'Operator 1', label: 'Operator 1' },
-                      { value: 'Operator 2', label: 'Operator 2' }
-                    ]}
+                    options={options?.responsibles ?? []}
                   />
                 )}
               />
@@ -228,7 +253,10 @@ export function ProductionOrderFormDialog({
             {t('common.cancel')}
           </Button>
           <form.AppForm>
-            <form.SubmitButton form='production-order-form' disabled={saving}>
+            <form.SubmitButton
+              form='production-order-form'
+              disabled={saving || optionsLoading || Boolean(optionsError)}
+            >
               {t('management.action.save')}
             </form.SubmitButton>
           </form.AppForm>

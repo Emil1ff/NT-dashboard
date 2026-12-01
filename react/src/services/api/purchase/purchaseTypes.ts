@@ -29,6 +29,33 @@ export interface PurchaseProductLine {
   note: string;
 }
 
+export interface PurchaseSelectOption {
+  value: string;
+  label: string;
+}
+
+export interface PurchaseSupplierOption extends PurchaseSelectOption {
+  company: string;
+}
+
+export interface PurchaseProductOption {
+  id: number;
+  sku: string;
+  name: string;
+  packageCount: number;
+  purchasePrice: number;
+  salePrice: number;
+}
+
+export interface PurchaseOptions {
+  suppliers: PurchaseSupplierOption[];
+  warehouses: PurchaseSelectOption[];
+  products: PurchaseProductOption[];
+  countries: PurchaseSelectOption[];
+  regions: PurchaseSelectOption[];
+  cities: PurchaseSelectOption[];
+}
+
 export interface PurchaseInput {
   supplierId: string;
   supplierName: string;

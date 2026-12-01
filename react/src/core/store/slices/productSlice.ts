@@ -23,7 +23,6 @@ interface ProductState {
   formOpen: boolean;
   formProductId: number | null;
   importOpen: boolean;
-  transferOpen: boolean;
   error: string | null;
 }
 
@@ -46,7 +45,6 @@ const initialState: ProductState = {
   formOpen: false,
   formProductId: null,
   importOpen: false,
-  transferOpen: false,
   error: null
 };
 
@@ -163,12 +161,6 @@ const productSlice = createSlice({
     closeProductImport(state) {
       state.importOpen = false;
     },
-    openProductTransfer(state) {
-      state.transferOpen = true;
-    },
-    closeProductTransfer(state) {
-      state.transferOpen = false;
-    },
     clearProductError(state) {
       state.error = null;
     }
@@ -252,7 +244,6 @@ const productSlice = createSlice({
     selectProductFormRecord: (state) =>
       state.items.find((product) => product.id === state.formProductId) ?? null,
     selectProductImportOpen: (state) => state.importOpen,
-    selectProductTransferOpen: (state) => state.transferOpen,
     selectProductError: (state) => state.error
   }
 });
@@ -263,13 +254,11 @@ export const {
   closeProductDelete,
   closeProductForm,
   closeProductImport,
-  closeProductTransfer,
   hydrateProducts,
   openProductCreate,
   openProductDelete,
   openProductEdit,
-  openProductImport,
-  openProductTransfer
+  openProductImport
 } = productSlice.actions;
 export const {
   selectDeleteProductId,
@@ -282,6 +271,5 @@ export const {
   selectProductListStatus,
   selectProducts,
   selectProductSaveStatus,
-  selectProductTotal,
-  selectProductTransferOpen
+  selectProductTotal
 } = productSlice.selectors;
