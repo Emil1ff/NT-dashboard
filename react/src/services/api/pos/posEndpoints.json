@@ -1,0 +1,2382 @@
+﻿[
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/active-coupon-products",
+        "handler":  "Api\\v100\\Admin\\CouponProductController@getActiveCouponProducts"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/attributes",
+        "handler":  "Api\\v100\\Admin\\AttributesController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/attributes",
+        "handler":  "Api\\v100\\Admin\\AttributesController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/attributes/{attribute}",
+        "handler":  "Api\\v100\\Admin\\AttributesController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/attributes/{attribute}",
+        "handler":  "Api\\v100\\Admin\\AttributesController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/attributes/{attribute}",
+        "handler":  "Api\\v100\\Admin\\AttributesController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/branches/{store}/admin-permissions/{module}",
+        "handler":  "Api\\v100\\Admin\\BranchPermissionsController@adminPermissions"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/branches/{store}/admin-permissions/{module}",
+        "handler":  "Api\\v100\\Admin\\BranchPermissionsController@updateAdminPermissions"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/branches/{store}/employee-permissions/{kind}/{target}/{module}",
+        "handler":  "Api\\v100\\Admin\\BranchPermissionsController@employee"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/branches/{store}/employee-permissions/{kind}/{target}/{module}",
+        "handler":  "Api\\v100\\Admin\\BranchPermissionsController@updateEmployee"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/branches/{store}/maximum-permissions/{module}",
+        "handler":  "Api\\v100\\Admin\\BranchPermissionsController@maximum"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/branches/{store}/maximum-permissions/{module}",
+        "handler":  "Api\\v100\\Admin\\BranchPermissionsController@updateMaximum"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/branches/{store}/modules",
+        "handler":  "Api\\v100\\Admin\\BranchPermissionsController@modules"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/branches/{store}/modules/{module}",
+        "handler":  "Api\\v100\\Admin\\BranchPermissionsController@updateModule"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/brands",
+        "handler":  "Api\\v100\\Admin\\BrandController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/brands",
+        "handler":  "Api\\v100\\Admin\\BrandController@store"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/brands/import",
+        "handler":  "Api\\v100\\Admin\\CatalogImportController@brands"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/brands/import-template",
+        "handler":  "Admin\\Brand\\BrandsController@downloadImportTemplate"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/brands/{brand}",
+        "handler":  "Api\\v100\\Admin\\BrandController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/brands/{brand}",
+        "handler":  "Api\\v100\\Admin\\BrandController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/brands/{brand}",
+        "handler":  "Api\\v100\\Admin\\BrandController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cash-operations",
+        "handler":  "Api\\v100\\Admin\\CashOperationController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/cash-operations",
+        "handler":  "Api\\v100\\Admin\\CashOperationController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cash-operations/balances",
+        "handler":  "Api\\v100\\Admin\\CashOperationController@balances"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cash-operations/{cashOperation}",
+        "handler":  "Api\\v100\\Admin\\CashOperationController@show"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cashbox/all-sales",
+        "handler":  "Admin\\Marketing\\CashboxController@allSales"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cashbox/payables",
+        "handler":  "Admin\\Marketing\\CashboxController@payables"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cashbox/receivables",
+        "handler":  "Admin\\Marketing\\CashboxController@receivables"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cashbox/report/data",
+        "handler":  "Admin\\Marketing\\CashboxController@reportData"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cashbox/report/export/{format}",
+        "handler":  "Admin\\Marketing\\CashboxController@exportReport"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/cashier-shift-handovers/{handover}/accept",
+        "handler":  "Api\\v100\\Admin\\CashierShiftController@acceptHandover"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cashier-shifts",
+        "handler":  "Api\\v100\\Admin\\CashierShiftController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/cashier-shifts",
+        "handler":  "Api\\v100\\Admin\\CashierShiftController@open"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cashier-shifts/settings",
+        "handler":  "Api\\v100\\Admin\\CashierShiftSettingsController@index"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/cashier-shifts/settings",
+        "handler":  "Api\\v100\\Admin\\CashierShiftSettingsController@update"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cashier-shifts/{cashierShift}",
+        "handler":  "Api\\v100\\Admin\\CashierShiftController@show"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/cashier-shifts/{cashierShift}/approve-variance",
+        "handler":  "Api\\v100\\Admin\\CashierShiftController@approve"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/cashier-shifts/{cashierShift}/close",
+        "handler":  "Api\\v100\\Admin\\CashierShiftController@close"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/cashier-shifts/{cashierShift}/correct-variance",
+        "handler":  "Api\\v100\\Admin\\CashierShiftController@correct"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/categories",
+        "handler":  "Api\\v100\\Admin\\ProductCategoriesController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/categories",
+        "handler":  "Api\\v100\\Admin\\ProductCategoriesController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/categories/{category}",
+        "handler":  "Api\\v100\\Admin\\ProductCategoriesController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/categories/{category}",
+        "handler":  "Api\\v100\\Admin\\ProductCategoriesController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/categories/{category}",
+        "handler":  "Api\\v100\\Admin\\ProductCategoriesController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cities",
+        "handler":  "Api\\v100\\Admin\\CityController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/cities",
+        "handler":  "Api\\v100\\Admin\\CityController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cities/{city}",
+        "handler":  "Api\\v100\\Admin\\CityController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/cities/{city}",
+        "handler":  "Api\\v100\\Admin\\CityController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/cities/{city}",
+        "handler":  "Api\\v100\\Admin\\CityController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/countries",
+        "handler":  "Api\\v100\\Admin\\CountryController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/countries",
+        "handler":  "Api\\v100\\Admin\\CountryController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/countries/{country}",
+        "handler":  "Api\\v100\\Admin\\CountryController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/countries/{country}",
+        "handler":  "Api\\v100\\Admin\\CountryController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/countries/{country}",
+        "handler":  "Api\\v100\\Admin\\CountryController@destroy"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/coupon-apply/{code}",
+        "handler":  "Api\\v100\\Admin\\CouponController@applyCoupon"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/coupon-products",
+        "handler":  "Api\\v100\\Admin\\CouponProductController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/coupon-products",
+        "handler":  "Api\\v100\\Admin\\CouponProductController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/coupon-products/{coupon_product}",
+        "handler":  "Api\\v100\\Admin\\CouponProductController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/coupon-products/{coupon_product}",
+        "handler":  "Api\\v100\\Admin\\CouponProductController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/coupon-products/{coupon_product}",
+        "handler":  "Api\\v100\\Admin\\CouponProductController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/coupons",
+        "handler":  "Api\\v100\\Admin\\CouponController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/coupons",
+        "handler":  "Api\\v100\\Admin\\CouponController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/coupons/{coupon}",
+        "handler":  "Api\\v100\\Admin\\CouponController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/coupons/{coupon}",
+        "handler":  "Api\\v100\\Admin\\CouponController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/coupons/{coupon}",
+        "handler":  "Api\\v100\\Admin\\CouponController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/customer-cards",
+        "handler":  "Api\\v100\\Admin\\MarketingCardController@customerIndex"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/customer-cards",
+        "handler":  "Api\\v100\\Admin\\MarketingCardController@customerStore"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/customer-cards/{customerCard}",
+        "handler":  "Api\\v100\\Admin\\MarketingCardController@customerShow"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/customer-cards/{customerCard}",
+        "handler":  "Api\\v100\\Admin\\MarketingCardController@destroyCustomer"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/customer-cards/{customerCard}/assign",
+        "handler":  "Api\\v100\\Admin\\MarketingCardController@assign"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/customers",
+        "handler":  "Api\\v100\\Admin\\CustomersController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/customers",
+        "handler":  "Api\\v100\\Admin\\CustomersController@store"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/customers/verify/{id}",
+        "handler":  "Api\\v100\\Admin\\CustomersController@verifyUnverify"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/customers/{customer}",
+        "handler":  "Api\\v100\\Admin\\CustomersController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/customers/{customer}",
+        "handler":  "Api\\v100\\Admin\\CustomersController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/customers/{customer}",
+        "handler":  "Api\\v100\\Admin\\CustomersController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/dropdown-customers",
+        "handler":  "Api\\v100\\Customer\\CustomerAuthController@getDropdownCustomers"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/expense-report",
+        "handler":  "Api\\v100\\Admin\\ReportController@expenseReport"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/expenses",
+        "handler":  "Api\\v100\\Admin\\ExpensesController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/expenses",
+        "handler":  "Api\\v100\\Admin\\ExpensesController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/expenses-categories",
+        "handler":  "Api\\v100\\Admin\\ExpensesCategoriesController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/expenses-categories",
+        "handler":  "Api\\v100\\Admin\\ExpensesCategoriesController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/expenses-categories/{expenses_category}",
+        "handler":  "Api\\v100\\Admin\\ExpensesCategoriesController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/expenses-categories/{expenses_category}",
+        "handler":  "Api\\v100\\Admin\\ExpensesCategoriesController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/expenses-categories/{expenses_category}",
+        "handler":  "Api\\v100\\Admin\\ExpensesCategoriesController@destroy"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/expenses/file/delete/{file_id}",
+        "handler":  "Api\\v100\\Admin\\ExpensesController@deleteFile"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/expenses/import",
+        "handler":  "Api\\v100\\Admin\\CatalogImportController@expenses"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/expenses/import-template",
+        "handler":  "Admin\\Expenses\\ExpensesController@downloadImportTemplate"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/expenses/{expense}",
+        "handler":  "Api\\v100\\Admin\\ExpensesController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/expenses/{expense}",
+        "handler":  "Api\\v100\\Admin\\ExpensesController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/expenses/{expense}",
+        "handler":  "Api\\v100\\Admin\\ExpensesController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/gift-cards",
+        "handler":  "Api\\v100\\Admin\\MarketingCardController@giftIndex"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/gift-cards",
+        "handler":  "Api\\v100\\Admin\\MarketingCardController@giftStore"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/gift-cards/{giftCard}",
+        "handler":  "Api\\v100\\Admin\\MarketingCardController@giftShow"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/gift-cards/{giftCard}",
+        "handler":  "Api\\v100\\Admin\\MarketingCardController@destroyGift"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/gift-cards/{giftCard}/issue",
+        "handler":  "Api\\v100\\Admin\\MarketingCardController@issue"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/home-page",
+        "handler":  "Api\\v100\\Admin\\HomePageController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoice-create",
+        "handler":  "Api\\v100\\Admin\\InvoiceController@create"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/invoice-delete/{id}",
+        "handler":  "Api\\v100\\Admin\\InvoiceController@delete"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoice-details/{id}",
+        "handler":  "Api\\v100\\Admin\\InvoiceController@show"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoice-download/{id}",
+        "handler":  "Api\\v100\\Admin\\InvoiceController@download"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoice-list",
+        "handler":  "Api\\v100\\Admin\\InvoiceController@index"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/invoice-update/{id}",
+        "handler":  "Api\\v100\\Admin\\InvoiceController@update"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/backorder",
+        "handler":  "Admin\\Invoice\\InvoicesController@backorderStore"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoices/backorder",
+        "handler":  "Api\\v100\\Admin\\BackorderController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/catalog-prices",
+        "handler":  "Admin\\Invoice\\PosCatalogPricesController"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoices/customer-email/{id}",
+        "handler":  "Api\\v100\\Admin\\InvoiceController@invoiceCustomerEmail"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/delivered/{id}/{status}",
+        "handler":  "Api\\v100\\Admin\\InvoiceController@deliveryStatusChange"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/make-payment/{id}",
+        "handler":  "Api\\v100\\Admin\\InvoiceController@makePaymentPost"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/payments/send",
+        "handler":  "Api\\v100\\Admin\\InvoiceController@sendInvoice"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoices/payments/{invoice_id}",
+        "handler":  "Api\\v100\\Admin\\InvoiceController@getPayments"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/invoices/payments/{payment}/delete",
+        "handler":  "Admin\\Invoice\\InvoicesController@deletePayment"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/price-approval/request",
+        "handler":  "Admin\\Invoice\\InvoicesController@requestPriceApproval"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/receipt-preview",
+        "handler":  "Admin\\Invoice\\InvoiceReceiptPreviewController"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/{id}/expenses",
+        "handler":  "Admin\\Invoice\\InvoicesController@storeExpense"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/{id}/supplier-notes",
+        "handler":  "Admin\\Invoice\\InvoicesController@updateSupplierNotes"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/{invoice}/backorder/deliver-pending",
+        "handler":  "Api\\v100\\Admin\\BackorderActionController@deliverPending"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/{invoice}/order-advance/{liability}/refund",
+        "handler":  "Api\\v100\\Admin\\BackorderActionController@refundAdvance"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/{invoice}/order-invoice/{child}/advance/{payment}/refund",
+        "handler":  "Api\\v100\\Admin\\BackorderActionController@refundApplied"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/{invoice}/order/cancel",
+        "handler":  "Api\\v100\\Admin\\BackorderActionController@cancel"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/login",
+        "handler":  "Api\\v100\\Admin\\AuthController@login"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/login_user/details",
+        "handler":  "Api\\v100\\Admin\\AuthController@loginUserDetails"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/logout",
+        "handler":  "Api\\v100\\Admin\\AuthController@logout"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/loss-profit-report",
+        "handler":  "Api\\v100\\Admin\\ReportController@lossProfit"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/manufacturers",
+        "handler":  "Api\\v100\\Admin\\ManufacturerController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/manufacturers",
+        "handler":  "Api\\v100\\Admin\\ManufacturerController@store"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/manufacturers/import",
+        "handler":  "Api\\v100\\Admin\\CatalogImportController@manufacturers"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/manufacturers/import-template",
+        "handler":  "Admin\\Manufacturer\\ManufacturersController@downloadImportTemplate"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/manufacturers/{manufacturer}",
+        "handler":  "Api\\v100\\Admin\\ManufacturerController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/manufacturers/{manufacturer}",
+        "handler":  "Api\\v100\\Admin\\ManufacturerController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/manufacturers/{manufacturer}",
+        "handler":  "Api\\v100\\Admin\\ManufacturerController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/measurement-units",
+        "handler":  "Api\\v100\\Admin\\MeasurementUnitsController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/measurement-units",
+        "handler":  "Api\\v100\\Admin\\MeasurementUnitsController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/measurement-units/{measurement_unit}",
+        "handler":  "Api\\v100\\Admin\\MeasurementUnitsController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/measurement-units/{measurement_unit}",
+        "handler":  "Api\\v100\\Admin\\MeasurementUnitsController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/measurement-units/{measurement_unit}",
+        "handler":  "Api\\v100\\Admin\\MeasurementUnitsController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/module-management",
+        "handler":  "Admin\\Administration\\ModuleCatalogController@index"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/module-management/requests/{moduleRequest}",
+        "handler":  "Admin\\Administration\\ModuleCatalogController@updateRequest"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/module-management/{module}",
+        "handler":  "Admin\\Administration\\ModuleCatalogController@edit"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/module-management/{module}",
+        "handler":  "Admin\\Administration\\ModuleCatalogController@update"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/module-management/{module}/activation",
+        "handler":  "Admin\\Administration\\ModuleCatalogController@updateActivation"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/module-store",
+        "handler":  "Admin\\Administration\\ModuleReferenceController@index"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/module-store/{module}",
+        "handler":  "Admin\\Administration\\ModuleReferenceController@show"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/module-store/{module}/purchase-request",
+        "handler":  "Admin\\Administration\\ModuleReferenceController@purchaseRequest"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/notifications",
+        "handler":  "NotificationController@markAsReadAll"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/notifications/read",
+        "handler":  "NotificationController@markAsRead"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/operational-toasts/dismiss",
+        "handler":  "NotificationController@dismissOperationalToast"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/ordered-sale-drafts",
+        "handler":  "Api\\v100\\Admin\\OrderedSaleDraftController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/ordered-sale-drafts",
+        "handler":  "Admin\\Invoice\\OrderedSaleDraftController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/ordered-sale-drafts/{id}",
+        "handler":  "Admin\\Invoice\\OrderedSaleDraftController@show"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/ordered-sale-drafts/{id}",
+        "handler":  "Admin\\Invoice\\OrderedSaleDraftController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/ordered-sale-drafts/{id}",
+        "handler":  "Admin\\Invoice\\OrderedSaleDraftController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/ordered-sale-drafts/{id}/history",
+        "handler":  "Api\\v100\\Admin\\OrderedSaleDraftController@history"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/ordered-sale-drafts/{id}/print",
+        "handler":  "Admin\\Invoice\\OrderedSaleDraftController@print"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/payment-report",
+        "handler":  "Api\\v100\\Admin\\ReportController@payments"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permission-packages",
+        "handler":  "Admin\\Administration\\PackagePlanController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/permission-packages",
+        "handler":  "Admin\\Administration\\PackagePlanController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permission-packages/{packagePlan}",
+        "handler":  "Admin\\Administration\\PackagePlanController@show"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/permission-packages/{packagePlan}",
+        "handler":  "Admin\\Administration\\PackagePlanController@update"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permission-packages/{packagePlan}/assignments",
+        "handler":  "Admin\\Administration\\PackagePlanAssignmentController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/permission-packages/{packagePlan}/assignments",
+        "handler":  "Admin\\Administration\\PackagePlanAssignmentController@store"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/permission-packages/{packagePlan}/assignments/{packagePlanAssignment}",
+        "handler":  "Admin\\Administration\\PackagePlanAssignmentController@update"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/permission-packages/{packagePlan}/assignments/{packagePlanAssignment}/deactivate",
+        "handler":  "Admin\\Administration\\PackagePlanAssignmentController@deactivate"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permission-packages/{packagePlan}/matrix",
+        "handler":  "Admin\\Administration\\PackagePlanController@matrix"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/permission-packages/{packagePlan}/matrix",
+        "handler":  "Admin\\Administration\\PackagePlanController@updateMatrix"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permissions",
+        "handler":  "Api\\v100\\Admin\\RolesController@getPermissions"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permissions/modules/{module}",
+        "handler":  "Admin\\Administration\\PermissionController@show"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permissions/overview",
+        "handler":  "Admin\\Administration\\PermissionController@index"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permissions/roles",
+        "handler":  "Admin\\Administration\\PermissionController@roles"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permissions/roles/{role}",
+        "handler":  "Admin\\Administration\\PermissionController@role"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/permissions/roles/{role}",
+        "handler":  "Admin\\Administration\\PermissionController@updateRolePermissions"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permissions/sync",
+        "handler":  "Admin\\Administration\\PermissionSyncController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/permissions/sync",
+        "handler":  "Admin\\Administration\\PermissionSyncController@apply"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permissions/users",
+        "handler":  "Admin\\Administration\\PermissionController@users"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permissions/users/{user}",
+        "handler":  "Admin\\Administration\\PermissionController@userShow"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/permissions/users/{user}/overrides",
+        "handler":  "Admin\\Administration\\PermissionController@updateUserOverrides"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/pos-carts",
+        "handler":  "Admin\\Invoice\\PosCartController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/pos-carts",
+        "handler":  "Admin\\Invoice\\PosCartController@sync"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/pos-carts/{id}",
+        "handler":  "Admin\\Invoice\\PosCartController@show"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/pos-carts/{id}",
+        "handler":  "Admin\\Invoice\\PosCartController@destroy"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/pos-carts/{id}/extend",
+        "handler":  "Admin\\Invoice\\PosCartController@extend"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/pos-carts/{id}/resume",
+        "handler":  "Admin\\Invoice\\PosCartController@resume"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/print-templates",
+        "handler":  "Api\\v100\\Admin\\PrintTemplateController@index"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/print-templates/{documentType}",
+        "handler":  "Api\\v100\\Admin\\PrintTemplateController@show"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/print-templates/{documentType}",
+        "handler":  "Api\\v100\\Admin\\PrintTemplateController@update"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/print-templates/{documentType}/preview",
+        "handler":  "Admin\\Settings\\PrintTemplateController@preview"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/print-templates/{documentType}/reset",
+        "handler":  "Api\\v100\\Admin\\PrintTemplateController@reset"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/product-categories/import",
+        "handler":  "Api\\v100\\Admin\\CatalogImportController@categories"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/product-categories/import-template",
+        "handler":  "Admin\\Product\\ProductCategoriesController@downloadImportTemplate"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/product-list",
+        "handler":  "Api\\v100\\Admin\\ProductController@index"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/product-stock/search/name-sku/{query}",
+        "handler":  "Api\\v100\\Admin\\ProductController@productStockSearchNameSku"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/product-stocks",
+        "handler":  "Api\\v100\\Admin\\ProductStocksController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/product-stocks",
+        "handler":  "Api\\v100\\Admin\\ProductStocksController@store"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/product-stocks-update-by-stock/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductStocksController@updateByStock"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/product-stocks/{product_stock}",
+        "handler":  "Api\\v100\\Admin\\ProductStocksController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/product-stocks/{product_stock}",
+        "handler":  "Api\\v100\\Admin\\ProductStocksController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/product-stocks/{product_stock}",
+        "handler":  "Api\\v100\\Admin\\ProductStocksController@destroy"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/product-stocks/{stock}/defective-conversions",
+        "handler":  "Api\\v100\\Admin\\ProductController@convertStockToUnusable"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/products/barcodes-download",
+        "handler":  "Api\\v100\\Admin\\ProductController@downloadAllBarcode"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/products/create",
+        "handler":  "Api\\v100\\Admin\\ProductController@create"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/products/import",
+        "handler":  "Api\\v100\\Admin\\CatalogImportController@products"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/products/import-template",
+        "handler":  "Admin\\Product\\ProductsController@downloadImportTemplate"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/products/stock-update/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductController@productQtyUpdate"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/products/store",
+        "handler":  "Api\\v100\\Admin\\ProductController@store"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/products/unusable/{product}/sources/reprocess",
+        "handler":  "Admin\\Product\\ProductsController@reprocessUnusableSource"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/products/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductController@show"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/products/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/products/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/products/{id}/barcode-download",
+        "handler":  "Api\\v100\\Admin\\ProductController@downloadBarcode"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/profile-update",
+        "handler":  "Api\\v100\\Admin\\ProfileController@update"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchase-report",
+        "handler":  "Api\\v100\\Admin\\ReportController@purchases"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases",
+        "handler":  "Api\\v100\\Admin\\PurchaseController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/purchases",
+        "handler":  "Api\\v100\\Admin\\PurchaseController@store"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/purchases/import",
+        "handler":  "Api\\v100\\Admin\\CatalogImportController@purchases"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/import-template",
+        "handler":  "Admin\\Purchase\\PurchaseController@downloadImportTemplate"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/purchases/receive/delete/{id}",
+        "handler":  "Api\\v100\\Admin\\PurchaseReceiveController@receiveDelete"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/receive/list",
+        "handler":  "Api\\v100\\Admin\\PurchaseReceiveController@receives"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/receive/show/{id}",
+        "handler":  "Api\\v100\\Admin\\PurchaseReceiveController@receiveShow"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/purchases/return/delete/{id}",
+        "handler":  "Api\\v100\\Admin\\PurchaseReturnController@returnDelete"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/return/list",
+        "handler":  "Api\\v100\\Admin\\PurchaseReturnController@purchaseReturnList"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/return/show/{id}",
+        "handler":  "Api\\v100\\Admin\\PurchaseReturnController@returnShow"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/{purchase}",
+        "handler":  "Api\\v100\\Admin\\PurchaseController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/purchases/{purchase}",
+        "handler":  "Api\\v100\\Admin\\PurchaseController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/purchases/{purchase}",
+        "handler":  "Api\\v100\\Admin\\PurchaseController@destroy"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/purchases/{purchase}/cancel",
+        "handler":  "Api\\v100\\Admin\\PurchaseController@storeCancelPurchase"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/purchases/{purchase}/cancel-missing",
+        "handler":  "Api\\v100\\Admin\\PurchaseController@cancelMissingItems"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/purchases/{purchase}/confirm",
+        "handler":  "Api\\v100\\Admin\\PurchaseController@confirmPurchase"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/purchases/{purchase}/receive",
+        "handler":  "Api\\v100\\Admin\\PurchaseReceiveController@storePurchasesReceive"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/purchases/{purchase}/return",
+        "handler":  "Api\\v100\\Admin\\PurchaseReturnController@storePurchaseReturn"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/receive-submissions",
+        "handler":  "Admin\\Purchase\\PurchaseReceiveApprovalController@index"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/receive-submissions/{submission}",
+        "handler":  "Admin\\Purchase\\PurchaseReceiveApprovalController@show"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/receive-submissions/{submission}/approve",
+        "handler":  "Admin\\Purchase\\PurchaseReceiveApprovalController@approve"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/reports/export/expenses",
+        "handler":  "Api\\v100\\Admin\\ReportController@exportExpenses"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/reports/export/payments",
+        "handler":  "Api\\v100\\Admin\\ReportController@exportPayments"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/reports/export/purchases",
+        "handler":  "Api\\v100\\Admin\\ReportController@exportPurchases"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/reports/export/sales",
+        "handler":  "Api\\v100\\Admin\\ReportController@exportSales"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/roles",
+        "handler":  "Api\\v100\\Admin\\RolesController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/roles",
+        "handler":  "Api\\v100\\Admin\\RolesController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/roles/{role}",
+        "handler":  "Api\\v100\\Admin\\RolesController@show"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/roles/{role}",
+        "handler":  "Api\\v100\\Admin\\RolesController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/roles/{role}",
+        "handler":  "Api\\v100\\Admin\\RolesController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/sale-chart-data",
+        "handler":  "Api\\v100\\Admin\\HomePageController@salesChartData"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/sale-price-approvals",
+        "handler":  "Admin\\Invoice\\SalePriceApprovalController@index"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/sale-price-approvals/{approval}",
+        "handler":  "Admin\\Invoice\\SalePriceApprovalController@status"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/sale-price-approvals/{approval}/approve",
+        "handler":  "Admin\\Invoice\\SalePriceApprovalController@approve"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/sale-price-approvals/{approval}/reject",
+        "handler":  "Admin\\Invoice\\SalePriceApprovalController@reject"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/sale-report",
+        "handler":  "Api\\v100\\Admin\\ReportController@sales"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/sale-representatives",
+        "handler":  "Api\\v100\\Admin\\SaleRepresentativeController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/sale-representatives",
+        "handler":  "Api\\v100\\Admin\\SaleRepresentativeController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/sale-representatives/{sale_representative}",
+        "handler":  "Api\\v100\\Admin\\SaleRepresentativeController@show"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/sale-representatives/{sale_representative}",
+        "handler":  "Api\\v100\\Admin\\SaleRepresentativeController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/sale-representatives/{sale_representative}",
+        "handler":  "Api\\v100\\Admin\\SaleRepresentativeController@destroy"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/sale-representatives/{sale_representative}/bonus-payments",
+        "handler":  "Api\\v100\\Admin\\SaleRepresentativeController@pay"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/sale-representatives/{sale_representative}/bonus-payments/{bonusPayment}/cancel",
+        "handler":  "Api\\v100\\Admin\\SaleRepresentativeController@cancel"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/sale-return-creatable-list",
+        "handler":  "Api\\v100\\Admin\\ProductSaleReturnController@getSaleReturns"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/sale-return-list",
+        "handler":  "Api\\v100\\Admin\\ProductSaleReturnController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/sale-return-request/accept/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductSaleReturnController@returnRequestAccept"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/sale-return-request/reject/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductSaleReturnController@returnRequestReject"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/sale-return-request/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductSaleReturnController@returnRequestShow"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/sale-return-requests",
+        "handler":  "Api\\v100\\Admin\\ProductSaleReturnController@returnRequests"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/sale-return-show/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductSaleReturnController@show"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/sale-return-store",
+        "handler":  "Api\\v100\\Admin\\ProductSaleReturnController@storeRequests"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/sales-return/{sale_id}/create",
+        "handler":  "Api\\v100\\Admin\\ProductSaleReturnController@create"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/sales-returns",
+        "handler":  "Admin\\Sale\\SaleReturnController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/states",
+        "handler":  "Api\\v100\\Admin\\StateController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/states",
+        "handler":  "Api\\v100\\Admin\\StateController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/states/{state}",
+        "handler":  "Api\\v100\\Admin\\StateController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/states/{state}",
+        "handler":  "Api\\v100\\Admin\\StateController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/states/{state}",
+        "handler":  "Api\\v100\\Admin\\StateController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/stock-wise-products",
+        "handler":  "Api\\v100\\Admin\\ProductController@warehouseAndStockWiseProducts"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/stores",
+        "handler":  "Api\\v100\\Admin\\StoreController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/stores",
+        "handler":  "Api\\v100\\Admin\\StoreController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/stores/{store}",
+        "handler":  "Api\\v100\\Admin\\StoreController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/stores/{store}",
+        "handler":  "Api\\v100\\Admin\\StoreController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/stores/{store}",
+        "handler":  "Api\\v100\\Admin\\StoreController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/suppliers",
+        "handler":  "Api\\v100\\Admin\\SuppliersController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/suppliers",
+        "handler":  "Api\\v100\\Admin\\SuppliersController@store"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/suppliers/import",
+        "handler":  "Api\\v100\\Admin\\CatalogImportController@suppliers"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/suppliers/import-template",
+        "handler":  "Admin\\Supplier\\SuppliersController@downloadImportTemplate"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/suppliers/{supplier}",
+        "handler":  "Api\\v100\\Admin\\SuppliersController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/suppliers/{supplier}",
+        "handler":  "Api\\v100\\Admin\\SuppliersController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/suppliers/{supplier}",
+        "handler":  "Api\\v100\\Admin\\SuppliersController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/system-settings",
+        "handler":  "Admin\\Settings\\SystemSettingsController@edit"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/system-settings",
+        "handler":  "Admin\\Settings\\SystemSettingsController@update"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/top-product",
+        "handler":  "Api\\v100\\Admin\\HomePageController@getTopProduct"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/users",
+        "handler":  "Api\\v100\\Admin\\UsersController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/users",
+        "handler":  "Api\\v100\\Admin\\UsersController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/users/{user}",
+        "handler":  "Api\\v100\\Admin\\UsersController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/users/{user}",
+        "handler":  "Api\\v100\\Admin\\UsersController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/users/{user}",
+        "handler":  "Api\\v100\\Admin\\UsersController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/users/{user}/branches",
+        "handler":  "Api\\v100\\Admin\\BranchPermissionsController@memberships"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/users/{user}/branches",
+        "handler":  "Api\\v100\\Admin\\BranchPermissionsController@updateMemberships"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/warehouse-stock-report",
+        "handler":  "Api\\v100\\Admin\\ReportController@warehouseStock"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/warehouse-transfer-toasts/dismiss",
+        "handler":  "NotificationController@dismissWarehouseTransferToast"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/warehouse-transfers",
+        "handler":  "Api\\v100\\Admin\\WarehouseTransferController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/warehouse-transfers",
+        "handler":  "Api\\v100\\Admin\\WarehouseTransferController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/warehouse-transfers/{warehouseTransfer}",
+        "handler":  "Api\\v100\\Admin\\WarehouseTransferController@show"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/warehouse-transfers/{warehouseTransfer}/cancel",
+        "handler":  "Api\\v100\\Admin\\WarehouseTransferController@cancel"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/warehouse-transfers/{warehouseTransfer}/confirm",
+        "handler":  "Api\\v100\\Admin\\WarehouseTransferController@confirm"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/warehouse-transfers/{warehouseTransfer}/receive",
+        "handler":  "Api\\v100\\Admin\\WarehouseTransferController@receive"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/warehouse-transfers/{warehouseTransfer}/send",
+        "handler":  "Api\\v100\\Admin\\WarehouseTransferController@send"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/warehouses",
+        "handler":  "Api\\v100\\Admin\\WarehouseController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/warehouses",
+        "handler":  "Api\\v100\\Admin\\WarehouseController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/warehouses/{warehouse}",
+        "handler":  "Api\\v100\\Admin\\WarehouseController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/warehouses/{warehouse}",
+        "handler":  "Api\\v100\\Admin\\WarehouseController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/warehouses/{warehouse}",
+        "handler":  "Api\\v100\\Admin\\WarehouseController@destroy"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/warehouses/{warehouse}/download",
+        "handler":  "Api\\v100\\Admin\\WarehouseController@showPdf"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/weight-units",
+        "handler":  "Api\\v100\\Admin\\WeightUnitsController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/weight-units",
+        "handler":  "Api\\v100\\Admin\\WeightUnitsController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/weight-units/{weight_unit}",
+        "handler":  "Api\\v100\\Admin\\WeightUnitsController@show"
+    },
+    {
+        "method":  "PUT, PATCH",
+        "path":  "/api/v100/admin/weight-units/{weight_unit}",
+        "handler":  "Api\\v100\\Admin\\WeightUnitsController@update"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/admin/weight-units/{weight_unit}",
+        "handler":  "Api\\v100\\Admin\\WeightUnitsController@destroy"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/v100/customer/delete-draft-invoice/{id}",
+        "handler":  "Api\\v100\\Customer\\DraftInvoiceController@destroy"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/customer/draft-invoice-create",
+        "handler":  "Api\\v100\\Customer\\DraftInvoiceController@create"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/draft-invoice-details/{id}",
+        "handler":  "Api\\v100\\Customer\\DraftInvoiceController@draftInvoiceDetails"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/draft-invoice-list",
+        "handler":  "Api\\v100\\Customer\\DraftInvoiceController@draftInvoiceList"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/customer/draft-invoice-update/{id}",
+        "handler":  "Api\\v100\\Customer\\DraftInvoiceController@update"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/home-page",
+        "handler":  "Api\\v100\\Customer\\HomePageController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/customer/invoice-create",
+        "handler":  "Api\\v100\\Customer\\InvoiceController@create"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/invoice-details/{id}",
+        "handler":  "Api\\v100\\Customer\\InvoiceController@show"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/invoice-download/{id}",
+        "handler":  "Api\\v100\\Customer\\InvoiceController@download"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/invoice-list",
+        "handler":  "Api\\v100\\Customer\\InvoiceController@index"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/invoice-return-request/show/{id}",
+        "handler":  "Api\\v100\\Customer\\InvoiceReturnController@returnRequestShow"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/invoice-return-requests",
+        "handler":  "Api\\v100\\Customer\\InvoiceReturnController@returnRequests"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/customer/invoices/store/from-draft/{id}",
+        "handler":  "Api\\v100\\Customer\\DraftInvoiceController@storeDraftToInvoice"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/customer/login",
+        "handler":  "Api\\v100\\Customer\\CustomerAuthController@login"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/login_user/details",
+        "handler":  "Api\\v100\\Customer\\CustomerAuthController@loginUserDetails"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/customer/logout",
+        "handler":  "Api\\v100\\Customer\\CustomerAuthController@logout"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/payment-report",
+        "handler":  "Api\\v100\\Customer\\ReportController@payments"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/customer/products-return-request",
+        "handler":  "Api\\v100\\Customer\\InvoiceReturnController@storeRequests"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/products-return-request-details/{id}",
+        "handler":  "Api\\v100\\Customer\\InvoiceReturnController@getRequests"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/customer/profile-update",
+        "handler":  "Api\\v100\\Customer\\ProfileController@update"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/purchase-report",
+        "handler":  "Api\\v100\\Customer\\ReportController@purchases"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/returnable-invoice-list",
+        "handler":  "Api\\v100\\Customer\\InvoiceReturnController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/customer/signup",
+        "handler":  "Api\\v100\\Customer\\CustomerAuthController@signup"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/stock-wise-products",
+        "handler":  "Api\\v100\\Admin\\ProductController@warehouseAndStockWiseProducts"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/customer/top-product",
+        "handler":  "Api\\v100\\Customer\\HomePageController@getTopProduct"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/capabilities",
+        "handler":  "Api\\Integration\\IntegrationInfoController@capabilities"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/catalog/product-variants",
+        "handler":  "Api\\Integration\\IntegrationCatalogController@productVariants"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/integration/catalog/product-variants/{variant}",
+        "handler":  "Api\\Integration\\IntegrationCatalogController@updateVariant"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/catalog/products",
+        "handler":  "Api\\Integration\\IntegrationCatalogController@products"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/catalog/products",
+        "handler":  "Api\\Integration\\IntegrationCatalogController@storeProduct"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/catalog/products/{product}",
+        "handler":  "Api\\Integration\\IntegrationCatalogController@product"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/integration/catalog/products/{product}",
+        "handler":  "Api\\Integration\\IntegrationCatalogController@updateProduct"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/catalog/products/{product}/variants",
+        "handler":  "Api\\Integration\\IntegrationCatalogController@storeVariant"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/defective-conversions",
+        "handler":  "Api\\Integration\\IntegrationDefectiveStockController@defectiveConversions"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/defective-conversions",
+        "handler":  "Api\\Integration\\IntegrationDefectiveStockController@storeConversion"
+    },
+    {
+        "method":  "PATCH",
+        "path":  "/api/integration/defective-conversions/{id}/note",
+        "handler":  "Api\\Integration\\IntegrationDefectiveStockController@updateNote"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/defective-stocks",
+        "handler":  "Api\\Integration\\IntegrationDefectiveStockController@defectiveStocks"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/failed-syncs/{failure}/retry",
+        "handler":  "Api\\Integration\\IntegrationAuditController@retry"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/logs",
+        "handler":  "Api\\Integration\\IntegrationAuditController@logs"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/logs/{log}",
+        "handler":  "Api\\Integration\\IntegrationAuditController@show"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/mappings",
+        "handler":  "Api\\Integration\\IntegrationAuditController@mappings"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/mappings/{mapping}/remap",
+        "handler":  "Api\\Integration\\IntegrationAuditController@remap"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/measurement-units",
+        "handler":  "Api\\Integration\\IntegrationCatalogController@measurementUnits"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/batches",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@storeOutbound"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/batches/{remote_id}/cancel",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@action"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/batches/{remote_id}/finish",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@action"
+    },
+    {
+        "method":  "PATCH",
+        "path":  "/api/integration/outbound/production/batches/{remote_id}/operator-device",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@updateOperatorDevice"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/batches/{remote_id}/pause",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@action"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/batches/{remote_id}/resume",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@action"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/batches/{remote_id}/start",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@action"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/integration/outbound/production/batches/{remote_id}/usage",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@updateUsage"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/cost-overrides",
+        "handler":  "Api\\Integration\\IntegrationProductionCostController@storeCostOverride"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/devices",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@storeDevice"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/integration/outbound/production/devices/{remote_id}",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@updateDevice"
+    },
+    {
+        "method":  "PATCH",
+        "path":  "/api/integration/outbound/production/devices/{remote_id}/status",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@updateDeviceStatus"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/expenses",
+        "handler":  "Api\\Integration\\IntegrationProductionCostController@storeExpense"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/maintenance/{remote_id}/confirm",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@confirmMaintenance"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/orders",
+        "handler":  "Api\\Integration\\IntegrationProductionOrderController@storeOutbound"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/integration/outbound/production/orders/{remote_id}",
+        "handler":  "Api\\Integration\\IntegrationProductionOrderController@updateOutbound"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/orders/{remote_id}/cancel",
+        "handler":  "Api\\Integration\\IntegrationProductionOrderController@cancelOutbound"
+    },
+    {
+        "method":  "PATCH",
+        "path":  "/api/integration/outbound/production/orders/{remote_id}/priority",
+        "handler":  "Api\\Integration\\IntegrationProductionOrderController@updatePriorityOutbound"
+    },
+    {
+        "method":  "PATCH",
+        "path":  "/api/integration/outbound/production/orders/{remote_id}/responsible",
+        "handler":  "Api\\Integration\\IntegrationProductionOrderController@updateResponsibleOutbound"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/packages/{remote_id}/print-label",
+        "handler":  "Api\\Integration\\IntegrationProductionTraceController@printLabel"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/stock-receipts/{remote_id}/confirm",
+        "handler":  "Api\\Integration\\IntegrationStockReceiptController@confirm"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/stock-receipts/{remote_id}/reject",
+        "handler":  "Api\\Integration\\IntegrationStockReceiptController@reject"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/stock-receipts/{remote_id}/reverse",
+        "handler":  "Api\\Integration\\IntegrationStockReceiptController@reverse"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/template-components",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@storeComponent"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/integration/outbound/production/template-components/{remote_id}",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@updateComponent"
+    },
+    {
+        "method":  "DELETE",
+        "path":  "/api/integration/outbound/production/template-components/{remote_id}",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@deleteComponent"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/template-versions",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@storeVersion"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/templates",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@storeTemplate"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/integration/outbound/production/templates/{remote_id}",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@updateTemplate"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/templates/{remote_id}/duplicate",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@duplicateTemplate"
+    },
+    {
+        "method":  "PATCH",
+        "path":  "/api/integration/outbound/production/templates/{remote_id}/status",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@updateTemplateStatus"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/trace/{token}/recreate-order",
+        "handler":  "Api\\Integration\\IntegrationProductionTraceController@recreateOrder"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/warehouses",
+        "handler":  "Api\\Integration\\IntegrationWarehouseController@storeProductionWarehouse"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/integration/outbound/production/warehouses/{remote_id}",
+        "handler":  "Api\\Integration\\IntegrationWarehouseController@updateProductionWarehouse"
+    },
+    {
+        "method":  "PATCH",
+        "path":  "/api/integration/outbound/production/warehouses/{remote_id}/status",
+        "handler":  "Api\\Integration\\IntegrationWarehouseController@updateProductionWarehouseStatus"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/outbound/production/workshops",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@storeWorkshop"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/integration/outbound/production/workshops/{remote_id}",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@updateWorkshop"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/product-categories",
+        "handler":  "Api\\Integration\\IntegrationCatalogController@productCategories"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/product-stocks",
+        "handler":  "Api\\Integration\\IntegrationCatalogController@productStocks"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/product-stocks/{stock}",
+        "handler":  "Api\\Integration\\IntegrationCatalogController@productStock"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/batches",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/batches/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@sync"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/batches/{remote_id}",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@show"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/batches/{remote_id}/events",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@storeEvent"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/batches/{remote_id}/usage",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@usage"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/batches/{remote_id}/usage",
+        "handler":  "Api\\Integration\\IntegrationProductionBatchController@storeUsage"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/component-usages",
+        "handler":  "Api\\Integration\\IntegrationRawMaterialController@storeComponentUsage"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/component-usages",
+        "handler":  "Api\\Integration\\IntegrationRawMaterialController@componentUsages"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/cost-overrides",
+        "handler":  "Api\\Integration\\IntegrationProductionCostController@costOverrides"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/cost-overrides/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionCostController@syncCostOverrides"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/costs",
+        "handler":  "Api\\Integration\\IntegrationProductionCostController@costs"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/costs/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionCostController@syncCosts"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/defective-results",
+        "handler":  "Api\\Integration\\IntegrationDefectiveStockController@storeProductionResults"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/defective-results/{remote_id}/sync",
+        "handler":  "Api\\Integration\\IntegrationDefectiveStockController@syncProductionResult"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/devices",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@devices"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/devices/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@syncDevices"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/devices/{remote_id}",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@showDevice"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/expenses",
+        "handler":  "Api\\Integration\\IntegrationProductionCostController@expenses"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/expenses/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionCostController@syncExpenses"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/maintenance",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@maintenance"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/maintenance-alerts",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@maintenanceAlerts"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/maintenance-alerts/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@syncMaintenanceAlerts"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/maintenance/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@syncMaintenance"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/notifications",
+        "handler":  "Api\\Integration\\IntegrationProductionNotificationController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/notifications",
+        "handler":  "Api\\Integration\\IntegrationProductionNotificationController@index"
+    },
+    {
+        "method":  "PATCH",
+        "path":  "/api/integration/production/notifications/{id}/close",
+        "handler":  "Api\\Integration\\IntegrationProductionNotificationController@close"
+    },
+    {
+        "method":  "PATCH",
+        "path":  "/api/integration/production/notifications/{id}/read",
+        "handler":  "Api\\Integration\\IntegrationProductionNotificationController@markRead"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/orders",
+        "handler":  "Api\\Integration\\IntegrationProductionOrderController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/orders/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionOrderController@sync"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/orders/{remote_id}",
+        "handler":  "Api\\Integration\\IntegrationProductionOrderController@show"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/orders/{remote_id}/events",
+        "handler":  "Api\\Integration\\IntegrationProductionOrderController@storeEvent"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/package-movements",
+        "handler":  "Api\\Integration\\IntegrationProductionTraceController@packageMovements"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/package-movements/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionTraceController@syncPackageMovements"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/packages",
+        "handler":  "Api\\Integration\\IntegrationProductionTraceController@packages"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/packages/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionTraceController@syncPackages"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/packages/{remote_id}",
+        "handler":  "Api\\Integration\\IntegrationProductionTraceController@showPackage"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/raw-material-categories/sync",
+        "handler":  "Api\\Integration\\IntegrationRawMaterialController@syncRawMaterialCategories"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/raw-material-stocks",
+        "handler":  "Api\\Integration\\IntegrationRawMaterialController@rawMaterialStocks"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/raw-materials",
+        "handler":  "Api\\Integration\\IntegrationRawMaterialController@rawMaterials"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/raw-materials/sync",
+        "handler":  "Api\\Integration\\IntegrationRawMaterialController@syncRawMaterials"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/reports/cost",
+        "handler":  "Api\\Integration\\IntegrationProductionReportController@cost"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/reports/defective-loss",
+        "handler":  "Api\\Integration\\IntegrationProductionReportController@defectiveLoss"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/reports/devices",
+        "handler":  "Api\\Integration\\IntegrationProductionReportController@devices"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/reports/export",
+        "handler":  "Api\\Integration\\IntegrationProductionReportController@export"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/reports/stock",
+        "handler":  "Api\\Integration\\IntegrationProductionReportController@stock"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/reports/summary",
+        "handler":  "Api\\Integration\\IntegrationProductionReportController@summary"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/stock-receipts",
+        "handler":  "Api\\Integration\\IntegrationStockReceiptController@store"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/stock-receipts",
+        "handler":  "Api\\Integration\\IntegrationStockReceiptController@index"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/stock-receipts/{external_receipt_id}",
+        "handler":  "Api\\Integration\\IntegrationStockReceiptController@show"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/template-components/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@syncComponents"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/template-versions/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@syncVersions"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/template-versions/{remote_id}/components",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@components"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/templates",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/templates/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@syncTemplates"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/templates/{remote_id}",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@show"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/templates/{remote_id}/versions",
+        "handler":  "Api\\Integration\\IntegrationProductionTemplateController@versions"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/trace/{token}",
+        "handler":  "Api\\Integration\\IntegrationProductionTraceController@trace"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/traces/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionTraceController@syncTraces"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/warehouse-transfers",
+        "handler":  "Api\\Integration\\IntegrationWarehouseTransferController@store"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/warehouses/sync",
+        "handler":  "Api\\Integration\\IntegrationWarehouseController@sync"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/production/workshops",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@workshops"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/production/workshops/sync",
+        "handler":  "Api\\Integration\\IntegrationProductionDeviceController@syncWorkshops"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/token",
+        "handler":  "Api\\Integration\\IntegrationTokenController@issue"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/integration/warehouses",
+        "handler":  "Api\\Integration\\IntegrationWarehouseController@index"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/integration/warehouses/sync",
+        "handler":  "Api\\Integration\\IntegrationWarehouseController@sync"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/auth/create-token-login",
+        "handler":  "Api\\ApiLoginController@createLoginToken"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/health",
+        "handler":  "Api\\Integration\\IntegrationInfoController@health"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/user",
+        "handler":  "Closure"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/categories",
+        "handler":  "Api\\v100\\Common\\CommonController@categories"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/cities",
+        "handler":  "Api\\v100\\Common\\CommonController@getCitiesByState"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/countries",
+        "handler":  "Api\\v100\\Common\\CommonController@getCountries"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/general-info",
+        "handler":  "Api\\v100\\Common\\CommonController@storeGeneralInfo"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/login-setting",
+        "handler":  "Api\\v100\\Common\\CommonController@storeLoginSetting"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/payment-method",
+        "handler":  "Api\\v100\\Common\\CommonController@storePaymentMethod"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/product-setting",
+        "handler":  "Api\\v100\\Common\\CommonController@storeProductSetting"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/settings",
+        "handler":  "Api\\v100\\Common\\CommonController@getSettings"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/smtp-configuration",
+        "handler":  "Api\\v100\\Common\\CommonController@storeSMTP"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/states",
+        "handler":  "Api\\v100\\Common\\CommonController@getStateByCountry"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/test",
+        "handler":  "Closure"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/warehouses",
+        "handler":  "Api\\v100\\Common\\CommonController@warehouses"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/webhook/github",
+        "handler":  "Api\\WebhookController@github"
+    }
+]

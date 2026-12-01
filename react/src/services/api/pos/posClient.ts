@@ -1,0 +1,62 @@
+/** Transport shared by the dashboard's POS API adapters. */
+const baseUrl = (import.meta.env.VITE_POS_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+const apiKey = (import.meta.env.VITE_POS_API_KEY as string | undefined) ?? '';
+const tokenKey = 'pos_access_token';
+const branchKey = 'pos_branch_id';
+const defaultBranchId = import.meta.env.VITE_POS_BRANCH_ID as string | undefined;
+
+export function isPosConfigured(): boolean {
+  return baseUrl.length > 0 && apiKey.length > 0;
+}
+
+export function setPosSession(token: string, branchId?: number | string): void {
+  sessionStorage.setItem(tokenKey, token);
+  if (branchId !== undefined) sessionStorage.setItem(branchKey, String(branchId));
+}
+
+export function setPosBranch(branchId: number | string): void {
+  sessionStorage.setItem(branchKey, String(branchId));
+}
+
+export function clearPosSession(): void {
+  sessionStorage.removeItem(tokenKey);
+  sessionStorage.removeItem(branchKey);
+}
+
+export function hasPosSession(): boolean {
+  return typeof window !== 'undefined' && Boolean(sessionStorage.getItem(tokenKey));
+}
+
+interface PosEnvelope<T> {
+  status?: boolean;
+  success?: boolean;
+  message?: string;
+  data?: T;
+  errors?: Record<string, string[]>;
+}
+
+export async function posRequest<T>(
+  path: string,
+  options: RequestInit & { query?: Record<string, string | number | boolean | undefined> } = {}
+): Promise<T> {
+  if (!isPosConfigured()) throw new Error('POS API configuration is missing');
+  const url = new URL(path.replace(/^\//, ''), `${baseUrl}/`);
+  for (const [key, value] of Object.entries(options.query ?? {})) {
+    if (value !== undefined) url.searchParams.set(key, String(value));
+  }
+  const headers = new Headers(options.headers);
+  headers.set('Accept', 'application/json');
+  headers.set('Api-Key', apiKey);
+  const token = sessionStorage.getItem(tokenKey);
+  const branch = sessionStorage.getItem(branchKey) || defaultBranchId;
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (branch) headers.set('X-Branch-Id', branch);
+  if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+  const response = await fetch(url, { ...options, headers });
+  const envelope = (await response.json()) as PosEnvelope<T>;
+  if (!response.ok || envelope.status === false || envelope.success === false) {
+    const firstError = envelope.errors && Object.values(envelope.errors)[0]?.[0];
+    throw new Error(firstError ?? envelope.message ?? `POS API error ${response.status}`);
+  }
+  return (envelope.data ?? envelope) as T;
+}

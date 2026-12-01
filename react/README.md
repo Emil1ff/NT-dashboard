@@ -35,3 +35,9 @@ npm run typecheck
 npm run lint
 npm run build
 ```
+# POS API connection
+
+Set `VITE_POS_API_BASE_URL` to the Laravel POS origin and `VITE_POS_API_KEY` to its API client key before building. `VITE_POS_BRANCH_ID` is optional for an installation with a fixed branch. The browser receives these Vite values, so the key is a client identifier; JWT authentication and Laravel branch permissions must enforce access. The dashboard stores its JWT in session storage and sends `Api-Key`, `Authorization`, and `X-Branch-Id` on POS requests.
+
+The transport catalog in `src/services/api/pos/posEndpoints.json` lists the 476 routes from `poss-v3-api`. `callPosEndpoint` validates method and path against that catalog. The existing dashboard domain pages still need response and form mapping before they can replace their local demo records.
+
