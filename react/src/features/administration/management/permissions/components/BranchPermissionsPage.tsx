@@ -215,7 +215,7 @@ function AdminPermissions({ branchId }: { branchId: number }) {
       await updateAdminPermissionDetail(branchId, detail.module.id, {
         active,
         revision: detail.revision,
-        changes: decisions,
+        changes: active ? decisions : { actions: {}, options: {} },
         reason: reason.trim() || undefined,
         expiresAt: active ? expiresAt || null : undefined
       });
