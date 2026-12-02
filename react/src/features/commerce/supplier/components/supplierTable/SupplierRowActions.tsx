@@ -14,10 +14,16 @@ import {
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
 import type { Supplier } from '@services/api/supplier/supplierTypes';
+import { useAccess } from '@core/access/AccessProvider';
 
 export function SupplierRowActions({ supplier }: { supplier: Supplier }) {
   const dispatch = useAppDispatch();
   const { t } = useI18n();
+  const { can } = useAccess();
+  const canUpdate = can('supplier_create_edit.update') && can('suppliers.fields.edit_action.view');
+  const canDelete = can('suppliers.delete') && can('suppliers.fields.delete_action.view');
+
+  if (!can('suppliers.fields.action.view') || (!canUpdate && !canDelete)) return null;
 
   return (
     <DropdownMenu modal={false}>
@@ -30,17 +36,21 @@ export function SupplierRowActions({ supplier }: { supplier: Supplier }) {
           <DropdownMenuLabel>{t('supplier.actions')}</DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => dispatch(openSupplierEdit(supplier.id))}>
-            <Icons.edit className='mr-2 size-4' aria-hidden='true' />
-            {t('customer.actions.edit')}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant='destructive'
-            onClick={() => dispatch(openSupplierDelete(supplier.id))}
-          >
-            <Icons.trash className='mr-2 size-4' aria-hidden='true' />
-            {t('customer.actions.delete')}
-          </DropdownMenuItem>
+          {canUpdate ? (
+            <DropdownMenuItem onClick={() => dispatch(openSupplierEdit(supplier.id))}>
+              <Icons.edit className='mr-2 size-4' aria-hidden='true' />
+              {t('customer.actions.edit')}
+            </DropdownMenuItem>
+          ) : null}
+          {canDelete ? (
+            <DropdownMenuItem
+              variant='destructive'
+              onClick={() => dispatch(openSupplierDelete(supplier.id))}
+            >
+              <Icons.trash className='mr-2 size-4' aria-hidden='true' />
+              {t('customer.actions.delete')}
+            </DropdownMenuItem>
+          ) : null}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -19,6 +19,7 @@ import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import type { Supplier } from '@services/api/supplier/supplierTypes';
 import type { ReactTable } from '@tanstack/react-table';
 import { toast } from 'sonner';
+import { useAccess } from '@core/access/AccessProvider';
 
 interface Props {
   table: ReactTable<DataTableFeatures, Supplier, unknown>;
@@ -39,6 +40,17 @@ export function SupplierTableActions({ table }: Props) {
   const dispatch = useAppDispatch();
   const listStatus = useAppSelector(selectSupplierListStatus);
   const { locale, t } = useI18n();
+  const { can } = useAccess();
+  const exportFormats = (
+    [
+      ['csv', 'suppliers.fields.csv.view'],
+      ['excel', 'suppliers.fields.excel.view'],
+      ['pdf', 'suppliers.fields.pdf.view'],
+      ['print', 'suppliers.fields.print.view']
+    ] as const
+  )
+    .filter(([, permission]) => can(permission))
+    .map(([format]) => format);
 
   async function refresh() {
     try {
@@ -51,39 +63,48 @@ export function SupplierTableActions({ table }: Props) {
 
   return (
     <DataTableActionGroup>
-      <Button onClick={() => dispatch(openSupplierCreate())}>
-        <Icons.add data-icon='inline-start' aria-hidden='true' />
-        {t('supplier.add')}
-      </Button>
-      <Button variant='outline' onClick={() => dispatch(openSupplierImport())}>
-        <Icons.upload data-icon='inline-start' aria-hidden='true' />
-        {t('supplier.import.action')}
-      </Button>
-      <DataTableExportButtons<Supplier>
-        table={table}
-        columns={exportColumns.map((column) => ({
-          label: t(column.label),
-          getValue: (supplier) => supplier[column.key]
-        }))}
-        fileName='suppliers'
-        title={t('supplier.listTitle')}
-        locale={locale}
-        labels={{
-          csv: t('customer.toolbar.csv'),
-          excel: t('customer.toolbar.excel'),
-          pdf: t('customer.toolbar.pdf'),
-          print: t('customer.toolbar.print')
-        }}
-        popupBlockedMessage={t('customer.export.popupBlocked')}
-        pdfHintMessage={t('customer.export.pdfHint')}
-      />
-      <Button variant='outline' disabled={listStatus === 'loading'} onClick={refresh}>
-        <Icons.refresh
-          data-icon='inline-start'
-          className={listStatus === 'loading' ? 'motion-safe:animate-spin' : undefined}
+      {can('supplier_create_edit.create') ? (
+        <Button onClick={() => dispatch(openSupplierCreate())}>
+          <Icons.add data-icon='inline-start' aria-hidden='true' />
+          {t('supplier.add')}
+        </Button>
+      ) : null}
+      {can('suppliers.import') && can('suppliers.fields.import_button.view') ? (
+        <Button variant='outline' onClick={() => dispatch(openSupplierImport())}>
+          <Icons.upload data-icon='inline-start' aria-hidden='true' />
+          {t('supplier.import.action')}
+        </Button>
+      ) : null}
+      {exportFormats.length > 0 ? (
+        <DataTableExportButtons<Supplier>
+          table={table}
+          columns={exportColumns.map((column) => ({
+            label: t(column.label),
+            getValue: (supplier) => supplier[column.key]
+          }))}
+          fileName='suppliers'
+          title={t('supplier.listTitle')}
+          locale={locale}
+          labels={{
+            csv: t('customer.toolbar.csv'),
+            excel: t('customer.toolbar.excel'),
+            pdf: t('customer.toolbar.pdf'),
+            print: t('customer.toolbar.print')
+          }}
+          popupBlockedMessage={t('customer.export.popupBlocked')}
+          pdfHintMessage={t('customer.export.pdfHint')}
+          formats={exportFormats}
         />
-        {t('customer.toolbar.refresh')}
-      </Button>
+      ) : null}
+      {can('suppliers.fields.reload.view') ? (
+        <Button variant='outline' disabled={listStatus === 'loading'} onClick={refresh}>
+          <Icons.refresh
+            data-icon='inline-start'
+            className={listStatus === 'loading' ? 'motion-safe:animate-spin' : undefined}
+          />
+          {t('customer.toolbar.refresh')}
+        </Button>
+      ) : null}
     </DataTableActionGroup>
   );
 }

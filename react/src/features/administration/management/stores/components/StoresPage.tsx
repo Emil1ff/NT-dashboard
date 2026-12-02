@@ -25,6 +25,7 @@ import {
 } from '@shared/components/ui/AlertDialog';
 import { Button } from '@shared/components/ui/Button';
 import { Badge } from '@shared/components/ui/Badge';
+import { Alert, AlertDescription, AlertTitle } from '@shared/components/ui/Alert';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,6 +43,7 @@ import {
   type StoreRecord as ManagementRecord
 } from '../data/storeRecords';
 import { StoreFormDialog } from './StoreFormDialog';
+import { useAccess } from '@core/access/AccessProvider';
 
 type ManagementRecordKind = 'stores';
 
@@ -80,29 +82,42 @@ export function StoresPage() {
   const kind = 'stores' as const;
   const title = 'management.stores.title' as const;
   const description = 'management.stores.description' as const;
-  const actions: { create?: boolean; exports?: boolean; refresh?: boolean } = { exports: false };
   const { t } = useI18n();
+  const { can, canNavigate } = useAccess();
+  const canCreate = can('store_create_edit.create') && can('stores.fields.list_button_create.view');
+  const canUpdate = can('store_create_edit.update');
+  const canDelete = can('stores.delete');
+  const canShowActions = can('stores.fields.list_actions.view') && (canUpdate || canDelete);
   const [records, setRecords] = useState<ManagementRecord[]>([]);
   const [formOptions, setFormOptions] = useState<StoreFormOptions>();
   const [refreshing, setRefreshing] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
 
   const load = useCallback(
     async (notify = false) => {
-      await Promise.resolve();
       setRefreshing(true);
+      setLoadError('');
       try {
-        const data = await loadStoreManagementData();
+        const data = await loadStoreManagementData({
+          includeUsers: canNavigate('users'),
+          includeWarehouses: canNavigate('warehouses')
+        });
         setRecords(data.records);
         setFormOptions(data.options);
+        setWarnings(data.warnings);
         if (notify) toast.success(t('management.form.refreshed'));
       } catch (error) {
-        toast.error(errorMessage(error));
+        const message = errorMessage(error);
+        setLoadError(message);
+        setWarnings([]);
+        if (notify) toast.error(message);
       } finally {
         setRefreshing(false);
       }
     },
-    [t]
+    [canNavigate, t]
   );
 
   useEffect(() => {
@@ -114,7 +129,10 @@ export function StoresPage() {
     async (values: Omit<ManagementRecord, 'id'>, id?: string) => {
       try {
         await saveStoreRecord(values, id);
-        const data = await loadStoreManagementData();
+        const data = await loadStoreManagementData({
+          includeUsers: canNavigate('users'),
+          includeWarehouses: canNavigate('warehouses')
+        });
         setRecords(data.records);
         setFormOptions(data.options);
         toast.success(t(id ? 'management.form.updated' : 'management.form.saved'));
@@ -123,14 +141,17 @@ export function StoresPage() {
         throw error;
       }
     },
-    [t]
+    [canNavigate, t]
   );
 
   const remove = useCallback(
     async (id: string) => {
       try {
         await removeStoreRecord(id);
-        const data = await loadStoreManagementData();
+        const data = await loadStoreManagementData({
+          includeUsers: canNavigate('users'),
+          includeWarehouses: canNavigate('warehouses')
+        });
         setRecords(data.records);
         setFormOptions(data.options);
         toast.success(t('management.form.deleted'));
@@ -139,19 +160,40 @@ export function StoresPage() {
         throw error;
       }
     },
-    [t]
+    [canNavigate, t]
   );
 
   const columns = useMemo(
-    () => getManagementColumns(t, storeColumns, kind, formOptions, save, remove),
-    [formOptions, remove, save, t]
+    () =>
+      getManagementColumns(
+        t,
+        storeColumns,
+        kind,
+        formOptions,
+        save,
+        remove,
+        canShowActions,
+        canUpdate,
+        canDelete
+      ),
+    [canDelete, canShowActions, canUpdate, formOptions, remove, save, t]
   );
   return (
     <PageContainer pageTitle={t(title)} pageDescription={t(description)} scrollMode='contained'>
       <div className='flex min-h-0 flex-1 flex-col'>
+        {warnings.length > 0 && !refreshing ? (
+          <Alert className='mb-4'>
+            <Icons.warning />
+            <AlertTitle>{t('common.noAccess')}</AlertTitle>
+            <AlertDescription>{warnings.join(' · ')}</AlertDescription>
+          </Alert>
+        ) : null}
         <DataListTable<ManagementRecord, Omit<ManagementTableActionsProps, 'table'>>
           ariaLabel={t(title)}
           fillRows
+          loading={refreshing}
+          error={loadError}
+          onRetry={() => void load()}
           options={{
             data: records,
             columns,
@@ -167,22 +209,24 @@ export function StoresPage() {
           actionProps={{
             title,
             columns: storeColumns,
-            showCreate: actions.create ?? true,
-            showExports: actions.exports ?? true,
-            showRefresh: actions.refresh ?? true,
+            showCreate: canCreate,
+            showExports: false,
+            showRefresh: can('stores.fields.list_button_reload.view'),
             refreshing,
             onCreate: () => setCreateOpen(true),
             onRefresh: () => void load(true)
           }}
         />
       </div>
-      <StoreFormDialog
-        kind={kind}
-        open={createOpen}
-        storeOptions={formOptions}
-        onOpenChange={setCreateOpen}
-        onSave={save}
-      />
+      {canCreate ? (
+        <StoreFormDialog
+          kind={kind}
+          open={createOpen}
+          storeOptions={formOptions}
+          onOpenChange={setCreateOpen}
+          onSave={save}
+        />
+      ) : null}
     </PageContainer>
   );
 }
@@ -193,9 +237,12 @@ function getManagementColumns(
   kind: ManagementRecordKind,
   storeOptions: StoreFormOptions | undefined,
   onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => Promise<void>,
-  onDelete: (id: string) => Promise<void>
+  onDelete: (id: string) => Promise<void>,
+  showActions: boolean,
+  canUpdate: boolean,
+  canDelete: boolean
 ): ColumnDef<DataTableFeatures, ManagementRecord>[] {
-  return [
+  const columns: ColumnDef<DataTableFeatures, ManagementRecord>[] = [
     {
       id: 'id',
       header: t('management.table.id'),
@@ -234,8 +281,10 @@ function getManagementColumns(
               icon: Icons.search
             }
           : undefined
-    })),
-    {
+    }))
+  ];
+  if (showActions)
+    columns.push({
       id: 'actions',
       header: t('management.table.actions'),
       enableSorting: false,
@@ -247,10 +296,12 @@ function getManagementColumns(
           storeOptions={storeOptions}
           onSave={onSave}
           onDelete={onDelete}
+          canUpdate={canUpdate}
+          canDelete={canDelete}
         />
       )
-    }
-  ];
+    });
+  return columns;
 }
 
 interface ManagementRowActionsProps {
@@ -259,6 +310,8 @@ interface ManagementRowActionsProps {
   storeOptions?: StoreFormOptions;
   onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  canUpdate: boolean;
+  canDelete: boolean;
 }
 
 function ManagementRowActions({
@@ -266,7 +319,9 @@ function ManagementRowActions({
   record,
   storeOptions,
   onSave,
-  onDelete
+  onDelete,
+  canUpdate,
+  canDelete
 }: ManagementRowActionsProps) {
   const { t } = useI18n();
   const [editOpen, setEditOpen] = useState(false);
@@ -274,41 +329,45 @@ function ManagementRowActions({
 
   return (
     <>
-      <StoreFormDialog
-        kind={kind}
-        record={record}
-        storeOptions={storeOptions}
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        onSave={onSave}
-      />
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('management.delete.title')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('management.delete.description', { name: record.name || record.code || '' })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              onClick={async (event) => {
-                event.preventDefault();
-                try {
-                  await onDelete(record.id);
-                  setDeleteOpen(false);
-                } catch {
-                  // The page reports the transport error and keeps confirmation open.
-                }
-              }}
-            >
-              {t('customer.actions.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {canUpdate ? (
+        <StoreFormDialog
+          kind={kind}
+          record={record}
+          storeOptions={storeOptions}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          onSave={onSave}
+        />
+      ) : null}
+      {canDelete ? (
+        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('management.delete.title')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('management.delete.description', { name: record.name || record.code || '' })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+              <AlertDialogAction
+                variant='destructive'
+                onClick={async (event) => {
+                  event.preventDefault();
+                  try {
+                    await onDelete(record.id);
+                    setDeleteOpen(false);
+                  } catch {
+                    // The page reports the transport error and keeps confirmation open.
+                  }
+                }}
+              >
+                {t('customer.actions.delete')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
           render={<Button variant='outline' size='icon' className='shadow-xs' />}
@@ -321,14 +380,18 @@ function ManagementRowActions({
             <DropdownMenuLabel>{t('customer.actions.title')}</DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => setEditOpen(true)}>
-              <Icons.edit className='mr-2 size-4' aria-hidden='true' />
-              {t('customer.actions.edit')}
-            </DropdownMenuItem>
-            <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
-              <Icons.trash className='mr-2 size-4' aria-hidden='true' />
-              {t('customer.actions.delete')}
-            </DropdownMenuItem>
+            {canUpdate ? (
+              <DropdownMenuItem onClick={() => setEditOpen(true)}>
+                <Icons.edit className='mr-2 size-4' aria-hidden='true' />
+                {t('customer.actions.edit')}
+              </DropdownMenuItem>
+            ) : null}
+            {canDelete ? (
+              <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
+                <Icons.trash className='mr-2 size-4' aria-hidden='true' />
+                {t('customer.actions.delete')}
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

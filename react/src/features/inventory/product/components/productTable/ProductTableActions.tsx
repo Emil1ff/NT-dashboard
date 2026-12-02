@@ -18,6 +18,7 @@ import {
 import { Button } from '@shared/components/ui/Button';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import type { Product } from '@services/api/product/productTypes';
+import { useAccess } from '@core/access/AccessProvider';
 
 export function ProductTableActions({
   table
@@ -27,6 +28,17 @@ export function ProductTableActions({
   const dispatch = useAppDispatch();
   const status = useAppSelector(selectProductListStatus);
   const { locale, t } = useI18n();
+  const { can } = useAccess();
+  const exportFormats = (
+    [
+      ['csv', 'products.fields.list_button_csv.view'],
+      ['excel', 'products.fields.list_button_excel.view'],
+      ['pdf', 'products.fields.list_button_pdf.view'],
+      ['print', 'products.fields.list_button_print.view']
+    ] as const
+  )
+    .filter(([, permission]) => can(permission))
+    .map(([format]) => format);
   async function refresh() {
     try {
       await dispatch(fetchProducts({})).unwrap();
@@ -37,41 +49,50 @@ export function ProductTableActions({
   }
   return (
     <DataTableActionGroup>
-      <Button onClick={() => dispatch(openProductCreate())}>
-        <Icons.add data-icon='inline-start' />
-        {t('product.action.add')}
-      </Button>
-      <Button variant='outline' onClick={() => dispatch(openProductImport())}>
-        <Icons.upload data-icon='inline-start' />
-        {t('product.management.action.import')}
-      </Button>
-      <DataTableExportButtons<Product>
-        table={table}
-        columns={[
-          { label: t('product.field.name'), getValue: (item) => item.name },
-          { label: t('product.management.field.muk'), getValue: (item) => item.muk },
-          { label: t('product.management.field.sku'), getValue: (item) => item.sku },
-          { label: t('product.management.field.barcode'), getValue: (item) => item.barcode },
-          {
-            label: t('product.management.field.stockQuantity'),
-            getValue: (item) => item.stockQuantity
-          },
-          { label: t('product.management.field.salePrice'), getValue: (item) => item.salePrice }
-        ]}
-        fileName='products'
-        title={t('product.table.listTitle')}
-        locale={locale}
-        labels={{ csv: 'CSV', excel: 'Excel', pdf: 'PDF', print: t('customer.toolbar.print') }}
-        popupBlockedMessage={t('customer.export.popupBlocked')}
-        pdfHintMessage={t('customer.export.pdfHint')}
-      />
-      <Button variant='outline' disabled={status === 'loading'} onClick={refresh}>
-        <Icons.refresh
-          data-icon='inline-start'
-          className={status === 'loading' ? 'motion-safe:animate-spin' : undefined}
+      {can('product_create_edit.create') ? (
+        <Button onClick={() => dispatch(openProductCreate())}>
+          <Icons.add data-icon='inline-start' />
+          {t('product.action.add')}
+        </Button>
+      ) : null}
+      {can('products.import') && can('products.fields.list_button_import.view') ? (
+        <Button variant='outline' onClick={() => dispatch(openProductImport())}>
+          <Icons.upload data-icon='inline-start' />
+          {t('product.management.action.import')}
+        </Button>
+      ) : null}
+      {exportFormats.length > 0 ? (
+        <DataTableExportButtons<Product>
+          table={table}
+          columns={[
+            { label: t('product.field.name'), getValue: (item) => item.name },
+            { label: t('product.management.field.muk'), getValue: (item) => item.muk },
+            { label: t('product.management.field.sku'), getValue: (item) => item.sku },
+            { label: t('product.management.field.barcode'), getValue: (item) => item.barcode },
+            {
+              label: t('product.management.field.stockQuantity'),
+              getValue: (item) => item.stockQuantity
+            },
+            { label: t('product.management.field.salePrice'), getValue: (item) => item.salePrice }
+          ]}
+          fileName='products'
+          title={t('product.table.listTitle')}
+          locale={locale}
+          labels={{ csv: 'CSV', excel: 'Excel', pdf: 'PDF', print: t('customer.toolbar.print') }}
+          popupBlockedMessage={t('customer.export.popupBlocked')}
+          pdfHintMessage={t('customer.export.pdfHint')}
+          formats={exportFormats}
         />
-        {t('customer.toolbar.refresh')}
-      </Button>
+      ) : null}
+      {can('products.fields.list_button_reload.view') ? (
+        <Button variant='outline' disabled={status === 'loading'} onClick={refresh}>
+          <Icons.refresh
+            data-icon='inline-start'
+            className={status === 'loading' ? 'motion-safe:animate-spin' : undefined}
+          />
+          {t('customer.toolbar.refresh')}
+        </Button>
+      ) : null}
     </DataTableActionGroup>
   );
 }

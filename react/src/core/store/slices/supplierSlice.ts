@@ -217,7 +217,8 @@ const supplierSlice = createSlice({
       state.items.find((supplier) => supplier.id === state.deleteSupplierId) ?? null,
     selectSupplierListStatus: (state) => state.listStatus,
     selectSupplierSaveStatus: (state) => state.saveStatus,
-    selectSupplierActionStatus: (state) => state.actionStatus
+    selectSupplierActionStatus: (state) => state.actionStatus,
+    selectSupplierError: (state) => state.error
   }
 });
 
@@ -234,6 +235,7 @@ export const {
 } = supplierSlice.actions;
 export const {
   selectSupplierActionStatus,
+  selectSupplierError,
   selectSupplierDeleteRecord,
   selectSupplierFormOpen,
   selectSupplierFormRecord,

@@ -10,6 +10,7 @@ import type { InfobarContent } from '@shared/components/ui/Infobar';
 import { cn } from '@shared/lib/utils';
 import { useNavigationLayoutPreference } from '@shared/lib/navigationLayoutPreference';
 import { usePageTitlePreference } from '@shared/lib/pageTitlePreference';
+import { useFilteredNavItems } from '@core/navigation/useNav';
 
 interface PageNavigationHeaderProps {
   pageTitle?: string;
@@ -27,6 +28,7 @@ export function PageNavigationHeader({
   const pathname = usePathname();
   const { translateNavigation } = useI18n();
   const activeModule = findTabbedNavigation(pathname);
+  const accessibleTabs = useFilteredNavItems(activeModule?.items ?? []);
   const navigationLayout = useNavigationLayoutPreference();
   const showPageTitles = usePageTitlePreference();
   const title =
@@ -57,7 +59,7 @@ export function PageNavigationHeader({
       {activeModule && showTabs && (
         <nav aria-label={title} className='overflow-x-auto border-b'>
           <div className='flex min-w-max gap-1'>
-            {activeModule.items?.map((tab) => (
+            {accessibleTabs.map((tab) => (
               <Link
                 key={tab.url}
                 href={tab.url}

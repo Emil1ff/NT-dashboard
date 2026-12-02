@@ -1,4 +1,4 @@
-import { posRequest } from './posClient';
+import { apiGet } from '@services/api/core/apiClient';
 import { lastPage, record, rows, type PosRecord } from './posPayload';
 
 function collectionPage(value: unknown): unknown {
@@ -11,7 +11,7 @@ function collectionPage(value: unknown): unknown {
 /** Read all pages for small administrative lists consumed by dashboard filters. */
 export async function posCollection(path: string): Promise<PosRecord[]> {
   const first = collectionPage(
-    await posRequest<unknown>(path, { query: { page: 1 }, preserveEnvelope: true })
+    await apiGet<unknown>(path, { query: { page: 1 }, preserveEnvelope: true })
   );
   const all = rows(first);
   const pages = lastPage(first);
@@ -19,7 +19,7 @@ export async function posCollection(path: string): Promise<PosRecord[]> {
   for (let page = 2; page <= pages; page += 1) {
     all.push(
       ...rows(
-        collectionPage(await posRequest<unknown>(path, { query: { page }, preserveEnvelope: true }))
+        collectionPage(await apiGet<unknown>(path, { query: { page }, preserveEnvelope: true }))
       )
     );
   }

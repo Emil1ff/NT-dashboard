@@ -23,6 +23,7 @@ export type SharedTranslationKey =
   | 'common.clear'
   | 'common.close'
   | 'common.continue'
+  | 'common.error'
   | 'common.loading'
   | 'common.more'
   | 'common.next'
@@ -32,6 +33,7 @@ export type SharedTranslationKey =
   | 'common.search'
   | 'common.select'
   | 'common.showInformation'
+  | 'common.tryAgain'
   | 'infobar.mobileDescription'
   | 'infobar.title'
   | 'infobar.toggle'
@@ -140,6 +142,7 @@ const fallbackMessages: Partial<Record<SharedTranslationKey, string>> = {
   'common.clear': 'Clear',
   'common.close': 'Close',
   'common.continue': 'Continue',
+  'common.error': 'Error',
   'common.loading': 'Loading',
   'common.more': 'More',
   'common.next': 'Next',
@@ -149,6 +152,7 @@ const fallbackMessages: Partial<Record<SharedTranslationKey, string>> = {
   'common.search': 'Search...',
   'common.select': 'Select',
   'common.showInformation': 'Show information',
+  'common.tryAgain': 'Try again',
   'infobar.mobileDescription': 'Displays the mobile information panel.',
   'infobar.title': 'Information panel',
   'infobar.toggle': 'Toggle information panel',
@@ -180,8 +184,7 @@ const fallbackMessages: Partial<Record<SharedTranslationKey, string>> = {
   'table.clearFilters': 'Clear filters',
   'table.columns': 'Columns',
   'table.desc': 'Descending',
-  'table.empty.noData.description':
-    'New records will appear here as soon as data is added.',
+  'table.empty.noData.description': 'New records will appear here as soon as data is added.',
   'table.empty.noData.title': 'No data yet',
   'table.empty.noResults.description':
     'Try changing the search text or clearing the active filters.',

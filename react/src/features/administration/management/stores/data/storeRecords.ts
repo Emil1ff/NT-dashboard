@@ -23,10 +23,14 @@ export interface StoreFormOptions {
 export interface StoreManagementData {
   records: StoreRecord[];
   options: StoreFormOptions;
+  warnings: string[];
 }
 
-export async function loadStoreManagementData(): Promise<StoreManagementData> {
-  return getManagementStores();
+export async function loadStoreManagementData(options?: {
+  includeUsers?: boolean;
+  includeWarehouses?: boolean;
+}): Promise<StoreManagementData> {
+  return getManagementStores(options);
 }
 
 export async function saveStoreRecord(

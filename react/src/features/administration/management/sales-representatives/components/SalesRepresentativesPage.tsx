@@ -40,6 +40,7 @@ import {
   type SalesRepresentativeRecord as ManagementRecord
 } from '../data/salesRepresentativeRecords';
 import { SalesRepresentativeFormDialog } from './SalesRepresentativeFormDialog';
+import { useAccess } from '@core/access/AccessProvider';
 
 type ManagementRecordKind = 'salesRepresentatives';
 
@@ -75,21 +76,41 @@ export function SalesRepresentativesPage() {
   const kind = 'salesRepresentatives' as const;
   const title = 'management.salesRepresentatives.title' as const;
   const description = 'management.salesRepresentatives.description' as const;
-  const actions: { create?: boolean; exports?: boolean; refresh?: boolean } = {};
   const { t } = useI18n();
+  const { can } = useAccess();
+  const canCreate =
+    can('sale_representative_create_edit.create') &&
+    can('sale_representatives.fields.list_button_create.view');
+  const canUpdate = can('sale_representative_create_edit.update');
+  const canDelete = can('sale_representatives.delete');
+  const canShowActions =
+    can('sale_representatives.fields.list_actions.view') && (canUpdate || canDelete);
+  const exportFormats = (
+    [
+      ['csv', 'sale_representatives.fields.list_button_csv.view'],
+      ['excel', 'sale_representatives.fields.list_button_excel.view'],
+      ['pdf', 'sale_representatives.fields.list_button_pdf.view'],
+      ['print', 'sale_representatives.fields.list_button_print.view']
+    ] as const
+  )
+    .filter(([, permission]) => can(permission))
+    .map(([format]) => format);
   const [records, setRecords] = useState<ManagementRecord[]>([]);
   const [refreshing, setRefreshing] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
 
   const load = useCallback(
     async (notify = false) => {
-      await Promise.resolve();
       setRefreshing(true);
+      setLoadError('');
       try {
         setRecords(await loadSalesRepresentativeRecords());
         if (notify) toast.success(t('management.form.refreshed'));
       } catch (error) {
-        toast.error(errorMessage(error));
+        const message = errorMessage(error);
+        setLoadError(message);
+        if (notify) toast.error(message);
       } finally {
         setRefreshing(false);
       }
@@ -131,8 +152,18 @@ export function SalesRepresentativesPage() {
   );
 
   const columns = useMemo(
-    () => getManagementColumns(t, salesRepresentativeColumns, kind, save, remove),
-    [remove, save, t]
+    () =>
+      getManagementColumns(
+        t,
+        salesRepresentativeColumns,
+        kind,
+        save,
+        remove,
+        canShowActions,
+        canUpdate,
+        canDelete
+      ),
+    [canDelete, canShowActions, canUpdate, remove, save, t]
   );
   return (
     <PageContainer pageTitle={t(title)} pageDescription={t(description)} scrollMode='contained'>
@@ -140,6 +171,9 @@ export function SalesRepresentativesPage() {
         <DataListTable<ManagementRecord, Omit<ManagementTableActionsProps, 'table'>>
           ariaLabel={t(title)}
           fillRows
+          loading={refreshing}
+          error={loadError}
+          onRetry={() => void load()}
           options={{
             data: records,
             columns,
@@ -155,21 +189,23 @@ export function SalesRepresentativesPage() {
           actionProps={{
             title,
             columns: salesRepresentativeColumns,
-            showCreate: actions.create ?? true,
-            showExports: actions.exports ?? true,
-            showRefresh: actions.refresh ?? true,
+            showCreate: canCreate,
+            exportFormats,
+            showRefresh: can('sale_representatives.fields.list_button_reload.view'),
             refreshing,
             onCreate: () => setCreateOpen(true),
             onRefresh: () => void load(true)
           }}
         />
       </div>
-      <SalesRepresentativeFormDialog
-        kind={kind}
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        onSave={save}
-      />
+      {canCreate ? (
+        <SalesRepresentativeFormDialog
+          kind={kind}
+          open={createOpen}
+          onOpenChange={setCreateOpen}
+          onSave={save}
+        />
+      ) : null}
     </PageContainer>
   );
 }
@@ -179,9 +215,12 @@ function getManagementColumns(
   config: ManagementColumn[],
   kind: ManagementRecordKind,
   onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => Promise<void>,
-  onDelete: (id: string) => Promise<void>
+  onDelete: (id: string) => Promise<void>,
+  showActions: boolean,
+  canUpdate: boolean,
+  canDelete: boolean
 ): ColumnDef<DataTableFeatures, ManagementRecord>[] {
-  return [
+  const columns: ColumnDef<DataTableFeatures, ManagementRecord>[] = [
     {
       id: 'id',
       header: t('management.table.id'),
@@ -220,8 +259,10 @@ function getManagementColumns(
               icon: Icons.search
             }
           : undefined
-    })),
-    {
+    }))
+  ];
+  if (showActions)
+    columns.push({
       id: 'actions',
       header: t('management.table.actions'),
       enableSorting: false,
@@ -232,10 +273,12 @@ function getManagementColumns(
           record={row.original}
           onSave={onSave}
           onDelete={onDelete}
+          canUpdate={canUpdate}
+          canDelete={canDelete}
         />
       )
-    }
-  ];
+    });
+  return columns;
 }
 
 interface ManagementRowActionsProps {
@@ -243,49 +286,62 @@ interface ManagementRowActionsProps {
   record: ManagementRecord;
   onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  canUpdate: boolean;
+  canDelete: boolean;
 }
 
-function ManagementRowActions({ kind, record, onSave, onDelete }: ManagementRowActionsProps) {
+function ManagementRowActions({
+  kind,
+  record,
+  onSave,
+  onDelete,
+  canUpdate,
+  canDelete
+}: ManagementRowActionsProps) {
   const { t } = useI18n();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   return (
     <>
-      <SalesRepresentativeFormDialog
-        kind={kind}
-        record={record}
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        onSave={onSave}
-      />
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('management.delete.title')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('management.delete.description', { name: record.name || record.code || '' })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              onClick={async (event) => {
-                event.preventDefault();
-                try {
-                  await onDelete(record.id);
-                  setDeleteOpen(false);
-                } catch {
-                  // The page reports the transport error and keeps confirmation open.
-                }
-              }}
-            >
-              {t('customer.actions.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {canUpdate ? (
+        <SalesRepresentativeFormDialog
+          kind={kind}
+          record={record}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          onSave={onSave}
+        />
+      ) : null}
+      {canDelete ? (
+        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('management.delete.title')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('management.delete.description', { name: record.name || record.code || '' })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+              <AlertDialogAction
+                variant='destructive'
+                onClick={async (event) => {
+                  event.preventDefault();
+                  try {
+                    await onDelete(record.id);
+                    setDeleteOpen(false);
+                  } catch {
+                    // The page reports the transport error and keeps confirmation open.
+                  }
+                }}
+              >
+                {t('customer.actions.delete')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
           render={<Button variant='outline' size='icon' className='shadow-xs' />}
@@ -298,14 +354,18 @@ function ManagementRowActions({ kind, record, onSave, onDelete }: ManagementRowA
             <DropdownMenuLabel>{t('customer.actions.title')}</DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => setEditOpen(true)}>
-              <Icons.edit className='mr-2 size-4' aria-hidden='true' />
-              {t('customer.actions.edit')}
-            </DropdownMenuItem>
-            <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
-              <Icons.trash className='mr-2 size-4' aria-hidden='true' />
-              {t('customer.actions.delete')}
-            </DropdownMenuItem>
+            {canUpdate ? (
+              <DropdownMenuItem onClick={() => setEditOpen(true)}>
+                <Icons.edit className='mr-2 size-4' aria-hidden='true' />
+                {t('customer.actions.edit')}
+              </DropdownMenuItem>
+            ) : null}
+            {canDelete ? (
+              <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
+                <Icons.trash className='mr-2 size-4' aria-hidden='true' />
+                {t('customer.actions.delete')}
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -322,7 +382,7 @@ interface ManagementTableActionsProps {
   title: TranslationKey;
   columns: ManagementColumn[];
   showCreate: boolean;
-  showExports: boolean;
+  exportFormats: Array<'csv' | 'excel' | 'pdf' | 'print'>;
   showRefresh: boolean;
   refreshing: boolean;
   onCreate: () => void;
@@ -334,7 +394,7 @@ function ManagementTableActions({
   title,
   columns,
   showCreate,
-  showExports,
+  exportFormats,
   showRefresh,
   refreshing,
   onCreate,
@@ -350,7 +410,7 @@ function ManagementTableActions({
           {t('management.action.create')}
         </Button>
       ) : null}
-      {showExports ? (
+      {exportFormats.length > 0 ? (
         <DataTableExportButtons<ManagementRecord>
           table={table}
           columns={columns.map((column) => ({
@@ -363,6 +423,7 @@ function ManagementTableActions({
           labels={{ csv: 'CSV', excel: 'Excel', pdf: 'PDF', print: t('management.action.print') }}
           popupBlockedMessage={t('customer.export.popupBlocked')}
           pdfHintMessage={t('customer.export.pdfHint')}
+          formats={exportFormats}
         />
       ) : null}
       {showRefresh ? (

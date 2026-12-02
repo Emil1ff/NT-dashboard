@@ -16,6 +16,7 @@ import type { ReactTable } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { UserFormSheetTrigger } from '../UserFormSheet';
 import { getRoleLabel } from './UserOptions';
+import { useAccess } from '@core/access/AccessProvider';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
@@ -48,6 +49,17 @@ export function UserTableActions({ table }: UserTableActionsProps) {
   const dispatch = useAppDispatch();
   const listStatus = useAppSelector(selectUserListStatus);
   const { locale, t } = useI18n();
+  const { can } = useAccess();
+  const exportFormats = (
+    [
+      ['csv', 'users.fields.list_button_csv.view'],
+      ['excel', 'users.fields.list_button_excel.view'],
+      ['pdf', 'users.fields.list_button_pdf.view'],
+      ['print', 'users.fields.list_button_print.view']
+    ] as const
+  )
+    .filter(([, permission]) => can(permission))
+    .map(([format]) => format);
   async function refreshUsers(): Promise<void> {
     try {
       await dispatch(fetchUsers({ page: 1, limit: 10000 })).unwrap();
@@ -59,32 +71,37 @@ export function UserTableActions({ table }: UserTableActionsProps) {
 
   return (
     <DataTableActionGroup>
-      <UserFormSheetTrigger />
-      <DataTableExportButtons<User>
-        table={table}
-        columns={exportColumns.map((column) => ({
-          label: t(column.label),
-          getValue: (user) => getExportValue(user, column, t)
-        }))}
-        fileName='users'
-        title={t('user.listTitle')}
-        locale={locale}
-        labels={{
-          csv: t('customer.toolbar.csv'),
-          excel: t('customer.toolbar.excel'),
-          pdf: t('customer.toolbar.pdf'),
-          print: t('customer.toolbar.print')
-        }}
-        popupBlockedMessage={t('customer.export.popupBlocked')}
-        pdfHintMessage={t('customer.export.pdfHint')}
-      />
-      <Button variant='outline' disabled={listStatus === 'loading'} onClick={refreshUsers}>
-        <Icons.refresh
-          data-icon='inline-start'
-          className={listStatus === 'loading' ? 'motion-safe:animate-spin' : undefined}
+      {can('user_create_edit.create') ? <UserFormSheetTrigger /> : null}
+      {exportFormats.length > 0 ? (
+        <DataTableExportButtons<User>
+          table={table}
+          columns={exportColumns.map((column) => ({
+            label: t(column.label),
+            getValue: (user) => getExportValue(user, column, t)
+          }))}
+          fileName='users'
+          title={t('user.listTitle')}
+          locale={locale}
+          labels={{
+            csv: t('customer.toolbar.csv'),
+            excel: t('customer.toolbar.excel'),
+            pdf: t('customer.toolbar.pdf'),
+            print: t('customer.toolbar.print')
+          }}
+          popupBlockedMessage={t('customer.export.popupBlocked')}
+          pdfHintMessage={t('customer.export.pdfHint')}
+          formats={exportFormats}
         />
-        {t('customer.toolbar.refresh')}
-      </Button>
+      ) : null}
+      {can('users.fields.list_button_reload.view') ? (
+        <Button variant='outline' disabled={listStatus === 'loading'} onClick={refreshUsers}>
+          <Icons.refresh
+            data-icon='inline-start'
+            className={listStatus === 'loading' ? 'motion-safe:animate-spin' : undefined}
+          />
+          {t('customer.toolbar.refresh')}
+        </Button>
+      ) : null}
     </DataTableActionGroup>
   );
 }

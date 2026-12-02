@@ -15,6 +15,7 @@ import type { Customer } from '@services/api/customer/customerTypes';
 import type { ReactTable } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { CustomerFormDialog } from '../CustomerFormDialog';
+import { useAccess } from '@core/access/AccessProvider';
 
 interface CustomerTableActionsProps {
   table: ReactTable<DataTableFeatures, Customer, unknown>;
@@ -38,6 +39,17 @@ export function CustomerTableActions({ table }: CustomerTableActionsProps) {
   const dispatch = useAppDispatch();
   const listStatus = useAppSelector(selectCustomerListStatus);
   const { locale, t } = useI18n();
+  const { can } = useAccess();
+  const exportFormats = (
+    [
+      ['csv', 'customers.fields.csv.view'],
+      ['excel', 'customers.fields.excel.view'],
+      ['pdf', 'customers.fields.pdf.view'],
+      ['print', 'customers.fields.print.view']
+    ] as const
+  )
+    .filter(([, permission]) => can(permission))
+    .map(([format]) => format);
 
   async function refreshCustomers(): Promise<void> {
     try {
@@ -50,32 +62,37 @@ export function CustomerTableActions({ table }: CustomerTableActionsProps) {
 
   return (
     <DataTableActionGroup>
-      <CustomerFormDialog />
-      <DataTableExportButtons<Customer>
-        table={table}
-        columns={exportColumns.map((column) => ({
-          label: t(column.label),
-          getValue: (customer) => customer[column.key]
-        }))}
-        fileName='customers'
-        title={t('customer.listTitle')}
-        locale={locale}
-        labels={{
-          csv: t('customer.toolbar.csv'),
-          excel: t('customer.toolbar.excel'),
-          pdf: t('customer.toolbar.pdf'),
-          print: t('customer.toolbar.print')
-        }}
-        popupBlockedMessage={t('customer.export.popupBlocked')}
-        pdfHintMessage={t('customer.export.pdfHint')}
-      />
-      <Button variant='outline' disabled={listStatus === 'loading'} onClick={refreshCustomers}>
-        <Icons.refresh
-          data-icon='inline-start'
-          className={listStatus === 'loading' ? 'motion-safe:animate-spin' : undefined}
+      {can('customer_create_edit.create') ? <CustomerFormDialog /> : null}
+      {exportFormats.length > 0 ? (
+        <DataTableExportButtons<Customer>
+          table={table}
+          columns={exportColumns.map((column) => ({
+            label: t(column.label),
+            getValue: (customer) => customer[column.key]
+          }))}
+          fileName='customers'
+          title={t('customer.listTitle')}
+          locale={locale}
+          labels={{
+            csv: t('customer.toolbar.csv'),
+            excel: t('customer.toolbar.excel'),
+            pdf: t('customer.toolbar.pdf'),
+            print: t('customer.toolbar.print')
+          }}
+          popupBlockedMessage={t('customer.export.popupBlocked')}
+          pdfHintMessage={t('customer.export.pdfHint')}
+          formats={exportFormats}
         />
-        {t('customer.toolbar.refresh')}
-      </Button>
+      ) : null}
+      {can('customers.fields.reload.view') ? (
+        <Button variant='outline' disabled={listStatus === 'loading'} onClick={refreshCustomers}>
+          <Icons.refresh
+            data-icon='inline-start'
+            className={listStatus === 'loading' ? 'motion-safe:animate-spin' : undefined}
+          />
+          {t('customer.toolbar.refresh')}
+        </Button>
+      ) : null}
     </DataTableActionGroup>
   );
 }

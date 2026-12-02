@@ -1,22 +1,41 @@
 'use client';
 import { useMemo } from 'react';
 import { useI18n } from '@core/i18n/I18nProvider';
-import { useAppSelector } from '@core/store/hooks';
-import { selectUsers } from '@core/store/slices/userSlice';
+import { useAppDispatch, useAppSelector } from '@core/store/hooks';
+import {
+  fetchUsers,
+  selectUserError,
+  selectUserListStatus,
+  selectUsers
+} from '@core/store/slices/userSlice';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import type { User } from '@services/api/user/userTypes';
 import { getUserColumns } from './UserColumns';
 import { UserTableActions } from './UserTableActions';
+import { useAccess } from '@core/access/AccessProvider';
 
 export function UserTable() {
   const users = useAppSelector(selectUsers);
+  const status = useAppSelector(selectUserListStatus);
+  const error = useAppSelector(selectUserError);
+  const dispatch = useAppDispatch();
   const { t } = useI18n();
+  const { can } = useAccess();
   const roles = useMemo(() => users.map((user) => user.role), [users]);
-  const columns = useMemo(() => getUserColumns(t, roles), [roles, t]);
+  const columns = useMemo(
+    () =>
+      getUserColumns(t, roles).filter(
+        (column) => column.id !== 'actions' || can('users.fields.list_actions.view')
+      ),
+    [can, roles, t]
+  );
   return (
     <DataListTable<User>
       ariaLabel={t('user.listTitle')}
       fillRows
+      loading={status === 'idle' || status === 'loading'}
+      error={status === 'failed' ? (error ?? t('common.error')) : ''}
+      onRetry={() => void dispatch(fetchUsers({ page: 1, limit: 10_000 }))}
       options={{
         data: users,
         columns,

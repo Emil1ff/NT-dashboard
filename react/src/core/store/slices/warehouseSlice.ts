@@ -194,7 +194,8 @@ const warehouseSlice = createSlice({
       state.warehouses.find((item) => item.id === state.deleteWarehouseId) ?? null,
     selectWarehouseListStatus: (state) => state.listStatus,
     selectWarehouseSaveStatus: (state) => state.saveStatus,
-    selectWarehouseActionStatus: (state) => state.actionStatus
+    selectWarehouseActionStatus: (state) => state.actionStatus,
+    selectWarehouseError: (state) => state.error
   }
 });
 
@@ -209,6 +210,7 @@ export const {
 } = warehouseSlice.actions;
 export const {
   selectWarehouseActionStatus,
+  selectWarehouseError,
   selectWarehouseDeleteRecord,
   selectWarehouseFormOpen,
   selectWarehouseFormRecord,

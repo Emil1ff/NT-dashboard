@@ -14,10 +14,16 @@ import {
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
 import type { Warehouse } from '@services/api/warehouse/warehouseTypes';
+import { useAccess } from '@core/access/AccessProvider';
 
 export function WarehouseRowActions({ warehouse }: { warehouse: Warehouse }) {
   const dispatch = useAppDispatch();
   const { t } = useI18n();
+  const { can } = useAccess();
+  const canUpdate = can('warehouse_create_edit.update');
+  const canDelete = can('warehouses.delete');
+
+  if (!can('warehouses.fields.list_actions.view') || (!canUpdate && !canDelete)) return null;
 
   return (
     <DropdownMenu modal={false}>
@@ -30,17 +36,21 @@ export function WarehouseRowActions({ warehouse }: { warehouse: Warehouse }) {
           <DropdownMenuLabel>{t('warehouse.actions')}</DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => dispatch(openWarehouseEdit(warehouse.id))}>
-            <Icons.edit className='mr-2 size-4' aria-hidden='true' />
-            {t('customer.actions.edit')}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant='destructive'
-            onClick={() => dispatch(openWarehouseDelete(warehouse.id))}
-          >
-            <Icons.trash className='mr-2 size-4' aria-hidden='true' />
-            {t('customer.actions.delete')}
-          </DropdownMenuItem>
+          {canUpdate ? (
+            <DropdownMenuItem onClick={() => dispatch(openWarehouseEdit(warehouse.id))}>
+              <Icons.edit className='mr-2 size-4' aria-hidden='true' />
+              {t('customer.actions.edit')}
+            </DropdownMenuItem>
+          ) : null}
+          {canDelete ? (
+            <DropdownMenuItem
+              variant='destructive'
+              onClick={() => dispatch(openWarehouseDelete(warehouse.id))}
+            >
+              <Icons.trash className='mr-2 size-4' aria-hidden='true' />
+              {t('customer.actions.delete')}
+            </DropdownMenuItem>
+          ) : null}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
