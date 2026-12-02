@@ -60,10 +60,6 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Gözlənilməz xəta baş verdi.';
 }
 
-function selectClass(): string {
-  return 'h-8 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50';
-}
-
 function firstTab(capabilities: PermissionCapabilities): PermissionTab {
   if (capabilities.adminPermissions) return 'admin';
   if (capabilities.employeePermissions) return 'employee';
@@ -334,6 +330,7 @@ function EmployeePermissions({ branchId }: { branchId: number }) {
   const [detail, setDetail] = useState<EmployeePermissionDetail | null>(null);
   const [decisions, setDecisions] = useState<PermissionChanges>({ actions: {}, options: {} });
   const [search, setSearch] = useState('');
+  const [targetSearch, setTargetSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -395,6 +392,16 @@ function EmployeePermissions({ branchId }: { branchId: number }) {
       ? all.filter((module) => `${module.name} ${module.key}`.toLocaleLowerCase().includes(query))
       : all;
   }, [overview, search]);
+  const targets = useMemo(() => {
+    const query = targetSearch.trim().toLocaleLowerCase();
+    const all = overview?.targets ?? [];
+    return query
+      ? all.filter((target) =>
+          `${target.name} ${target.roles.join(' ')}`.toLocaleLowerCase().includes(query)
+        )
+      : all;
+  }, [overview, targetSearch]);
+  const selectedTarget = overview?.targets.find((target) => target.id === targetId) ?? null;
 
   async function save() {
     if (!detail) return;
@@ -417,67 +424,149 @@ function EmployeePermissions({ branchId }: { branchId: number }) {
     }
   }
 
-  const controls = (
-    <div className='flex flex-wrap items-center gap-2'>
-      <div className='inline-flex rounded-lg border p-0.5'>
-        {(['role', 'user'] as const).map((value) => (
-          <Button
-            key={value}
-            size='sm'
-            variant={kind === value ? 'secondary' : 'ghost'}
-            onClick={() => setKind(value)}
-          >
-            {value === 'role' ? 'Rol' : 'İstifadəçi'}
-          </Button>
-        ))}
-      </div>
-      <select
-        className={selectClass()}
-        value={targetId ?? ''}
-        disabled={!overview?.targets.length}
-        onChange={(event) => {
-          setSelectedId(null);
-          setDetail(null);
-          void loadOverview(Number(event.target.value));
-        }}
-      >
-        {(overview?.targets ?? []).map((target) => (
-          <option key={target.id} value={target.id}>
-            {target.name}
-            {target.roles.length ? ` · ${target.roles.join(', ')}` : ''}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-
   return (
     <div className='space-y-4'>
-      {controls}
       {overview && (!overview.installed || overview.mode !== 'enforced') && (
-        <div className='rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300'>
-          Filialın yeni icazə rejimi aktiv deyil. İcazələr göstərilir, lakin dəyişikliklər
-          bloklanır.
+        <div className='flex gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200'>
+          <Icons.warning className='mt-0.5 size-4 shrink-0' />
+          <span>
+            Filialın yeni icazə rejimi aktiv deyil. Admin limiti görünür, lakin rol və
+            istifadəçi dəyişiklikləri aktiv rejimə keçənədək bloklanır.
+          </span>
         </div>
       )}
-      {overview?.targets.length === 0 ? (
-        <EmptyState
-          title='Əməkdaş tapılmadı'
-          description='Bu filial üçün idarə edilə bilən rol və ya istifadəçi yoxdur.'
-        />
-      ) : (
-        <ModuleCardGrid
-          search={search}
-          onSearch={setSearch}
-          modules={modules}
-          totalCount={overview?.modules.length ?? 0}
-          onSelect={setSelectedId}
-          loading={loading && !overview}
-          error={error}
-          retry={() => loadOverview(targetId ?? undefined)}
-          scopeLabel={kind === 'role' ? 'Rol icazələri' : 'İstifadəçi icazələri'}
-        />
-      )}
+      <div className='grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]'>
+        <aside className='overflow-hidden rounded-2xl border bg-card shadow-sm lg:sticky lg:top-4'>
+          <div className='border-b bg-muted/20 p-4'>
+            <div className='flex items-center justify-between gap-3'>
+              <div>
+                <p className='text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase'>
+                  Səlahiyyət hədəfi
+                </p>
+                <p className='mt-1 text-sm text-muted-foreground'>Rol və ya əməkdaş seçin</p>
+              </div>
+              <span className='flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary'>
+                <Icons.teams className='size-4.5' />
+              </span>
+            </div>
+            <div className='mt-4 grid grid-cols-2 rounded-xl border bg-background p-1'>
+              {(['role', 'user'] as const).map((value) => (
+                <Button
+                  key={value}
+                  size='sm'
+                  variant={kind === value ? 'secondary' : 'ghost'}
+                  className='w-full'
+                  onClick={() => {
+                    setTargetSearch('');
+                    setKind(value);
+                  }}
+                >
+                  {value === 'role' ? 'Rollar' : 'İstifadəçilər'}
+                </Button>
+              ))}
+            </div>
+            <div className='relative mt-3'>
+              <Icons.search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
+              <Input
+                value={targetSearch}
+                onChange={(event) => setTargetSearch(event.target.value)}
+                placeholder={kind === 'role' ? 'Rol axtar...' : 'İstifadəçi axtar...'}
+                className='h-9 bg-background pl-9'
+              />
+            </div>
+          </div>
+          <div className='max-h-[min(60vh,34rem)] space-y-1 overflow-y-auto p-2'>
+            {loading && !overview ? (
+              Array.from({ length: 4 }, (_, index) => (
+                <Skeleton key={index} className='h-16 rounded-xl' />
+              ))
+            ) : targets.length === 0 ? (
+              <p className='px-3 py-8 text-center text-sm text-muted-foreground'>
+                Uyğun {kind === 'role' ? 'rol' : 'istifadəçi'} tapılmadı.
+              </p>
+            ) : (
+              targets.map((target) => {
+                const selected = target.id === targetId;
+                return (
+                  <button
+                    key={target.id}
+                    type='button'
+                    onClick={() => {
+                      setSelectedId(null);
+                      setDetail(null);
+                      void loadOverview(target.id);
+                    }}
+                    className={cn(
+                      'flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50',
+                      selected && 'border-primary/20 bg-primary/10 text-primary'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold',
+                        selected && 'bg-primary text-primary-foreground'
+                      )}
+                    >
+                      {target.name.slice(0, 2).toLocaleUpperCase()}
+                    </span>
+                    <span className='min-w-0 flex-1'>
+                      <span className='block truncate text-sm font-medium'>{target.name}</span>
+                      <span className='mt-0.5 block truncate text-xs text-muted-foreground'>
+                        {kind === 'role' ? 'Filial rolu' : target.roles.join(', ') || 'Rolsuz hesab'}
+                      </span>
+                    </span>
+                    {selected ? <Icons.circleCheck className='size-4 shrink-0' /> : null}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </aside>
+
+        <section className='min-w-0 space-y-4'>
+          {selectedTarget ? (
+            <div className='flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between'>
+              <div className='min-w-0'>
+                <div className='flex flex-wrap items-center gap-2'>
+                  <h2 className='truncate text-lg font-semibold'>{selectedTarget.name}</h2>
+                  <Badge variant='outline'>{kind === 'role' ? 'Rol' : 'İstifadəçi'}</Badge>
+                </div>
+                <p className='mt-1 text-sm text-muted-foreground'>
+                  Yalnız filial Admin-inə verilmiş modul və icazələr aşağıda göstərilir.
+                </p>
+              </div>
+              <div className='flex items-center gap-2'>
+                <Badge variant='secondary'>{overview?.modules.length ?? 0} verilə bilən modul</Badge>
+                <Badge>{overview?.modules.filter((module) => module.hasAccess).length ?? 0} icazəli</Badge>
+              </div>
+            </div>
+          ) : null}
+
+          {overview?.targets.length === 0 ? (
+            <EmptyState
+              title='Əməkdaş tapılmadı'
+              description='Bu filial üçün idarə edilə bilən rol və ya istifadəçi yoxdur.'
+            />
+          ) : overview && overview.modules.length === 0 ? (
+            <EmptyState
+              title='Verilə bilən modul yoxdur'
+              description='Super Admin əvvəlcə Admin icazələri bölməsində bu filial üçün modul və əməliyyatları açmalıdır.'
+            />
+          ) : (
+            <ModuleCardGrid
+              search={search}
+              onSearch={setSearch}
+              modules={modules}
+              totalCount={overview?.modules.length ?? 0}
+              onSelect={setSelectedId}
+              loading={loading && !overview}
+              error={error}
+              retry={() => loadOverview(targetId ?? undefined)}
+              scopeLabel={kind === 'role' ? 'Rol icazələri' : 'İstifadəçi icazələri'}
+            />
+          )}
+        </section>
+      </div>
       <Dialog
         open={selectedId !== null}
         onOpenChange={(open) => {
