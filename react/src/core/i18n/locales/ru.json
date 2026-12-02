@@ -1404,6 +1404,8 @@
   "branch.retry": "Повторить",
   "branch.loading": "Загрузка филиалов...",
   "branch.label": "Филиал",
+  "header.enterFullscreen": "Перейти в полноэкранный режим",
+  "header.exitFullscreen": "Выйти из полноэкранного режима",
   "production.order.form.description": "Укажите план производства, товар и сведения об исполнении.",
   "production.order.form.title": "Добавить производственный заказ",
   "production.order.remoteIdHelp": "Если оставить пустым, будет создано запросом POS.",

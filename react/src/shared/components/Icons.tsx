@@ -67,7 +67,9 @@ import {
   IconLogin,
   IconLogout,
   IconMessage,
+  IconMaximize,
   IconMinus,
+  IconMinimize,
   IconMoon,
   IconMusic,
   IconPalette,
@@ -155,6 +157,8 @@ export const Icons = {
   dashboard: IconLayoutDashboard,
   kanban: IconLayoutKanban,
   panelLeft: IconLayoutSidebar,
+  maximize: IconMaximize,
+  minimize: IconMinimize,
 
   // Business modules
   management: IconUserCog,

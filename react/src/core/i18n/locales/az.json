@@ -1404,6 +1404,8 @@
   "branch.retry": "Yenidən yoxla",
   "branch.loading": "Filiallar yüklənir...",
   "branch.label": "Filial",
+  "header.enterFullscreen": "Tam ekranı aç",
+  "header.exitFullscreen": "Tam ekrandan çıx",
   "production.order.form.description": "İstehsal planı, məhsul və icra məlumatlarını daxil edin.",
   "production.order.form.title": "İstehsal sifarişi əlavə et",
   "production.order.remoteIdHelp": "Boş qalarsa POS sorğusu zamanı yaradılacaq.",

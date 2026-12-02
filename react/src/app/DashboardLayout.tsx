@@ -5,7 +5,6 @@ import AppSidebar from '@core/layout/AppSidebar';
 import Header from '@core/layout/Header';
 import { InfoSidebar } from '@core/layout/InfoSidebar';
 import { useI18n } from '@core/i18n/I18nProvider';
-import { NotificationCenter } from '@features/platform/notifications/components/NotificationCenter';
 import { CursorGlow } from '@shared/components/CursorGlow';
 import { InfobarProvider } from '@shared/components/ui/Infobar';
 import { SidebarInset, SidebarProvider } from '@shared/components/ui/Sidebar';
@@ -44,7 +43,7 @@ export function DashboardLayout() {
                 tabIndex={-1}
                 className='min-h-0 overflow-hidden scroll-mt-16'
               >
-                <Header actions={<NotificationCenter />} />
+                <Header />
                 <InfobarProvider defaultOpen={false} className='min-h-0 overflow-hidden'>
                   <AccessRouteGuard>
                     <Outlet />
