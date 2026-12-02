@@ -42,6 +42,19 @@ export interface PermissionItem {
   inheritedOpen?: boolean;
   reason?: string | null;
   preview?: string | null;
+  dependencies: PermissionDependency[];
+}
+
+export interface PermissionDependency {
+  type: 'actions' | 'options';
+  id: number;
+  label: string;
+  moduleId: number;
+  moduleKey: string;
+  moduleName: string;
+  kind: 'parent' | 'prerequisite' | 'destination';
+  automatic: boolean;
+  satisfied: boolean;
 }
 
 export interface PermissionItems {

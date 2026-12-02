@@ -49,6 +49,7 @@ import type {
   EmployeePermissionOverview,
   PermissionAuditPage,
   PermissionCapabilities,
+  PermissionDependency,
   PermissionDecision,
   PermissionItem
 } from '@services/api/management/permissions/branchPermissionTypes';
@@ -67,6 +68,12 @@ function firstTab(capabilities: PermissionCapabilities): PermissionTab {
   if (capabilities.adminPermissions) return 'admin';
   if (capabilities.employeePermissions) return 'employee';
   return 'audit';
+}
+
+function policyModeLabel(mode: string): string {
+  if (mode === 'enforced') return 'Aktiv icazə rejimi';
+  if (mode === 'shadow') return 'Yoxlama rejimi';
+  return 'Keçid rejimi';
 }
 
 export function BranchPermissionsPage() {
@@ -256,32 +263,44 @@ function AdminPermissions({ branchId }: { branchId: number }) {
           ) : detail ? (
             <PermissionEditor
               title={detail.module.name}
-              description={`Admin · Filial icazələri · ${detail.mode}`}
+              description={`Admin · Filial icazələri · ${policyModeLabel(detail.mode)}`}
               items={detail.items}
               decisions={decisions}
               onDecision={setDecision(setDecisions)}
               disabled={saving}
               settings={
-                <div className='grid gap-4 rounded-xl border bg-card p-4 md:grid-cols-[1fr_240px]'>
-                  <div className='flex items-start gap-3'>
-                    <Switch checked={active} onCheckedChange={setActive} className='mt-0.5' />
-                    <div>
-                      <p className='font-medium'>Modulu bu filialda aç</p>
-                      <p className='mt-1 text-xs text-muted-foreground'>
-                        Modul bağlı olduqda seçilmiş icazələr saxlanılır, istifadəsi dayandırılır.
+                <div className='space-y-3'>
+                  {detail.mode !== 'enforced' && (
+                    <div className='flex gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200'>
+                      <Icons.info className='mt-0.5 size-4 shrink-0' />
+                      <p>
+                        Bu filial {policyModeLabel(detail.mode).toLocaleLowerCase()}ndədir. Admin
+                        seçimlərini hazırlamaq mümkündür; rol və istifadəçi qaydaları aktiv rejimə
+                        keçəndən sonra tətbiq olunur.
                       </p>
                     </div>
+                  )}
+                  <div className='grid gap-4 rounded-xl border bg-card p-4 md:grid-cols-[1fr_240px]'>
+                    <div className='flex items-start gap-3'>
+                      <Switch checked={active} onCheckedChange={setActive} className='mt-0.5' />
+                      <div>
+                        <p className='font-medium'>Modulu bu filialda aç</p>
+                        <p className='mt-1 text-xs text-muted-foreground'>
+                          Modul bağlı olduqda seçilmiş icazələr saxlanılır, istifadəsi dayandırılır.
+                        </p>
+                      </div>
+                    </div>
+                    <label htmlFor='admin-module-expires-at' className='space-y-1.5 text-sm'>
+                      <span className='font-medium'>Bitmə tarixi</span>
+                      <Input
+                        id='admin-module-expires-at'
+                        type='date'
+                        value={expiresAt}
+                        disabled={!active}
+                        onChange={(event) => setExpiresAt(event.target.value)}
+                      />
+                    </label>
                   </div>
-                  <label htmlFor='admin-module-expires-at' className='space-y-1.5 text-sm'>
-                    <span className='font-medium'>Bitmə tarixi</span>
-                    <Input
-                      id='admin-module-expires-at'
-                      type='date'
-                      value={expiresAt}
-                      disabled={!active}
-                      onChange={(event) => setExpiresAt(event.target.value)}
-                    />
-                  </label>
                 </div>
               }
               footer={
@@ -781,6 +800,12 @@ function PermissionEditor({
   }, [items.options]);
   const [permissionSearch, setPermissionSearch] = useState('');
   const normalizedSearch = permissionSearch.trim().toLocaleLowerCase();
+  const itemIndex = useMemo(() => {
+    const index = new Map<string, PermissionItem>();
+    for (const item of items.actions) index.set(`actions:${item.id}`, item);
+    for (const item of items.options) index.set(`options:${item.id}`, item);
+    return index;
+  }, [items.actions, items.options]);
   const visibleActions = useMemo(() => {
     if (!normalizedSearch) return items.actions;
     return items.actions.filter((action) => {
@@ -800,9 +825,25 @@ function PermissionEditor({
     return decisions[type][String(item.id)] === 'allow';
   }).length;
 
+  const changeDecision = (
+    type: 'actions' | 'options',
+    item: PermissionItem,
+    value: PermissionDecision
+  ) => {
+    onDecision(type, item.id, value);
+    if (value !== 'allow') return;
+    for (const dependency of item.dependencies) {
+      const dependencyItem = itemIndex.get(`${dependency.type}:${dependency.id}`);
+      if (dependencyItem?.selectable) {
+        onDecision(dependency.type, dependency.id, 'allow');
+      }
+    }
+  };
+
   const applyBulk = (value: PermissionDecision, safeOnly = false) => {
     for (const item of safeOnly ? safeItems : resetItems) {
-      onDecision(item.actionId === undefined ? 'actions' : 'options', item.id, value);
+      const type = item.actionId === undefined ? 'actions' : 'options';
+      changeDecision(type, item, value);
     }
   };
 
@@ -889,8 +930,9 @@ function PermissionEditor({
                     <PermissionRow
                       item={action}
                       value={decisions.actions[String(action.id)] ?? 'inherit'}
-                      onChange={(value) => onDecision('actions', action.id, value)}
+                      onChange={(value) => changeDecision('actions', action, value)}
                       disabled={disabled}
+                      decisions={decisions}
                     />
                     {options.length > 0 && (
                       <details
@@ -907,8 +949,9 @@ function PermissionEditor({
                               key={option.id}
                               item={option}
                               value={decisions.options[String(option.id)] ?? 'inherit'}
-                              onChange={(value) => onDecision('options', option.id, value)}
+                              onChange={(value) => changeDecision('options', option, value)}
                               disabled={disabled}
+                              decisions={decisions}
                             />
                           ))}
                         </div>
@@ -930,12 +973,14 @@ function PermissionRow({
   item,
   value,
   onChange,
-  disabled
+  disabled,
+  decisions
 }: {
   item: PermissionItem;
   value: PermissionDecision;
   onChange: (value: PermissionDecision) => void;
   disabled: boolean;
+  decisions: PermissionChanges;
 }) {
   const blocked = disabled || !item.selectable;
   const risky = isRiskyPermission(item);
@@ -948,16 +993,69 @@ function PermissionRow({
           </span>
           {risky && <Badge variant='destructive'>Riskli əməliyyat</Badge>}
           <Badge variant={item.allowed ? 'default' : 'secondary'}>
-            {item.allowed ? 'Açıq' : 'Bağlı'}
+            {item.allowed ? 'Effektiv açıq' : 'Effektiv bağlı'}
           </Badge>
         </div>
         {(item.reason || item.preview) && (
           <p className='mt-1 text-xs text-muted-foreground'>{item.reason || item.preview}</p>
         )}
+        {item.dependencies.length > 0 && (
+          <div className='mt-2 space-y-1.5'>
+            {item.dependencies.map((dependency) => {
+              const satisfied = dependencySatisfied(dependency, decisions);
+              return (
+                <div
+                  key={`${dependency.type}:${dependency.id}`}
+                  className={cn(
+                    'flex w-fit max-w-full items-start gap-1.5 rounded-md border px-2 py-1 text-xs',
+                    satisfied
+                      ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+                  )}
+                >
+                  {satisfied ? (
+                    <Icons.circleCheck className='mt-0.5 size-3.5 shrink-0' />
+                  ) : (
+                    <Icons.warning className='mt-0.5 size-3.5 shrink-0' />
+                  )}
+                  <span className='min-w-0'>
+                    <span className='font-medium'>{dependencyKindLabel(dependency)}</span>{' '}
+                    <span>
+                      {dependency.moduleName} → {dependency.label}
+                    </span>{' '}
+                    <span className='opacity-75'>
+                      {satisfied
+                        ? '· açıqdır'
+                        : dependency.automatic
+                          ? '· yadda saxlayanda avtomatik açılacaq'
+                          : '· əvvəl açılmalıdır'}
+                    </span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
       <DecisionControl value={value} onChange={onChange} disabled={blocked} label={item.label} />
     </div>
   );
+}
+
+function dependencySatisfied(
+  dependency: PermissionDependency,
+  decisions: PermissionChanges
+): boolean {
+  const current = decisions[dependency.type][String(dependency.id)];
+  if (current === 'allow') return true;
+  if (current === 'deny') return false;
+  return dependency.satisfied;
+}
+
+function dependencyKindLabel(dependency: PermissionDependency): string {
+  if (dependency.kind === 'parent') return 'Əsas əməliyyat:';
+  if (dependency.kind === 'destination') return 'Keçid icazəsi:';
+  return 'Asılı icazə:';
 }
 
 function DecisionControl({

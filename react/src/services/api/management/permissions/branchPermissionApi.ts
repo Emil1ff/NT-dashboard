@@ -8,6 +8,7 @@ import type {
   PermissionAuditPage,
   PermissionContext,
   PermissionDecision,
+  PermissionDependency,
   PermissionItem,
   PermissionItems,
   PermissionTarget
@@ -35,7 +36,25 @@ function permissionItem(item: PosRecord, option: boolean): PermissionItem {
     maximumOpen: item.maximum_open === undefined ? undefined : boolean(item.maximum_open),
     inheritedOpen: item.inherited_open === undefined ? undefined : boolean(item.inherited_open),
     reason: item.reason === null || item.reason === undefined ? null : text(item.reason),
-    preview: item.preview === null || item.preview === undefined ? null : text(item.preview)
+    preview: item.preview === null || item.preview === undefined ? null : text(item.preview),
+    dependencies: rows(item.dependencies).map(
+      (dependency): PermissionDependency => ({
+        type: text(dependency.type) === 'options' ? 'options' : 'actions',
+        id: id(dependency.id),
+        label: text(dependency.label),
+        moduleId: id(dependency.module_id),
+        moduleKey: text(dependency.module_key),
+        moduleName: text(dependency.module_name),
+        kind:
+          text(dependency.kind) === 'parent'
+            ? 'parent'
+            : text(dependency.kind) === 'destination'
+              ? 'destination'
+              : 'prerequisite',
+        automatic: boolean(dependency.automatic),
+        satisfied: boolean(dependency.satisfied)
+      })
+    )
   };
 }
 
