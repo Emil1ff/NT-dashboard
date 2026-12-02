@@ -64,7 +64,12 @@ function moduleRecord(item: PosRecord): BranchPermissionModule {
     expiresAt: item.expires_at ? text(item.expires_at) : null,
     status: item.status === undefined ? undefined : text(item.status),
     allowedActions: item.allowed_actions === undefined ? undefined : number(item.allowed_actions),
-    totalActions: item.total_actions === undefined ? undefined : number(item.total_actions),
+    totalActions:
+      item.total_actions === undefined
+        ? item.action_count === undefined
+          ? undefined
+          : number(item.action_count)
+        : number(item.total_actions),
     hasAccess: item.has_access === undefined ? undefined : boolean(item.has_access)
   };
 }
@@ -124,6 +129,7 @@ export async function getAdminPermissionDetail(
     storeId: id(payload.store_id),
     module: { id: id(module.id), key: text(module.key), name: text(module.label ?? module.name) },
     active: boolean(payload.is_active),
+    expiresAt: payload.expires_at ? text(payload.expires_at).slice(0, 10) : null,
     mode: text(payload.mode),
     revision: number(payload.revision),
     items: permissionItems(payload.items)
@@ -133,14 +139,21 @@ export async function getAdminPermissionDetail(
 export async function updateAdminPermissionDetail(
   branchId: number,
   moduleId: number,
-  body: { active: boolean; revision: number; changes: PermissionChanges; reason?: string }
+  body: {
+    active: boolean;
+    revision: number;
+    changes: PermissionChanges;
+    reason?: string;
+    expiresAt?: string | null;
+  }
 ): Promise<number> {
   const payload = record(
     await apiPut<unknown>(`${root}/branches/${branchId}/admin-permissions/${moduleId}`, {
       is_active: body.active,
       revision: body.revision,
       changes: body.changes,
-      reason: body.reason
+      reason: body.reason,
+      expires_at: body.expiresAt
     })
   );
   return number(payload.revision, body.revision);

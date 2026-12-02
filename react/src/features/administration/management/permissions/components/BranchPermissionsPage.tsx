@@ -16,7 +16,16 @@ import {
   CardTitle
 } from '@shared/components/ui/Card';
 import { Input } from '@shared/components/ui/Input';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@shared/components/ui/Dialog';
 import { Skeleton } from '@shared/components/ui/Skeleton';
+import { Switch } from '@shared/components/ui/Switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@shared/components/ui/Tabs';
 import { Textarea } from '@shared/components/ui/Textarea';
 import { Icons } from '@shared/components/Icons';
@@ -166,6 +175,7 @@ function AdminPermissions({ branchId }: { branchId: number }) {
   const [detail, setDetail] = useState<AdminPermissionDetail | null>(null);
   const [decisions, setDecisions] = useState<PermissionChanges>({ actions: {}, options: {} });
   const [active, setActive] = useState(false);
+  const [expiresAt, setExpiresAt] = useState('');
   const [reason, setReason] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -179,9 +189,7 @@ function AdminPermissions({ branchId }: { branchId: number }) {
       const result = await getBranchPermissionModules(branchId);
       setModules(result.modules);
       setSelectedId((current) =>
-        result.modules.some((module) => module.id === current)
-          ? current
-          : (result.modules.find((module) => module.active)?.id ?? result.modules[0]?.id ?? null)
+        result.modules.some((module) => module.id === current) ? current : null
       );
     } catch (reasonValue) {
       setError(errorMessage(reasonValue));
@@ -204,6 +212,7 @@ function AdminPermissions({ branchId }: { branchId: number }) {
       const next = await getAdminPermissionDetail(branchId, selectedId);
       setDetail(next);
       setActive(next.active);
+      setExpiresAt(next.expiresAt ?? '');
       setReason('');
       setDecisions(toChanges(next.items.actions, next.items.options));
     } catch (reasonValue) {
@@ -238,7 +247,8 @@ function AdminPermissions({ branchId }: { branchId: number }) {
         active,
         revision: detail.revision,
         changes: decisions,
-        reason: reason.trim() || undefined
+        reason: reason.trim() || undefined,
+        expiresAt: active ? expiresAt || null : undefined
       });
       toast.success('Admin icazələri yadda saxlanıldı.');
       await Promise.all([loadModules(), loadDetail()]);
@@ -250,53 +260,81 @@ function AdminPermissions({ branchId }: { branchId: number }) {
   }
 
   return (
-    <PermissionLayout
-      search={search}
-      onSearch={setSearch}
-      modules={filtered}
-      selectedId={selectedId}
-      onSelect={setSelectedId}
-      loading={loading}
-      error={error}
-      retry={loadModules}
-      moduleMeta={(module) => (module.active ? 'Aktiv' : 'Aktiv deyil')}
-    >
-      {detail && (
-        <PermissionEditor
-          title={detail.module.name}
-          description={`Filial Admin-i üçün əməliyyat və sahə icazələri · rejim: ${detail.mode}`}
-          items={detail.items}
-          decisions={decisions}
-          onDecision={setDecision(setDecisions)}
-          disabled={saving}
-          headerAction={
-            <label className='flex items-center gap-2 text-sm'>
-              <input
-                type='checkbox'
-                checked={active}
-                onChange={(event) => setActive(event.target.checked)}
-              />
-              Modul aktivdir
-            </label>
+    <>
+      <ModuleCardGrid
+        search={search}
+        onSearch={setSearch}
+        modules={filtered}
+        totalCount={modules.length}
+        onSelect={setSelectedId}
+        loading={loading && modules.length === 0}
+        error={error}
+        retry={loadModules}
+        scopeLabel='Admin icazələri'
+      />
+      <Dialog
+        open={selectedId !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedId(null);
+            setDetail(null);
           }
-          footer={
-            <div className='flex flex-col gap-3'>
-              {!active && detail.active && (
-                <Textarea
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                  placeholder='Modulun bağlanma səbəbi'
-                />
-              )}
-              <Button onClick={save} disabled={saving} className='self-end'>
-                {saving && <Icons.spinner className='animate-spin' />}
-                Dəyişiklikləri yadda saxla
-              </Button>
-            </div>
-          }
-        />
-      )}
-    </PermissionLayout>
+        }}
+      >
+        <DialogContent className='h-[min(92vh,900px)] max-w-5xl gap-0 overflow-hidden p-0 sm:max-w-5xl'>
+          {loading && !detail ? (
+            <PermissionModalSkeleton />
+          ) : detail ? (
+            <PermissionEditor
+              title={detail.module.name}
+              description={`Admin · Filial icazələri · ${detail.mode}`}
+              items={detail.items}
+              decisions={decisions}
+              onDecision={setDecision(setDecisions)}
+              disabled={saving}
+              settings={
+                <div className='grid gap-4 rounded-xl border bg-card p-4 md:grid-cols-[1fr_240px]'>
+                  <div className='flex items-start gap-3'>
+                    <Switch checked={active} onCheckedChange={setActive} className='mt-0.5' />
+                    <div>
+                      <p className='font-medium'>Modulu bu filialda aç</p>
+                      <p className='mt-1 text-xs text-muted-foreground'>
+                        Modul bağlı olduqda seçilmiş icazələr saxlanılır, istifadəsi dayandırılır.
+                      </p>
+                    </div>
+                  </div>
+                  <label htmlFor='admin-module-expires-at' className='space-y-1.5 text-sm'>
+                    <span className='font-medium'>Bitmə tarixi</span>
+                    <Input
+                      id='admin-module-expires-at'
+                      type='date'
+                      value={expiresAt}
+                      disabled={!active}
+                      onChange={(event) => setExpiresAt(event.target.value)}
+                    />
+                  </label>
+                </div>
+              }
+              footer={
+                <div className='flex w-full flex-col gap-3'>
+                  {!active && detail.active && (
+                    <Textarea
+                      value={reason}
+                      onChange={(event) => setReason(event.target.value)}
+                      placeholder='Modulun bağlanma səbəbi'
+                    />
+                  )}
+                  <Button onClick={save} disabled={saving} className='self-end'>
+                    {saving && <Icons.spinner className='animate-spin' />}
+                    Dəyişiklikləri yadda saxla
+                  </Button>
+                </div>
+              }
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -321,9 +359,7 @@ function EmployeePermissions({ branchId }: { branchId: number }) {
         setOverview(next);
         setTargetId(next.targetId);
         setSelectedId((current) =>
-          next.modules.some((module) => module.id === current)
-            ? current
-            : (next.modules.find((module) => module.hasAccess)?.id ?? next.modules[0]?.id ?? null)
+          next.modules.some((module) => module.id === current) ? current : null
         );
       } catch (reasonValue) {
         setError(errorMessage(reasonValue));
@@ -411,7 +447,11 @@ function EmployeePermissions({ branchId }: { branchId: number }) {
         className={selectClass()}
         value={targetId ?? ''}
         disabled={!overview?.targets.length}
-        onChange={(event) => void loadOverview(Number(event.target.value))}
+        onChange={(event) => {
+          setSelectedId(null);
+          setDetail(null);
+          void loadOverview(Number(event.target.value));
+        }}
       >
         {(overview?.targets ?? []).map((target) => (
           <option key={target.id} value={target.id}>
@@ -438,20 +478,31 @@ function EmployeePermissions({ branchId }: { branchId: number }) {
           description='Bu filial üçün idarə edilə bilən rol və ya istifadəçi yoxdur.'
         />
       ) : (
-        <PermissionLayout
+        <ModuleCardGrid
           search={search}
           onSearch={setSearch}
           modules={modules}
-          selectedId={selectedId}
+          totalCount={overview?.modules.length ?? 0}
           onSelect={setSelectedId}
-          loading={loading}
+          loading={loading && !overview}
           error={error}
           retry={() => loadOverview(targetId ?? undefined)}
-          moduleMeta={(module) =>
-            `${module.allowedActions ?? 0}/${module.totalActions ?? 0} əməliyyat`
+          scopeLabel={kind === 'role' ? 'Rol icazələri' : 'İstifadəçi icazələri'}
+        />
+      )}
+      <Dialog
+        open={selectedId !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedId(null);
+            setDetail(null);
           }
-        >
-          {detail && (
+        }}
+      >
+        <DialogContent className='h-[min(92vh,900px)] max-w-5xl gap-0 overflow-hidden p-0 sm:max-w-5xl'>
+          {loading && !detail ? (
+            <PermissionModalSkeleton />
+          ) : detail ? (
             <PermissionEditor
               title={detail.module.name}
               description={`Seçilmiş ${kind === 'role' ? 'rol' : 'istifadəçi'} üçün filial icazələri`}
@@ -470,99 +521,149 @@ function EmployeePermissions({ branchId }: { branchId: number }) {
                 </Button>
               }
             />
-          )}
-        </PermissionLayout>
-      )}
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-function PermissionLayout({
+function ModuleCardGrid({
   search,
   onSearch,
   modules,
-  selectedId,
+  totalCount,
   onSelect,
   loading,
   error,
   retry,
-  moduleMeta,
-  children
+  scopeLabel
 }: {
   search: string;
   onSearch: (value: string) => void;
   modules: BranchPermissionModule[];
-  selectedId: number | null;
+  totalCount: number;
   onSelect: (id: number) => void;
   loading: boolean;
   error: string | null;
   retry: () => void | Promise<void>;
-  moduleMeta: (module: BranchPermissionModule) => string;
-  children: React.ReactNode;
+  scopeLabel: string;
 }) {
   if (error) return <ErrorState message={error} retry={retry} />;
+  const activeCount = modules.filter((module) => module.active).length;
+  const accessCount = modules.filter((module) => module.hasAccess).length;
+
   return (
-    <div className='grid min-h-[520px] gap-4 lg:grid-cols-[290px_minmax(0,1fr)]'>
-      <Card className='min-h-0'>
-        <CardHeader className='border-b'>
-          <CardTitle>Modullar</CardTitle>
-          <CardDescription>{modules.length} modul</CardDescription>
-        </CardHeader>
-        <CardContent className='flex min-h-0 flex-1 flex-col gap-3'>
-          <div className='relative'>
-            <Icons.search className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
-            <Input
-              value={search}
-              onChange={(event) => onSearch(event.target.value)}
-              placeholder='Modul axtar...'
-              className='pl-8'
-            />
+    <div className='space-y-5'>
+      <div className='flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs md:flex-row md:items-center md:justify-between'>
+        <div className='min-w-0'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <h2 className='font-semibold'>Modullar</h2>
+            <Badge variant='secondary'>{totalCount} modul</Badge>
+            {activeCount > 0 && <Badge variant='outline'>{activeCount} aktiv</Badge>}
+            {accessCount > 0 && <Badge>{accessCount} icazəli</Badge>}
           </div>
-          <div className='min-h-0 flex-1 space-y-1 overflow-y-auto pr-1'>
-            {loading && modules.length === 0
-              ? Array.from({ length: 8 }, (_, index) => (
-                  <Skeleton key={index} className='h-12 w-full' />
-                ))
-              : modules.map((module) => (
-                  <button
-                    key={module.id}
-                    type='button'
-                    onClick={() => onSelect(module.id)}
-                    className={cn(
-                      'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors',
-                      selectedId === module.id
-                        ? 'bg-primary text-primary-foreground'
-                        : 'hover:bg-muted'
-                    )}
-                  >
-                    <span className='min-w-0'>
-                      <span className='block truncate font-medium'>{module.name}</span>
-                      <span
-                        className={cn(
-                          'block truncate text-xs',
-                          selectedId === module.id
-                            ? 'text-primary-foreground/70'
-                            : 'text-muted-foreground'
-                        )}
-                      >
-                        {moduleMeta(module)}
-                      </span>
-                    </span>
-                    <Icons.chevronRight className='size-4 shrink-0' />
-                  </button>
-                ))}
-          </div>
-        </CardContent>
-      </Card>
-      <div className='min-w-0'>
-        {loading && !children ? <PermissionEditorSkeleton /> : children}
-        {!loading && !children && (
-          <EmptyState
-            title='Modul seçin'
-            description='İcazələri redaktə etmək üçün soldan modul seçin.'
+          <p className='mt-1 text-sm text-muted-foreground'>
+            {scopeLabel} · kartı seçərək icazələri modalda idarə edin
+          </p>
+        </div>
+        <div className='relative w-full md:max-w-sm'>
+          <Icons.search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
+          <Input
+            value={search}
+            onChange={(event) => onSearch(event.target.value)}
+            placeholder='Modul adı və ya açarı axtar...'
+            className='h-9 pl-9'
           />
-        )}
+        </div>
       </div>
+
+      {loading ? (
+        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
+          {Array.from({ length: 9 }, (_, index) => (
+            <Skeleton key={index} className='h-44 w-full rounded-xl' />
+          ))}
+        </div>
+      ) : modules.length === 0 ? (
+        <EmptyState
+          title='Modul tapılmadı'
+          description='Axtarış şərtinə uyğun idarə edilə bilən modul yoxdur.'
+        />
+      ) : (
+        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
+          {modules.map((module) => {
+            const allowed = module.allowedActions ?? 0;
+            const total = module.totalActions ?? 0;
+            const hasProgress = module.allowedActions !== undefined && total > 0;
+            const progress = total > 0 ? Math.round((allowed / total) * 100) : 0;
+            return (
+              <button
+                key={module.id}
+                type='button'
+                aria-label={`${module.name} modulunun icazələrini idarə et`}
+                onClick={() => onSelect(module.id)}
+                className='group/module rounded-xl text-left outline-none transition-[transform] hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transform-none'
+              >
+                <Card className='h-full gap-0 py-0 transition-[border-color,box-shadow,background-color] group-hover/module:border-primary/25 group-hover/module:bg-muted/15 group-hover/module:shadow-md'>
+                  <CardHeader className='border-b py-4'>
+                    <div className='flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15'>
+                      <Icons.lock className='size-5' />
+                    </div>
+                    <CardAction>
+                      <Badge variant={module.active ? 'default' : 'secondary'}>
+                        {module.active ? 'Aktiv' : 'Aktiv deyil'}
+                      </Badge>
+                    </CardAction>
+                  </CardHeader>
+                  <CardContent className='flex flex-1 flex-col gap-4 py-4'>
+                    <div>
+                      <CardTitle className='truncate transition-colors group-hover/module:text-primary'>
+                        {module.name}
+                      </CardTitle>
+                      <CardDescription className='mt-1 truncate'>{module.key}</CardDescription>
+                    </div>
+                    <div className='mt-auto space-y-2'>
+                      {hasProgress ? (
+                        <>
+                          <div className='flex items-center justify-between text-xs text-muted-foreground'>
+                            <span>İcazəli əməliyyatlar</span>
+                            <span className='font-medium tabular-nums text-foreground'>
+                              {allowed}/{total}
+                            </span>
+                          </div>
+                          <div className='h-1.5 overflow-hidden rounded-full bg-muted'>
+                            <div
+                              className='h-full rounded-full bg-primary transition-[width]'
+                              style={{ width: `${progress}%` }}
+                            />
+                          </div>
+                        </>
+                      ) : total > 0 ? (
+                        <p className='text-xs text-muted-foreground'>
+                          {total} idarə edilən əməliyyat
+                          {module.expiresAt
+                            ? ` · ${module.expiresAt.slice(0, 10)} tarixinədək`
+                            : ''}
+                        </p>
+                      ) : (
+                        <p className='text-xs text-muted-foreground'>
+                          {module.expiresAt
+                            ? `Bitmə tarixi: ${module.expiresAt.slice(0, 10)}`
+                            : 'İcazələri idarə etməyə hazırdır'}
+                        </p>
+                      )}
+                      <div className='flex items-center justify-between pt-1 text-sm font-medium'>
+                        <span>İcazələri idarə et</span>
+                        <Icons.arrowRight className='size-4 transition-transform group-hover/module:translate-x-1' />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -574,7 +675,7 @@ function PermissionEditor({
   decisions,
   onDecision,
   disabled,
-  headerAction,
+  settings,
   footer
 }: {
   title: string;
@@ -583,7 +684,7 @@ function PermissionEditor({
   decisions: PermissionChanges;
   onDecision: (type: 'actions' | 'options', id: number, value: PermissionDecision) => void;
   disabled: boolean;
-  headerAction?: React.ReactNode;
+  settings?: React.ReactNode;
   footer: React.ReactNode;
 }) {
   const optionsByAction = useMemo(() => {
@@ -594,49 +695,150 @@ function PermissionEditor({
     }
     return grouped;
   }, [items.options]);
+  const [permissionSearch, setPermissionSearch] = useState('');
+  const normalizedSearch = permissionSearch.trim().toLocaleLowerCase();
+  const visibleActions = useMemo(() => {
+    if (!normalizedSearch) return items.actions;
+    return items.actions.filter((action) => {
+      if (action.label.toLocaleLowerCase().includes(normalizedSearch)) return true;
+      return (optionsByAction.get(action.id) ?? []).some((option) =>
+        option.label.toLocaleLowerCase().includes(normalizedSearch)
+      );
+    });
+  }, [items.actions, normalizedSearch, optionsByAction]);
+
+  const safeItems = [...items.actions, ...items.options].filter(
+    (item) => item.selectable && !isRiskyPermission(item)
+  );
+  const resetItems = [...items.actions, ...items.options].filter((item) => item.selectable);
+  const allowedCount = [...items.actions, ...items.options].filter((item) => {
+    const type = item.actionId === undefined ? 'actions' : 'options';
+    return decisions[type][String(item.id)] === 'allow';
+  }).length;
+
+  const applyBulk = (value: PermissionDecision, safeOnly = false) => {
+    for (const item of safeOnly ? safeItems : resetItems) {
+      onDecision(item.actionId === undefined ? 'actions' : 'options', item.id, value);
+    }
+  };
 
   return (
-    <Card>
-      <CardHeader className='border-b'>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-        {headerAction && <CardAction>{headerAction}</CardAction>}
-      </CardHeader>
-      <CardContent className='space-y-3'>
-        {items.actions.length === 0 ? (
-          <EmptyState
-            title='İcazə yoxdur'
-            description='Bu modulda idarə edilə bilən əməliyyat tapılmadı.'
-          />
-        ) : (
-          items.actions.map((action) => (
-            <div key={action.id} className='rounded-lg border'>
-              <PermissionRow
-                item={action}
-                value={decisions.actions[String(action.id)] ?? 'inherit'}
-                onChange={(value) => onDecision('actions', action.id, value)}
-                disabled={disabled}
-              />
-              {(optionsByAction.get(action.id) ?? []).length > 0 && (
-                <div className='border-t bg-muted/20 px-3 py-2 pl-8'>
-                  {(optionsByAction.get(action.id) ?? []).map((option) => (
-                    <PermissionRow
-                      key={option.id}
-                      item={option}
-                      value={decisions.options[String(option.id)] ?? 'inherit'}
-                      onChange={(value) => onDecision('options', option.id, value)}
-                      disabled={disabled}
-                      compact
-                    />
-                  ))}
-                </div>
-              )}
+    <div className='flex min-h-0 flex-1 flex-col'>
+      <DialogHeader className='border-b px-5 py-4 pr-14'>
+        <div className='flex items-start gap-3'>
+          <div className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15'>
+            <Icons.lock className='size-5' />
+          </div>
+          <div className='min-w-0'>
+            <DialogTitle className='truncate text-lg'>{title}</DialogTitle>
+            <DialogDescription className='mt-1'>{description}</DialogDescription>
+          </div>
+        </div>
+      </DialogHeader>
+      <div className='min-h-0 flex-1 overflow-y-auto bg-muted/20 p-4 md:p-5'>
+        <div className='mx-auto max-w-4xl space-y-4'>
+          {settings}
+          <div className='grid gap-4 rounded-xl border bg-card p-4 lg:grid-cols-[1fr_auto] lg:items-end'>
+            <div>
+              <p className='font-medium'>Əməliyyat və sahə icazələri</p>
+              <p className='mt-1 text-xs text-muted-foreground'>
+                {allowedCount} fərdi icazə açıq seçilib. İrsi seçimlər ümumi qaydadan gəlir.
+              </p>
             </div>
-          ))
-        )}
-      </CardContent>
-      <div className='border-t bg-muted/30 px-4 py-3'>{footer}</div>
-    </Card>
+            <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
+              <div className='relative min-w-56 flex-1'>
+                <Icons.search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
+                <Input
+                  value={permissionSearch}
+                  onChange={(event) => setPermissionSearch(event.target.value)}
+                  placeholder='İcazələrdə axtar...'
+                  className='h-8 pl-9'
+                />
+              </div>
+              <Button
+                variant='outline'
+                size='sm'
+                disabled={disabled}
+                onClick={() => applyBulk('allow', true)}
+              >
+                Silmə xaric hamısına icazə ver
+              </Button>
+              <Button
+                variant='ghost'
+                size='sm'
+                disabled={disabled}
+                onClick={() => applyBulk('inherit')}
+              >
+                Hamısını ümumi qaydaya qaytar
+              </Button>
+            </div>
+          </div>
+          <div className='space-y-3'>
+            {visibleActions.length === 0 ? (
+              <EmptyState
+                title={items.actions.length === 0 ? 'İcazə yoxdur' : 'İcazə tapılmadı'}
+                description={
+                  items.actions.length === 0
+                    ? 'Bu modulda idarə edilə bilən əməliyyat tapılmadı.'
+                    : 'Axtarış şərtinə uyğun əməliyyat və ya sahə yoxdur.'
+                }
+              />
+            ) : (
+              visibleActions.map((action) => {
+                const allOptions = optionsByAction.get(action.id) ?? [];
+                const actionMatches = action.label.toLocaleLowerCase().includes(normalizedSearch);
+                const options =
+                  normalizedSearch && !actionMatches
+                    ? allOptions.filter((option) =>
+                        option.label.toLocaleLowerCase().includes(normalizedSearch)
+                      )
+                    : allOptions;
+                const risky = isRiskyPermission(action) || options.some(isRiskyPermission);
+                return (
+                  <div
+                    key={action.id}
+                    className={cn(
+                      'overflow-hidden rounded-xl border bg-card',
+                      risky && 'border-destructive/40 bg-destructive/[0.025]'
+                    )}
+                  >
+                    <PermissionRow
+                      item={action}
+                      value={decisions.actions[String(action.id)] ?? 'inherit'}
+                      onChange={(value) => onDecision('actions', action.id, value)}
+                      disabled={disabled}
+                    />
+                    {options.length > 0 && (
+                      <details
+                        className='group/fields border-t bg-muted/15'
+                        open={normalizedSearch ? true : undefined}
+                      >
+                        <summary className='flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-xs font-medium text-muted-foreground hover:text-foreground'>
+                          <Icons.chevronRight className='size-3.5 transition-transform group-open/fields:rotate-90' />
+                          Sahələr və sütunlar ({options.length})
+                        </summary>
+                        <div className='divide-y border-t px-3'>
+                          {options.map((option) => (
+                            <PermissionRow
+                              key={option.id}
+                              item={option}
+                              value={decisions.options[String(option.id)] ?? 'inherit'}
+                              onChange={(value) => onDecision('options', option.id, value)}
+                              disabled={disabled}
+                            />
+                          ))}
+                        </div>
+                      </details>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </div>
+      <DialogFooter className='m-0 shrink-0 rounded-none px-5 py-4'>{footer}</DialogFooter>
+    </div>
   );
 }
 
@@ -644,26 +846,23 @@ function PermissionRow({
   item,
   value,
   onChange,
-  disabled,
-  compact = false
+  disabled
 }: {
   item: PermissionItem;
   value: PermissionDecision;
   onChange: (value: PermissionDecision) => void;
   disabled: boolean;
-  compact?: boolean;
 }) {
   const blocked = disabled || !item.selectable;
+  const risky = isRiskyPermission(item);
   return (
-    <div
-      className={cn(
-        'flex flex-wrap items-center justify-between gap-3 px-3',
-        compact ? 'py-2' : 'py-3'
-      )}
-    >
+    <div className='flex flex-wrap items-center justify-between gap-3 px-4 py-3'>
       <div className='min-w-0 flex-1'>
         <div className='flex flex-wrap items-center gap-2'>
-          <span className='font-medium'>{item.label || `#${item.id}`}</span>
+          <span className={cn('font-medium', risky && 'text-destructive')}>
+            {item.label || `#${item.id}`}
+          </span>
+          {risky && <Badge variant='destructive'>Riskli əməliyyat</Badge>}
           <Badge variant={item.allowed ? 'default' : 'secondary'}>
             {item.allowed ? 'Açıq' : 'Bağlı'}
           </Badge>
@@ -672,19 +871,57 @@ function PermissionRow({
           <p className='mt-1 text-xs text-muted-foreground'>{item.reason || item.preview}</p>
         )}
       </div>
-      <select
-        className={selectClass()}
-        value={value}
-        disabled={blocked}
-        onChange={(event) => onChange(event.target.value as PermissionDecision)}
-        aria-label={`${item.label} qərarı`}
-      >
-        <option value='inherit'>Ümumi qaydanı istifadə et</option>
-        <option value='allow'>İcazə ver</option>
-        <option value='deny'>Qadağan et</option>
-      </select>
+      <DecisionControl value={value} onChange={onChange} disabled={blocked} label={item.label} />
     </div>
   );
+}
+
+function DecisionControl({
+  value,
+  onChange,
+  disabled,
+  label
+}: {
+  value: PermissionDecision;
+  onChange: (value: PermissionDecision) => void;
+  disabled: boolean;
+  label: string;
+}) {
+  const choices: Array<{ value: PermissionDecision; label: string }> = [
+    { value: 'inherit', label: 'Ümumi' },
+    { value: 'allow', label: 'İcazə ver' },
+    { value: 'deny', label: 'Qadağan et' }
+  ];
+  return (
+    <div
+      className='inline-flex rounded-lg border bg-background p-0.5'
+      aria-label={`${label} qərarı`}
+    >
+      {choices.map((choice) => (
+        <button
+          key={choice.value}
+          type='button'
+          disabled={disabled}
+          onClick={() => onChange(choice.value)}
+          className={cn(
+            'rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+            value === choice.value &&
+              choice.value === 'allow' &&
+              'bg-primary text-primary-foreground',
+            value === choice.value && choice.value === 'deny' && 'bg-destructive text-white',
+            value === choice.value && choice.value === 'inherit' && 'bg-muted text-foreground',
+            value !== choice.value && 'text-muted-foreground hover:text-foreground'
+          )}
+        >
+          {choice.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function isRiskyPermission(item: PermissionItem): boolean {
+  return /(sil|delete|destroy|remove|ləğv)/i.test(item.label);
 }
 
 function PermissionAudit({ branchId }: { branchId: number }) {
@@ -833,6 +1070,34 @@ function setDecision(
 ): (type: 'actions' | 'options', id: number, value: PermissionDecision) => void {
   return (type, id, value) =>
     setChanges((current) => ({ ...current, [type]: { ...current[type], [String(id)]: value } }));
+}
+
+function PermissionModalSkeleton() {
+  return (
+    <div className='flex min-h-0 flex-1 flex-col'>
+      <DialogHeader className='border-b px-5 py-5 pr-14'>
+        <DialogTitle className='sr-only'>İcazələr yüklənir</DialogTitle>
+        <DialogDescription className='sr-only'>Modul icazələri hazırlanır.</DialogDescription>
+        <div className='flex items-center gap-3'>
+          <Skeleton className='size-10 rounded-xl' />
+          <div className='space-y-2'>
+            <Skeleton className='h-5 w-44' />
+            <Skeleton className='h-3 w-64 max-w-full' />
+          </div>
+        </div>
+      </DialogHeader>
+      <div className='min-h-0 flex-1 space-y-4 overflow-hidden bg-muted/20 p-5'>
+        <Skeleton className='h-24 w-full rounded-xl' />
+        <Skeleton className='h-20 w-full rounded-xl' />
+        {Array.from({ length: 5 }, (_, index) => (
+          <Skeleton key={index} className='h-16 w-full rounded-xl' />
+        ))}
+      </div>
+      <div className='flex justify-end border-t bg-muted/50 p-4'>
+        <Skeleton className='h-9 w-48' />
+      </div>
+    </div>
+  );
 }
 
 function PermissionEditorSkeleton() {

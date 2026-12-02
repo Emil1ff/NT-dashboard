@@ -53,6 +53,7 @@ export interface AdminPermissionDetail {
   storeId: number;
   module: { id: number; key: string; name: string };
   active: boolean;
+  expiresAt: string | null;
   mode: string;
   revision: number;
   items: PermissionItems;
