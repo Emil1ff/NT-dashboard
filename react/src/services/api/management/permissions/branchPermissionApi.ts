@@ -11,6 +11,7 @@ import type {
   PermissionDependency,
   PermissionItem,
   PermissionItems,
+  PermissionRolloutStatus,
   PermissionTarget
 } from './branchPermissionTypes';
 
@@ -176,6 +177,45 @@ export async function updateAdminPermissionDetail(
     })
   );
   return number(payload.revision, body.revision);
+}
+
+function permissionRolloutStatus(value: unknown): PermissionRolloutStatus {
+  const payload = record(value);
+  return {
+    storeId: id(payload.store_id),
+    mode: text(payload.mode),
+    revision: number(payload.revision),
+    canActivate: boolean(payload.can_activate),
+    proposalHash: payload.proposal_hash ? text(payload.proposal_hash) : null,
+    unresolvedCount: number(payload.unresolved_count),
+    unresolvedModules: rows(payload.unresolved_modules).map((module) => ({
+      id: id(module.id),
+      key: text(module.key),
+      name: text(module.name),
+      count: number(module.count)
+    })),
+    legacyPersonalAllows: number(payload.legacy_personal_allows),
+    blockers: Array.isArray(payload.blockers) ? payload.blockers.map((item) => text(item)) : []
+  };
+}
+
+export async function getPermissionRollout(branchId: number): Promise<PermissionRolloutStatus> {
+  return permissionRolloutStatus(
+    await apiGet<unknown>(`${root}/branches/${branchId}/permission-rollout`)
+  );
+}
+
+export async function activatePermissionRollout(
+  branchId: number,
+  status: Pick<PermissionRolloutStatus, 'proposalHash' | 'revision'>
+): Promise<PermissionRolloutStatus> {
+  return permissionRolloutStatus(
+    await apiPut<unknown>(`${root}/branches/${branchId}/permission-rollout`, {
+      proposal_hash: status.proposalHash,
+      revision: status.revision,
+      confirm: true
+    })
+  );
 }
 
 export async function getEmployeePermissionOverview(

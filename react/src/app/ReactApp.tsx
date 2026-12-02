@@ -17,11 +17,13 @@ import {
   useParams
 } from 'react-router-dom';
 import { AppProviders } from '@core/providers/AppProviders';
+import { useI18n } from '@core/i18n/I18nProvider';
 import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE } from '@core/i18n/i18n';
 import { useAppSelector } from '@core/store/hooks';
 import { selectCurrentUser } from '@core/store/slices/authSlice';
 import { DEFAULT_THEME, THEMES } from '@shared/components/themes/themeConfig';
 import { fontVariables } from '@shared/components/themes/fontConfig';
+import { AppSplash } from '@shared/components/AppSplash';
 import HomePage from './index';
 import '@shared/styles/globals.css';
 
@@ -89,6 +91,7 @@ function cookieValue(name: string): string | undefined {
 }
 
 function RoutedPage({ load }: { load: () => Promise<PageModule> }) {
+  const { locale } = useI18n();
   const params = useParams();
   const location = useLocation();
   const [module, setModule] = useState<PageModule | null>(null);
@@ -170,8 +173,9 @@ function RoutedPage({ load }: { load: () => Promise<PageModule> }) {
       </div>
     );
   }
-  if (!module) return null;
-  if (module.default.constructor.name === 'AsyncFunction') return asyncContent;
+  if (!module) return <AppSplash locale={locale} />;
+  if (module.default.constructor.name === 'AsyncFunction')
+    return asyncContent ?? <AppSplash locale={locale} />;
   const Page = module.default as ComponentType<RoutePageProps>;
   return <Page {...props} />;
 }
@@ -223,7 +227,7 @@ export function ReactApp() {
   return (
     <BrowserRouter basename={routerBasename()}>
       <AppProviders activeTheme={activeTheme} initialLocale={locale} initialUser={null}>
-        <Suspense fallback={null}>
+        <Suspense fallback={<AppSplash fullscreen locale={locale} />}>
           <AppRoutes />
         </Suspense>
       </AppProviders>

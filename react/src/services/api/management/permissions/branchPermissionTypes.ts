@@ -103,6 +103,25 @@ export interface EmployeePermissionDetail {
   items: PermissionItems;
 }
 
+export interface PermissionRolloutModule {
+  id: number;
+  key: string;
+  name: string;
+  count: number;
+}
+
+export interface PermissionRolloutStatus {
+  storeId: number;
+  mode: string;
+  revision: number;
+  canActivate: boolean;
+  proposalHash: string | null;
+  unresolvedCount: number;
+  unresolvedModules: PermissionRolloutModule[];
+  legacyPersonalAllows: number;
+  blockers: string[];
+}
+
 export interface PermissionAuditRow {
   id: number;
   action: string;
