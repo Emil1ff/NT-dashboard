@@ -83,6 +83,7 @@ export interface EmployeePermissionOverview {
   storeId: number;
   kind: 'role' | 'user';
   targetId: number | null;
+  targetScope: 'branch' | 'admin';
   mode: string;
   installed: boolean;
   revision: number;
@@ -94,6 +95,7 @@ export interface EmployeePermissionDetail {
   storeId: number;
   kind: 'role' | 'user';
   targetId: number;
+  targetScope: 'branch' | 'admin';
   module: { id: number; key: string; name: string };
   mode: string;
   installed: boolean;

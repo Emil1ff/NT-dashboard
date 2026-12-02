@@ -104,7 +104,7 @@ export function BranchPermissionsPage() {
   return (
     <PageContainer
       pageTitle='Filial icazələri'
-      pageDescription='Admin, rol və istifadəçi icazələrini filial üzrə idarə edin.'
+      pageDescription='Filialın kök, rol və istifadəçi icazələrini mərhələli idarə edin.'
       isLoading={loading}
     >
       {error ? (
@@ -113,7 +113,7 @@ export function BranchPermissionsPage() {
         <Tabs value={tab} onValueChange={(value) => setTab(value as PermissionTab)}>
           <TabsList variant='line' className='mb-4'>
             {capabilities.adminPermissions && (
-              <TabsTrigger value='admin'>Admin icazələri</TabsTrigger>
+              <TabsTrigger value='admin'>Filial icazələri</TabsTrigger>
             )}
             {capabilities.employeePermissions && (
               <TabsTrigger value='employee'>Əməkdaş icazələri</TabsTrigger>
@@ -222,7 +222,7 @@ function AdminPermissions({ branchId }: { branchId: number }) {
         reason: reason.trim() || undefined,
         expiresAt: active ? expiresAt || null : undefined
       });
-      toast.success('Admin icazələri yadda saxlanıldı.');
+      toast.success('Filial icazələri yadda saxlanıldı.');
       await Promise.all([loadModules(), loadDetail()]);
     } catch (reasonValue) {
       toast.error(errorMessage(reasonValue));
@@ -242,7 +242,7 @@ function AdminPermissions({ branchId }: { branchId: number }) {
         loading={loading && modules.length === 0}
         error={error}
         retry={loadModules}
-        scopeLabel='Admin icazələri'
+        scopeLabel='Filialın kök icazələri'
       />
       <Dialog
         open={selectedId !== null}
@@ -259,19 +259,20 @@ function AdminPermissions({ branchId }: { branchId: number }) {
           ) : detail ? (
             <PermissionEditor
               title={detail.module.name}
-              description={`Admin · Filial icazələri · ${policyModeLabel(detail.mode)}`}
+              description={`Filialın kök icazələri · ${policyModeLabel(detail.mode)}`}
               items={detail.items}
               decisions={decisions}
               onDecision={setDecision(setDecisions)}
               disabled={saving}
+              rootMode
               settings={
                 <div className='space-y-3'>
                   {detail.mode !== 'enforced' && (
                     <div className='flex gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200'>
                       <Icons.info className='mt-0.5 size-4 shrink-0' />
                       <p>
-                        Bu filial {policyModeLabel(detail.mode).toLocaleLowerCase()}ndədir. Admin
-                        seçimlərini hazırlamaq mümkündür; rol və istifadəçi qaydaları aktiv rejimə
+                        Bu filial {policyModeLabel(detail.mode).toLocaleLowerCase()}ndədir. Filialın
+                        kök seçimlərini hazırlamaq mümkündür; rol və istifadəçi qaydaları aktiv rejimə
                         keçəndən sonra tətbiq olunur.
                       </p>
                     </div>
@@ -430,7 +431,7 @@ function EmployeePermissions({ branchId }: { branchId: number }) {
         <div className='flex gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200'>
           <Icons.warning className='mt-0.5 size-4 shrink-0' />
           <span>
-            Filialın yeni icazə rejimi aktiv deyil. Admin limiti görünür, lakin rol və
+            Filialın yeni icazə rejimi aktiv deyil. İcazə zənciri görünür, lakin rol və
             istifadəçi dəyişiklikləri aktiv rejimə keçənədək bloklanır.
           </span>
         </div>
@@ -512,7 +513,11 @@ function EmployeePermissions({ branchId }: { branchId: number }) {
                     <span className='min-w-0 flex-1'>
                       <span className='block truncate text-sm font-medium'>{target.name}</span>
                       <span className='mt-0.5 block truncate text-xs text-muted-foreground'>
-                        {kind === 'role' ? 'Filial rolu' : target.roles.join(', ') || 'Rolsuz hesab'}
+                        {kind === 'role'
+                          ? target.name === 'Admin'
+                            ? 'Filialın kök icazələrindən alır'
+                            : 'Admin rolunun icazələrindən alır'
+                          : target.roles.join(', ') || 'Rolsuz hesab'}
                       </span>
                     </span>
                     {selected ? <Icons.circleCheck className='size-4 shrink-0' /> : null}
@@ -530,9 +535,14 @@ function EmployeePermissions({ branchId }: { branchId: number }) {
                 <div className='flex flex-wrap items-center gap-2'>
                   <h2 className='truncate text-lg font-semibold'>{selectedTarget.name}</h2>
                   <Badge variant='outline'>{kind === 'role' ? 'Rol' : 'İstifadəçi'}</Badge>
+                  <Badge variant='secondary'>
+                    {overview?.targetScope === 'branch' ? 'Filial limitindən' : 'Admin limitindən'}
+                  </Badge>
                 </div>
                 <p className='mt-1 text-sm text-muted-foreground'>
-                  Yalnız filial Admin-inə verilmiş modul və icazələr aşağıda göstərilir.
+                  {overview?.targetScope === 'branch'
+                    ? 'Admin rolu üçün yalnız filialın kök modul və icazələri göstərilir.'
+                    : 'Yalnız Admin roluna verilmiş modul və icazələr aşağıda göstərilir.'}
                 </p>
               </div>
               <div className='flex items-center gap-2'>
@@ -550,7 +560,11 @@ function EmployeePermissions({ branchId }: { branchId: number }) {
           ) : overview && overview.modules.length === 0 ? (
             <EmptyState
               title='Verilə bilən modul yoxdur'
-              description='Super Admin əvvəlcə Admin icazələri bölməsində bu filial üçün modul və əməliyyatları açmalıdır.'
+              description={
+                overview.targetScope === 'branch'
+                  ? 'Super Admin əvvəlcə Filial icazələri bölməsində kök modul və əməliyyatları açmalıdır.'
+                  : 'Super Admin əvvəlcə Admin roluna həmin modul və əməliyyatları verməlidir.'
+              }
             />
           ) : (
             <ModuleCardGrid
@@ -582,7 +596,11 @@ function EmployeePermissions({ branchId }: { branchId: number }) {
           ) : detail ? (
             <PermissionEditor
               title={detail.module.name}
-              description={`Seçilmiş ${kind === 'role' ? 'rol' : 'istifadəçi'} üçün filial icazələri`}
+              description={
+                detail.targetScope === 'branch'
+                  ? 'Admin rolu · filialın kök icazələrindən seçim'
+                  : `Seçilmiş ${kind === 'role' ? 'rol' : 'istifadəçi'} · Admin rolunun icazələrindən seçim`
+              }
               items={detail.items}
               decisions={decisions}
               onDecision={setDecision(setDecisions)}
@@ -867,6 +885,7 @@ function PermissionEditor({
   decisions,
   onDecision,
   disabled,
+  rootMode = false,
   settings,
   footer
 }: {
@@ -876,6 +895,7 @@ function PermissionEditor({
   decisions: PermissionChanges;
   onDecision: (type: 'actions' | 'options', id: number, value: PermissionDecision) => void;
   disabled: boolean;
+  rootMode?: boolean;
   settings?: React.ReactNode;
   footer: React.ReactNode;
 }) {
@@ -956,7 +976,9 @@ function PermissionEditor({
             <div>
               <p className='font-medium'>Əməliyyat və sahə icazələri</p>
               <p className='mt-1 text-xs text-muted-foreground'>
-                {allowedCount} fərdi icazə açıq seçilib. İrsi seçimlər ümumi qaydadan gəlir.
+                {rootMode
+                  ? `${allowedCount} kök icazə filial üçün açıqdır.`
+                  : `${allowedCount} fərdi icazə açıq seçilib. İrsi seçimlər yuxarı səviyyədən gəlir.`}
               </p>
             </div>
             <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
@@ -981,9 +1003,9 @@ function PermissionEditor({
                 variant='ghost'
                 size='sm'
                 disabled={disabled}
-                onClick={() => applyBulk('inherit')}
+                onClick={() => applyBulk(rootMode ? 'deny' : 'inherit')}
               >
-                Hamısını ümumi qaydaya qaytar
+                {rootMode ? 'Hamısını bağla' : 'Hamısını yuxarı qaydaya qaytar'}
               </Button>
             </div>
           </div>
@@ -1022,6 +1044,7 @@ function PermissionEditor({
                       onChange={(value) => changeDecision('actions', action, value)}
                       disabled={disabled}
                       decisions={decisions}
+                      rootMode={rootMode}
                     />
                     {options.length > 0 && (
                       <details
@@ -1041,6 +1064,7 @@ function PermissionEditor({
                               onChange={(value) => changeDecision('options', option, value)}
                               disabled={disabled}
                               decisions={decisions}
+                              rootMode={rootMode}
                             />
                           ))}
                         </div>
@@ -1063,13 +1087,15 @@ function PermissionRow({
   value,
   onChange,
   disabled,
-  decisions
+  decisions,
+  rootMode
 }: {
   item: PermissionItem;
   value: PermissionDecision;
   onChange: (value: PermissionDecision) => void;
   disabled: boolean;
   decisions: PermissionChanges;
+  rootMode: boolean;
 }) {
   const blocked = disabled || !item.selectable;
   const risky = isRiskyPermission(item);
@@ -1082,7 +1108,13 @@ function PermissionRow({
           </span>
           {risky && <Badge variant='destructive'>Riskli əməliyyat</Badge>}
           <Badge variant={item.allowed ? 'default' : 'secondary'}>
-            {item.allowed ? 'Effektiv açıq' : 'Effektiv bağlı'}
+            {rootMode
+              ? item.allowed
+                ? 'Filialda açıq'
+                : 'Filialda bağlı'
+              : item.allowed
+                ? 'Effektiv açıq'
+                : 'Effektiv bağlı'}
           </Badge>
         </div>
         {(item.reason || item.preview) && (
@@ -1126,7 +1158,13 @@ function PermissionRow({
           </div>
         )}
       </div>
-      <DecisionControl value={value} onChange={onChange} disabled={blocked} label={item.label} />
+      <DecisionControl
+        value={value}
+        onChange={onChange}
+        disabled={blocked}
+        label={item.label}
+        rootMode={rootMode}
+      />
     </div>
   );
 }
@@ -1151,18 +1189,25 @@ function DecisionControl({
   value,
   onChange,
   disabled,
-  label
+  label,
+  rootMode
 }: {
   value: PermissionDecision;
   onChange: (value: PermissionDecision) => void;
   disabled: boolean;
   label: string;
+  rootMode: boolean;
 }) {
-  const choices: Array<{ value: PermissionDecision; label: string }> = [
-    { value: 'inherit', label: 'Ümumi' },
-    { value: 'allow', label: 'İcazə ver' },
-    { value: 'deny', label: 'Qadağan et' }
-  ];
+  const choices: Array<{ value: PermissionDecision; label: string }> = rootMode
+    ? [
+        { value: 'allow', label: 'Açıq' },
+        { value: 'deny', label: 'Bağlı' }
+      ]
+    : [
+        { value: 'inherit', label: 'Yuxarı qayda' },
+        { value: 'allow', label: 'İcazə ver' },
+        { value: 'deny', label: 'Qadağan et' }
+      ];
   return (
     <div
       className='inline-flex rounded-lg border bg-background p-0.5'

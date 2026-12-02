@@ -192,6 +192,7 @@ export async function getEmployeePermissionOverview(
     storeId: id(payload.store_id),
     kind,
     targetId: id(payload.target_id) || null,
+    targetScope: text(payload.target_scope) === 'branch' ? 'branch' : 'admin',
     mode: text(payload.mode),
     installed: boolean(payload.installed),
     revision: number(payload.revision),
@@ -221,6 +222,7 @@ export async function getEmployeePermissionDetail(
     storeId: id(payload.store_id),
     kind,
     targetId: id(payload.target_id),
+    targetScope: text(payload.target_scope) === 'branch' ? 'branch' : 'admin',
     module: {
       id: id(module.id),
       key: text(module.key),
