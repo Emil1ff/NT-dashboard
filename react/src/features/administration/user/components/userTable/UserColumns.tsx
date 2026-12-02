@@ -13,11 +13,29 @@ import { getRoleLabel, getRoleOptions } from './UserOptions';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
+export interface UserListAccess {
+  search: boolean;
+  rowNumber: boolean;
+  avatar: boolean;
+  name: boolean;
+  email: boolean;
+  phone: boolean;
+  role: boolean;
+  status: boolean;
+  actions: boolean;
+}
+
+function columnKey(column: ColumnDef<DataTableFeatures, User>): string {
+  if ('accessorKey' in column && typeof column.accessorKey === 'string') return column.accessorKey;
+  return column.id ?? '';
+}
+
 export function getUserColumns(
   t: Translate,
-  roles: string[]
+  roles: string[],
+  access: UserListAccess
 ): ColumnDef<DataTableFeatures, User>[] {
-  return [
+  const columns: ColumnDef<DataTableFeatures, User>[] = [
     {
       accessorKey: 'id',
       header: 'ID',
@@ -51,13 +69,15 @@ export function getUserColumns(
           {row.original.first_name} {row.original.last_name}
         </span>
       ),
-      enableColumnFilter: true,
-      meta: {
-        label: t('user.listTitle'),
-        placeholder: t('user.search'),
-        variant: 'text',
-        icon: Icons.search
-      }
+      enableColumnFilter: access.search,
+      meta: access.search
+        ? {
+            label: t('user.listTitle'),
+            placeholder: t('user.search'),
+            variant: 'text',
+            icon: Icons.search
+          }
+        : undefined
     },
     {
       accessorKey: 'email',
@@ -109,4 +129,17 @@ export function getUserColumns(
       cell: ({ row }) => <CellAction data={row.original} />
     }
   ];
+
+  const visible = new Set([
+    ...(access.rowNumber ? ['id'] : []),
+    ...(access.avatar ? ['avatar'] : []),
+    ...(access.name ? ['name'] : []),
+    ...(access.email ? ['email'] : []),
+    ...(access.phone ? ['phone'] : []),
+    ...(access.role ? ['role'] : []),
+    ...(access.status ? ['status'] : []),
+    ...(access.actions ? ['actions'] : [])
+  ]);
+
+  return columns.filter((column) => visible.has(columnKey(column)));
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import type { TranslationKey } from '@core/i18n/i18n';
+import type { RequestedPermissionKey } from '@core/access/accessConfig';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { fetchUsers, selectUserListStatus } from '@core/store/slices/userSlice';
@@ -27,14 +28,19 @@ interface UserTableActionsProps {
 interface ExportColumn {
   key: keyof Pick<User, 'first_name' | 'email' | 'phone' | 'role' | 'status'>;
   label: TranslationKey;
+  permission: RequestedPermissionKey;
 }
 
 const exportColumns: ExportColumn[] = [
-  { key: 'first_name', label: 'customer.field.firstName' },
-  { key: 'email', label: 'customer.field.email' },
-  { key: 'phone', label: 'customer.field.phone' },
-  { key: 'role', label: 'user.role' },
-  { key: 'status', label: 'customer.field.status' }
+  {
+    key: 'first_name',
+    label: 'customer.field.firstName',
+    permission: 'users.fields.list_name.view'
+  },
+  { key: 'email', label: 'customer.field.email', permission: 'users.fields.list_email.view' },
+  { key: 'phone', label: 'customer.field.phone', permission: 'users.fields.list_phone.view' },
+  { key: 'role', label: 'user.role', permission: 'users.fields.list_role.view' },
+  { key: 'status', label: 'customer.field.status', permission: 'users.fields.list_status.view' }
 ];
 
 function getExportValue(user: User, column: ExportColumn, t: Translate): unknown {
@@ -50,6 +56,7 @@ export function UserTableActions({ table }: UserTableActionsProps) {
   const listStatus = useAppSelector(selectUserListStatus);
   const { locale, t } = useI18n();
   const { can } = useAccess();
+  const allowedExportColumns = exportColumns.filter((column) => can(column.permission));
   const exportFormats = (
     [
       ['csv', 'users.fields.list_button_csv.view'],
@@ -72,10 +79,10 @@ export function UserTableActions({ table }: UserTableActionsProps) {
   return (
     <DataTableActionGroup>
       {can('user_create_edit.create') ? <UserFormSheetTrigger /> : null}
-      {exportFormats.length > 0 ? (
+      {exportFormats.length > 0 && allowedExportColumns.length > 0 ? (
         <DataTableExportButtons<User>
           table={table}
-          columns={exportColumns.map((column) => ({
+          columns={allowedExportColumns.map((column) => ({
             label: t(column.label),
             getValue: (user) => getExportValue(user, column, t)
           }))}

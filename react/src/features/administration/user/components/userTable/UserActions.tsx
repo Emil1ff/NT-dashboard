@@ -47,9 +47,11 @@ export function CellAction({ data }: CellActionProps) {
   const dispatch = useAppDispatch();
   const { t } = useI18n();
   const { can } = useAccess();
+  const canView = can('user_detail.view');
   const canUpdate = can('user_create_edit.update');
   const canDelete = can('users.delete');
-  const showActions = can('users.fields.list_actions.view');
+  const showActions =
+    can('users.fields.list_actions.view') && (canView || canUpdate || canDelete);
   const [detailOpen, setDetailOpen] = useState(false);
   const deleteUserId = useAppSelector(selectDeleteUserId);
   const selectedUser = useAppSelector(selectSelectedUser);
@@ -123,10 +125,12 @@ export function CellAction({ data }: CellActionProps) {
               <DropdownMenuLabel>{t('customer.actions.title')}</DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => setDetailOpen(true)}>
-                <Icons.eye className='mr-2 h-4 w-4' aria-hidden='true' />
-                {t('customer.actions.view')}
-              </DropdownMenuItem>
+              {canView ? (
+                <DropdownMenuItem onClick={() => setDetailOpen(true)}>
+                  <Icons.eye className='mr-2 h-4 w-4' aria-hidden='true' />
+                  {t('customer.actions.view')}
+                </DropdownMenuItem>
+              ) : null}
               {canUpdate ? (
                 <DropdownMenuItem onClick={() => dispatch(openEditUser(data))}>
                   <Icons.edit className='mr-2 h-4 w-4' aria-hidden='true' />

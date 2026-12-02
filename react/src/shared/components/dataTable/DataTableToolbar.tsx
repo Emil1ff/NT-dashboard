@@ -17,11 +17,13 @@ import { useSharedI18n } from '@shared/components/i18n/SharedI18nProvider';
 
 interface DataTableToolbarProps<TData extends RowData> extends React.ComponentProps<'div'> {
   table: ReactTable<DataTableFeatures, TData, unknown>;
+  showViewOptions?: boolean;
 }
 
 export function DataTableToolbar<TData extends RowData>({
   table,
   children,
+  showViewOptions = true,
   className,
   ...props
 }: DataTableToolbarProps<TData>) {
@@ -67,7 +69,7 @@ export function DataTableToolbar<TData extends RowData>({
       </div>
       <div className='flex w-full min-w-0 flex-wrap items-center gap-2 2xl:w-auto 2xl:justify-end'>
         {children}
-        <DataTableViewOptions table={table} align='end' />
+        {showViewOptions ? <DataTableViewOptions table={table} align='end' /> : null}
       </div>
     </div>
   );
