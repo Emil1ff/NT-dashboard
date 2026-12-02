@@ -59,6 +59,7 @@ import {
   IconItalic,
   IconLayoutDashboard,
   IconLayoutKanban,
+  IconList,
   IconLayoutSidebar,
   IconLanguage,
   IconLoader2,
@@ -271,5 +272,6 @@ export const Icons = {
   slash: IconSlash,
   calendar: IconCalendar,
   galleryVerticalEnd: IconStack2,
+  list: IconList,
   moreHorizontal: IconDots
 };

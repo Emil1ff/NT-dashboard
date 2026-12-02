@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import PageContainer from '@core/layout/PageContainer';
+import { usePosBranch } from '@core/layout/PosBranchGate';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
 import {
@@ -69,10 +70,9 @@ function firstTab(capabilities: PermissionCapabilities): PermissionTab {
 }
 
 export function BranchPermissionsPage() {
+  const { selectedBranch } = usePosBranch();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [branches, setBranches] = useState<Array<{ id: number; name: string; code: string }>>([]);
-  const [branchId, setBranchId] = useState<number | null>(null);
   const [capabilities, setCapabilities] = useState<PermissionCapabilities>({
     adminPermissions: false,
     employeePermissions: false,
@@ -85,14 +85,8 @@ export function BranchPermissionsPage() {
     setError(null);
     try {
       const context = await getPermissionContext();
-      setBranches(context.branches);
       setCapabilities(context.capabilities);
       setTab(firstTab(context.capabilities));
-      setBranchId(
-        context.branches.some((branch) => branch.id === context.selectedBranchId)
-          ? context.selectedBranchId
-          : (context.branches[0]?.id ?? null)
-      );
     } catch (reason) {
       setError(errorMessage(reason));
     } finally {
@@ -104,39 +98,14 @@ export function BranchPermissionsPage() {
     void load();
   }, [load]);
 
-  const branchSelector = (
-    <label className='flex items-center gap-2 text-sm font-medium'>
-      <span>Filial</span>
-      <select
-        className={selectClass()}
-        value={branchId ?? ''}
-        disabled={loading || branches.length === 0}
-        onChange={(event) => setBranchId(Number(event.target.value))}
-      >
-        {branches.map((branch) => (
-          <option key={branch.id} value={branch.id}>
-            {branch.name}
-            {branch.code ? ` · ${branch.code}` : ''}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-
   return (
     <PageContainer
       pageTitle='Filial icazələri'
       pageDescription='Admin, rol və istifadəçi icazələrini filial üzrə idarə edin.'
-      pageHeaderAction={branchSelector}
       isLoading={loading}
     >
       {error ? (
         <ErrorState message={error} retry={load} />
-      ) : branchId === null ? (
-        <EmptyState
-          title='Əlçatan filial yoxdur'
-          description='Bu hesab üçün idarə edilə bilən filial tapılmadı.'
-        />
       ) : (
         <Tabs value={tab} onValueChange={(value) => setTab(value as PermissionTab)}>
           <TabsList variant='line' className='mb-4'>
@@ -150,17 +119,17 @@ export function BranchPermissionsPage() {
           </TabsList>
           {capabilities.adminPermissions && (
             <TabsContent value='admin'>
-              <AdminPermissions branchId={branchId} />
+              <AdminPermissions branchId={selectedBranch.id} />
             </TabsContent>
           )}
           {capabilities.employeePermissions && (
             <TabsContent value='employee'>
-              <EmployeePermissions branchId={branchId} />
+              <EmployeePermissions branchId={selectedBranch.id} />
             </TabsContent>
           )}
           {capabilities.audit && (
             <TabsContent value='audit'>
-              <PermissionAudit branchId={branchId} />
+              <PermissionAudit branchId={selectedBranch.id} />
             </TabsContent>
           )}
         </Tabs>
@@ -549,13 +518,20 @@ function ModuleCardGrid({
   retry: () => void | Promise<void>;
   scopeLabel: string;
 }) {
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [viewMode, setViewMode] = useState<'cards' | 'list'>('cards');
   if (error) return <ErrorState message={error} retry={retry} />;
   const activeCount = modules.filter((module) => module.active).length;
   const accessCount = modules.filter((module) => module.hasAccess).length;
+  const visibleModules = modules.filter((module) => {
+    if (statusFilter === 'active') return module.active;
+    if (statusFilter === 'inactive') return !module.active;
+    return true;
+  });
 
   return (
     <div className='space-y-5'>
-      <div className='flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs md:flex-row md:items-center md:justify-between'>
+      <div className='flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs xl:flex-row xl:items-center xl:justify-between'>
         <div className='min-w-0'>
           <div className='flex flex-wrap items-center gap-2'>
             <h2 className='font-semibold'>Modullar</h2>
@@ -564,108 +540,216 @@ function ModuleCardGrid({
             {accessCount > 0 && <Badge>{accessCount} icazəli</Badge>}
           </div>
           <p className='mt-1 text-sm text-muted-foreground'>
-            {scopeLabel} · kartı seçərək icazələri modalda idarə edin
+            {scopeLabel} · modulu seçərək icazələri modalda idarə edin
           </p>
         </div>
-        <div className='relative w-full md:max-w-sm'>
-          <Icons.search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
-          <Input
-            value={search}
-            onChange={(event) => onSearch(event.target.value)}
-            placeholder='Modul adı və ya açarı axtar...'
-            className='h-9 pl-9'
-          />
+        <div className='flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap xl:w-auto xl:justify-end'>
+          <div className='relative min-w-56 flex-1 xl:w-72 xl:flex-none'>
+            <Icons.search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
+            <Input
+              value={search}
+              onChange={(event) => onSearch(event.target.value)}
+              placeholder='Modul adı və ya açarı axtar...'
+              className='h-9 pl-9'
+            />
+          </div>
+          <div className='flex min-w-0 items-center gap-2'>
+            <div className='flex min-w-0 flex-1 items-center rounded-lg border bg-muted/20 p-0.5 sm:flex-none'>
+              {(
+                [
+                  ['all', 'Hamısı'],
+                  ['active', 'Aktiv'],
+                  ['inactive', 'Aktiv deyil']
+                ] as const
+              ).map(([value, label]) => (
+                <Button
+                  key={value}
+                  type='button'
+                  size='sm'
+                  variant={statusFilter === value ? 'secondary' : 'ghost'}
+                  className='h-7 flex-1 px-2 sm:flex-none'
+                  onClick={() => setStatusFilter(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <div className='flex items-center rounded-lg border bg-muted/20 p-0.5'>
+              <Button
+                type='button'
+                size='icon-sm'
+                variant={viewMode === 'cards' ? 'secondary' : 'ghost'}
+                aria-label='Kart görünüşü'
+                aria-pressed={viewMode === 'cards'}
+                onClick={() => setViewMode('cards')}
+              >
+                <Icons.galleryVerticalEnd />
+              </Button>
+              <Button
+                type='button'
+                size='icon-sm'
+                variant={viewMode === 'list' ? 'secondary' : 'ghost'}
+                aria-label='Siyahı görünüşü'
+                aria-pressed={viewMode === 'list'}
+                onClick={() => setViewMode('list')}
+              >
+                <Icons.list />
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
 
       {loading ? (
-        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
-          {Array.from({ length: 9 }, (_, index) => (
-            <Skeleton key={index} className='h-44 w-full rounded-xl' />
+        <div className={cn(viewMode === 'cards' && 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3')}>
+          {Array.from({ length: viewMode === 'cards' ? 9 : 7 }, (_, index) => (
+            <Skeleton
+              key={index}
+              className={cn('w-full rounded-xl', viewMode === 'cards' ? 'h-44' : 'mb-2 h-18')}
+            />
           ))}
         </div>
-      ) : modules.length === 0 ? (
+      ) : visibleModules.length === 0 ? (
         <EmptyState
           title='Modul tapılmadı'
-          description='Axtarış şərtinə uyğun idarə edilə bilən modul yoxdur.'
+          description='Axtarış və filtr şərtlərinə uyğun idarə edilə bilən modul yoxdur.'
         />
-      ) : (
+      ) : viewMode === 'cards' ? (
         <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
-          {modules.map((module) => {
-            const allowed = module.allowedActions ?? 0;
-            const total = module.totalActions ?? 0;
-            const hasProgress = module.allowedActions !== undefined && total > 0;
-            const progress = total > 0 ? Math.round((allowed / total) * 100) : 0;
-            return (
-              <button
-                key={module.id}
-                type='button'
-                aria-label={`${module.name} modulunun icazələrini idarə et`}
-                onClick={() => onSelect(module.id)}
-                className='group/module rounded-xl text-left outline-none transition-[transform] hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transform-none'
-              >
-                <Card className='h-full gap-0 py-0 transition-[border-color,box-shadow,background-color] group-hover/module:border-primary/25 group-hover/module:bg-muted/15 group-hover/module:shadow-md'>
-                  <CardHeader className='border-b py-4'>
-                    <div className='flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15'>
-                      <Icons.lock className='size-5' />
-                    </div>
-                    <CardAction>
-                      <Badge variant={module.active ? 'default' : 'secondary'}>
-                        {module.active ? 'Aktiv' : 'Aktiv deyil'}
-                      </Badge>
-                    </CardAction>
-                  </CardHeader>
-                  <CardContent className='flex flex-1 flex-col gap-4 py-4'>
-                    <div>
-                      <CardTitle className='truncate transition-colors group-hover/module:text-primary'>
-                        {module.name}
-                      </CardTitle>
-                      <CardDescription className='mt-1 truncate'>{module.key}</CardDescription>
-                    </div>
-                    <div className='mt-auto space-y-2'>
-                      {hasProgress ? (
-                        <>
-                          <div className='flex items-center justify-between text-xs text-muted-foreground'>
-                            <span>İcazəli əməliyyatlar</span>
-                            <span className='font-medium tabular-nums text-foreground'>
-                              {allowed}/{total}
-                            </span>
-                          </div>
-                          <div className='h-1.5 overflow-hidden rounded-full bg-muted'>
-                            <div
-                              className='h-full rounded-full bg-primary transition-[width]'
-                              style={{ width: `${progress}%` }}
-                            />
-                          </div>
-                        </>
-                      ) : total > 0 ? (
-                        <p className='text-xs text-muted-foreground'>
-                          {total} idarə edilən əməliyyat
-                          {module.expiresAt
-                            ? ` · ${module.expiresAt.slice(0, 10)} tarixinədək`
-                            : ''}
-                        </p>
-                      ) : (
-                        <p className='text-xs text-muted-foreground'>
-                          {module.expiresAt
-                            ? `Bitmə tarixi: ${module.expiresAt.slice(0, 10)}`
-                            : 'İcazələri idarə etməyə hazırdır'}
-                        </p>
-                      )}
-                      <div className='flex items-center justify-between pt-1 text-sm font-medium'>
-                        <span>İcazələri idarə et</span>
-                        <Icons.arrowRight className='size-4 transition-transform group-hover/module:translate-x-1' />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </button>
-            );
-          })}
+          {visibleModules.map((module) => (
+            <ModuleGridCard key={module.id} module={module} onSelect={onSelect} />
+          ))}
+        </div>
+      ) : (
+        <div className='overflow-hidden rounded-xl border bg-card shadow-xs'>
+          {visibleModules.map((module) => (
+            <ModuleListRow key={module.id} module={module} onSelect={onSelect} />
+          ))}
         </div>
       )}
     </div>
   );
+}
+
+function ModuleGridCard({
+  module,
+  onSelect
+}: {
+  module: BranchPermissionModule;
+  onSelect: (id: number) => void;
+}) {
+  const allowed = module.allowedActions ?? 0;
+  const total = module.totalActions ?? 0;
+  const hasProgress = module.allowedActions !== undefined && total > 0;
+  const progress = total > 0 ? Math.round((allowed / total) * 100) : 0;
+
+  return (
+    <button
+      type='button'
+      aria-label={`${module.name} modulunun icazələrini idarə et`}
+      onClick={() => onSelect(module.id)}
+      className='group/module rounded-xl text-left outline-none transition-[transform] hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transform-none'
+    >
+      <Card className='h-full gap-0 py-0 transition-[border-color,box-shadow,background-color] group-hover/module:border-primary/25 group-hover/module:bg-muted/15 group-hover/module:shadow-md'>
+        <CardHeader className='border-b py-4'>
+          <div className='flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15'>
+            <Icons.lock className='size-5' />
+          </div>
+          <CardAction>
+            <ModuleStatusBadge module={module} />
+          </CardAction>
+        </CardHeader>
+        <CardContent className='flex flex-1 flex-col gap-4 py-4'>
+          <div>
+            <CardTitle className='truncate transition-colors group-hover/module:text-primary'>
+              {module.name}
+            </CardTitle>
+            <CardDescription className='mt-1 truncate'>{module.key}</CardDescription>
+          </div>
+          <div className='mt-auto space-y-2'>
+            {hasProgress ? (
+              <>
+                <div className='flex items-center justify-between text-xs text-muted-foreground'>
+                  <span>İcazəli əməliyyatlar</span>
+                  <span className='font-medium tabular-nums text-foreground'>
+                    {allowed}/{total}
+                  </span>
+                </div>
+                <div className='h-1.5 overflow-hidden rounded-full bg-muted'>
+                  <div
+                    className='h-full rounded-full bg-primary transition-[width]'
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+              </>
+            ) : (
+              <p className='text-xs text-muted-foreground'>{moduleSummary(module)}</p>
+            )}
+            <div className='flex items-center justify-between pt-1 text-sm font-medium'>
+              <span>İcazələri idarə et</span>
+              <Icons.arrowRight className='size-4 transition-transform group-hover/module:translate-x-1' />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </button>
+  );
+}
+
+function ModuleListRow({
+  module,
+  onSelect
+}: {
+  module: BranchPermissionModule;
+  onSelect: (id: number) => void;
+}) {
+  const allowed = module.allowedActions;
+  const total = module.totalActions ?? 0;
+
+  return (
+    <button
+      type='button'
+      onClick={() => onSelect(module.id)}
+      className='group/module grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b px-4 py-3 text-left outline-none transition-colors last:border-b-0 hover:bg-muted/35 focus-visible:bg-muted/50 sm:grid-cols-[auto_minmax(0,1fr)_minmax(10rem,0.7fr)_auto_auto]'
+    >
+      <span className='flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15'>
+        <Icons.lock className='size-4' />
+      </span>
+      <span className='min-w-0'>
+        <span className='block truncate font-medium group-hover/module:text-primary'>
+          {module.name}
+        </span>
+        <span className='block truncate text-xs text-muted-foreground'>{module.key}</span>
+      </span>
+      <span className='hidden min-w-0 text-xs text-muted-foreground sm:block'>
+        {allowed !== undefined && total > 0
+          ? `${allowed}/${total} icazəli əməliyyat`
+          : moduleSummary(module)}
+      </span>
+      <ModuleStatusBadge module={module} />
+      <Icons.arrowRight className='hidden size-4 text-muted-foreground transition-transform group-hover/module:translate-x-1 sm:block' />
+    </button>
+  );
+}
+
+function ModuleStatusBadge({ module }: { module: BranchPermissionModule }) {
+  return (
+    <Badge variant={module.active ? 'default' : 'secondary'}>
+      {module.active ? 'Aktiv' : 'Aktiv deyil'}
+    </Badge>
+  );
+}
+
+function moduleSummary(module: BranchPermissionModule): string {
+  const total = module.totalActions ?? 0;
+  if (total > 0) {
+    return `${total} idarə edilən əməliyyat${
+      module.expiresAt ? ` · ${module.expiresAt.slice(0, 10)} tarixinədək` : ''
+    }`;
+  }
+  return module.expiresAt
+    ? `Bitmə tarixi: ${module.expiresAt.slice(0, 10)}`
+    : 'İcazələri idarə etməyə hazırdır';
 }
 
 function PermissionEditor({

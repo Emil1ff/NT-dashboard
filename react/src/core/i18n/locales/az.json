@@ -1403,6 +1403,7 @@
   "branch.none": "Giriş icazəniz olan filial yoxdur.",
   "branch.retry": "Yenidən yoxla",
   "branch.loading": "Filiallar yüklənir...",
+  "branch.label": "Filial",
   "production.order.form.description": "İstehsal planı, məhsul və icra məlumatlarını daxil edin.",
   "production.order.form.title": "İstehsal sifarişi əlavə et",
   "production.order.remoteIdHelp": "Boş qalarsa POS sorğusu zamanı yaradılacaq.",

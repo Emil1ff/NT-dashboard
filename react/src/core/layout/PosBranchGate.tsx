@@ -1,9 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getAvailableBranches, type PosBranch } from '@services/api/auth/authApi';
 import { getPosBranch, setPosBranch } from '@services/api/pos/posClient';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { Button } from '@shared/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@shared/components/ui/Card';
+
+interface PosBranchContextValue {
+  branches: PosBranch[];
+  selectedBranch: PosBranch;
+  selectBranch: (branchId: number) => void;
+}
+
+const PosBranchContext = createContext<PosBranchContextValue | null>(null);
 
 export function PosBranchGate({ children }: { children: ReactNode }) {
   const { t } = useI18n();
@@ -38,8 +46,27 @@ export function PosBranchGate({ children }: { children: ReactNode }) {
     };
   }, [retry]);
 
-  if (branches && selected && branches.some((item) => String(item.id) === selected))
-    return children;
+  const selectedBranch = branches?.find((item) => String(item.id) === selected);
+  const context = useMemo<PosBranchContextValue | null>(
+    () =>
+      branches && selectedBranch
+        ? {
+            branches,
+            selectedBranch,
+            selectBranch: (branchId) => {
+              if (branchId === selectedBranch.id) return;
+              setPosBranch(branchId);
+              setSelected(String(branchId));
+              window.location.reload();
+            }
+          }
+        : null,
+    [branches, selectedBranch]
+  );
+
+  if (context) {
+    return <PosBranchContext.Provider value={context}>{children}</PosBranchContext.Provider>;
+  }
 
   return (
     <div className='flex min-h-svh items-center justify-center bg-background p-6'>
@@ -78,4 +105,10 @@ export function PosBranchGate({ children }: { children: ReactNode }) {
       </Card>
     </div>
   );
+}
+
+export function usePosBranch(): PosBranchContextValue {
+  const context = useContext(PosBranchContext);
+  if (!context) throw new Error('usePosBranch must be used inside PosBranchGate');
+  return context;
 }

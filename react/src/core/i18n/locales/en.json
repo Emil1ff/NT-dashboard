@@ -1403,6 +1403,7 @@
   "branch.none": "You do not have access to an active branch.",
   "branch.retry": "Try again",
   "branch.loading": "Loading branches...",
+  "branch.label": "Branch",
   "production.order.form.description": "Enter the production plan, product and execution details.",
   "production.order.form.title": "Add production order",
   "production.order.remoteIdHelp": "It will be created by the POS request when left blank.",

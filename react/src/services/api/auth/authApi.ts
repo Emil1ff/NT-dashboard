@@ -10,12 +10,13 @@ import { id, rows, text } from '@services/api/pos/posPayload';
 export interface PosBranch {
   id: number;
   name: string;
+  code: string;
 }
 
 export async function getAvailableBranches(attempt = 0): Promise<PosBranch[]> {
   return rows(
     await posRequest<unknown>('api/v100/admin/available-branches', { query: { attempt } })
-  ).map((item) => ({ id: id(item.id), name: text(item.name) }));
+  ).map((item) => ({ id: id(item.id), name: text(item.name), code: text(item.code) }));
 }
 
 export async function login(payload: LoginPayload): Promise<AuthResponse> {

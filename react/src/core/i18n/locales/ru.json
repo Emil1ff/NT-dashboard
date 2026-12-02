@@ -1403,6 +1403,7 @@
   "branch.none": "У вас нет доступа к активному филиалу.",
   "branch.retry": "Повторить",
   "branch.loading": "Загрузка филиалов...",
+  "branch.label": "Филиал",
   "production.order.form.description": "Укажите план производства, товар и сведения об исполнении.",
   "production.order.form.title": "Добавить производственный заказ",
   "production.order.remoteIdHelp": "Если оставить пустым, будет создано запросом POS.",
