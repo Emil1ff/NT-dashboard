@@ -3,6 +3,7 @@ export const navigationAccessByPath = {
   '/dashboard/management': 'administration',
   '/dashboard/users': 'users',
   '/dashboard/management/roles': 'roles',
+  '/dashboard/management/permissions': 'permission.branches',
   '/dashboard/management/stores': 'stores',
   '/dashboard/management/sales-representatives': 'sale_representatives',
   '/dashboard/customers': 'customers',

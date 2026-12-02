@@ -23,6 +23,7 @@ export const navGroups = [
         items: [
           { title: 'İstifadəçilər', url: '/dashboard/users' },
           { title: 'Rollar', url: '/dashboard/management/roles' },
+          { title: 'Filial icazələri', url: '/dashboard/management/permissions' },
           { title: 'Mağaza', url: '/dashboard/management/stores' },
           {
             title: 'Satış nümayəndələri',

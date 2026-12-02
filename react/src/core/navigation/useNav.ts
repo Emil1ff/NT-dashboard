@@ -22,14 +22,18 @@ function filterItems(
 ): NavItem[] {
   return items.flatMap<NavItem>((item) => {
     const children: NavItem[] = item.items ? filterItems(item.items, canNavigate) : [];
+    const isStructuralGroup = item.url === '#';
     const key = navigationKeyForPath(item.url);
-    const allowed = key ? canNavigate(key) : item.url === '#';
+    const allowed = key ? canNavigate(key) : false;
 
+    // A structural group has no destination of its own. Keeping it after every
+    // child was filtered leaves a dead, clickable-looking sidebar row.
+    if (isStructuralGroup && children.length === 0) return [];
     if (!allowed && children.length === 0) return [];
     return [
       {
         ...item,
-        url: !allowed && item.url !== '#' ? (children[0]?.url ?? item.url) : item.url,
+        url: !allowed && !isStructuralGroup ? (children[0]?.url ?? item.url) : item.url,
         items: children
       }
     ];

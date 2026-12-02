@@ -54,23 +54,21 @@ const metricPresentation: Record<OverviewMetricId, MetricPresentation> = {
   receivables: { label: 'overview.metric.receivables', icon: 'trendingUp' }
 };
 
-const primaryMetrics: Array<{ id: OverviewMetricId; href: string }> = [
-  { id: 'salesAmount', href: '/dashboard/accounting/sales' },
-  { id: 'purchaseAmount', href: '/dashboard/purchases/list' },
-  { id: 'totalIncome', href: '/dashboard/reports/profit-loss' },
-  { id: 'receivables', href: '/dashboard/accounting/receivables' }
+const primaryMetrics: OverviewMetricId[] = [
+  'salesAmount',
+  'purchaseAmount',
+  'totalIncome',
+  'receivables'
 ];
 
 const metricGroups: Array<{
   title: TranslationKey;
   description: TranslationKey;
-  href: string;
   metrics: OverviewMetricId[];
 }> = [
   {
     title: 'overview.group.inventory',
     description: 'overview.group.inventoryDescription',
-    href: '/dashboard/product',
     metrics: [
       'totalProducts',
       'totalWarehouses',
@@ -83,7 +81,6 @@ const metricGroups: Array<{
   {
     title: 'overview.group.partners',
     description: 'overview.group.partnersDescription',
-    href: '/dashboard/customers',
     metrics: [
       'totalCustomers',
       'totalSuppliers',
@@ -96,7 +93,6 @@ const metricGroups: Array<{
   {
     title: 'overview.group.operations',
     description: 'overview.group.operationsDescription',
-    href: '/dashboard/accounting/sales',
     metrics: [
       'totalSales',
       'totalPurchases',
@@ -118,6 +114,16 @@ export function OverviewStats({ metrics }: OverviewStatsProps) {
     () => new Map(metrics.map((metric) => [metric.id, metric])),
     [metrics]
   );
+  const visibleGroups = useMemo(
+    () =>
+      metricGroups
+        .map((group) => ({
+          ...group,
+          metrics: group.metrics.filter((metricId) => metricsById.has(metricId))
+        }))
+        .filter((group) => group.metrics.length > 0),
+    [metricsById]
+  );
 
   function getValue(metric: OverviewMetric): string {
     return metric.format === 'currency'
@@ -128,64 +134,70 @@ export function OverviewStats({ metrics }: OverviewStatsProps) {
   return (
     <div className='flex flex-col gap-4'>
       <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'>
-        {primaryMetrics.map(({ id: metricId, href }, index) => {
+        {primaryMetrics.map((metricId, index) => {
           const metric = metricsById.get(metricId);
           if (!metric) return null;
 
           const presentation = metricPresentation[metricId];
           const Icon = Icons[presentation.icon];
 
-          return (
+          const card = (
+            <Card className='h-full min-w-0 will-change-[translate] transition-[translate,box-shadow,background-color,border-color] duration-300 ease-out group-hover/stat:-translate-y-1 group-hover/stat:border-primary/25 group-hover/stat:bg-muted/20 group-hover/stat:shadow-lg group-hover/stat:ring-primary/25 motion-reduce:translate-none motion-reduce:transition-none'>
+              <CardHeader>
+                <CardDescription>{t(presentation.label)}</CardDescription>
+                <CardTitle className='truncate text-2xl font-semibold tabular-nums transition-colors duration-300 ease-out group-hover/stat:text-primary motion-reduce:transition-none'>
+                  {getValue(metric)}
+                </CardTitle>
+                <CardAction>
+                  <Badge
+                    variant='secondary'
+                    className='size-9 p-0 transition-[scale,rotate] duration-300 ease-out group-hover/stat:-rotate-6 group-hover/stat:scale-110 motion-reduce:scale-100 motion-reduce:rotate-0 motion-reduce:transition-none'
+                  >
+                    <Icon aria-hidden='true' />
+                  </Badge>
+                </CardAction>
+              </CardHeader>
+            </Card>
+          );
+          const className =
+            'group/stat block rounded-xl outline-none transition-[scale] duration-300 ease-out motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500 motion-reduce:scale-100 motion-reduce:transition-none';
+          const style = { animationDelay: `${index * 70}ms`, animationFillMode: 'both' as const };
+          return metric.href ? (
             <Link
               key={metricId}
-              href={href}
+              href={metric.href}
               aria-label={t(presentation.label)}
-              className='group/stat block cursor-pointer rounded-xl outline-none transition-[scale] duration-300 ease-out active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500 motion-reduce:scale-100 motion-reduce:transition-none'
-              style={{ animationDelay: `${index * 70}ms`, animationFillMode: 'both' }}
+              className={`${className} cursor-pointer active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50`}
+              style={style}
             >
-              <Card className='h-full min-w-0 will-change-[translate] transition-[translate,box-shadow,background-color,border-color] duration-300 ease-out group-hover/stat:-translate-y-1 group-hover/stat:border-primary/25 group-hover/stat:bg-muted/20 group-hover/stat:shadow-lg group-hover/stat:ring-primary/25 motion-reduce:translate-none motion-reduce:transition-none'>
-                <CardHeader>
-                  <CardDescription>{t(presentation.label)}</CardDescription>
-                  <CardTitle className='truncate text-2xl font-semibold tabular-nums transition-colors duration-300 ease-out group-hover/stat:text-primary motion-reduce:transition-none'>
-                    {getValue(metric)}
-                  </CardTitle>
-                  <CardAction>
-                    <Badge
-                      variant='secondary'
-                      className='size-9 p-0 transition-[scale,rotate] duration-300 ease-out group-hover/stat:-rotate-6 group-hover/stat:scale-110 motion-reduce:scale-100 motion-reduce:rotate-0 motion-reduce:transition-none'
-                    >
-                      <Icon aria-hidden='true' />
-                    </Badge>
-                  </CardAction>
-                </CardHeader>
-              </Card>
+              {card}
             </Link>
+          ) : (
+            <div key={metricId} className={className} style={style}>
+              {card}
+            </div>
           );
         })}
       </div>
 
       <div className='grid grid-cols-1 gap-4 lg:grid-cols-3'>
-        {metricGroups.map((group, index) => (
-          <Link
-            key={group.title}
-            href={group.href}
-            aria-label={t(group.title)}
-            className='group/stat block cursor-pointer rounded-xl outline-none transition-[scale] duration-300 ease-out active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500 motion-reduce:scale-100 motion-reduce:transition-none'
-            style={{
-              animationDelay: `${(primaryMetrics.length + index) * 70}ms`,
-              animationFillMode: 'both'
-            }}
-          >
+        {visibleGroups.map((group, index) => {
+          const href = group.metrics
+            .map((metricId) => metricsById.get(metricId)?.href)
+            .find(Boolean);
+          const card = (
             <Card className='h-full will-change-[translate] transition-[translate,box-shadow,background-color,border-color] duration-300 ease-out group-hover/stat:-translate-y-1 group-hover/stat:border-primary/25 group-hover/stat:bg-muted/20 group-hover/stat:shadow-lg group-hover/stat:ring-primary/25 motion-reduce:translate-none motion-reduce:transition-none'>
               <CardHeader>
                 <CardTitle>{t(group.title)}</CardTitle>
                 <CardDescription>{t(group.description)}</CardDescription>
-                <CardAction>
-                  <Icons.arrowRight
-                    aria-hidden='true'
-                    className='text-muted-foreground transition-[translate,color] duration-300 ease-out group-hover/stat:translate-x-1.5 group-hover/stat:text-primary motion-reduce:translate-none motion-reduce:transition-none'
-                  />
-                </CardAction>
+                {href && (
+                  <CardAction>
+                    <Icons.arrowRight
+                      aria-hidden='true'
+                      className='text-muted-foreground transition-[translate,color] duration-300 ease-out group-hover/stat:translate-x-1.5 group-hover/stat:text-primary motion-reduce:translate-none motion-reduce:transition-none'
+                    />
+                  </CardAction>
+                )}
               </CardHeader>
               <CardContent>
                 <ItemGroup className='gap-1'>
@@ -227,8 +239,29 @@ export function OverviewStats({ metrics }: OverviewStatsProps) {
                 </ItemGroup>
               </CardContent>
             </Card>
-          </Link>
-        ))}
+          );
+          const className =
+            'group/stat block rounded-xl outline-none transition-[scale] duration-300 ease-out motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500 motion-reduce:scale-100 motion-reduce:transition-none';
+          const style = {
+            animationDelay: `${(primaryMetrics.length + index) * 70}ms`,
+            animationFillMode: 'both' as const
+          };
+          return href ? (
+            <Link
+              key={group.title}
+              href={href}
+              aria-label={t(group.title)}
+              className={`${className} cursor-pointer active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50`}
+              style={style}
+            >
+              {card}
+            </Link>
+          ) : (
+            <div key={group.title} className={className} style={style}>
+              {card}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

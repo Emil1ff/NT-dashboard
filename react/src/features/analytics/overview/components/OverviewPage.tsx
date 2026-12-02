@@ -21,32 +21,44 @@ export function Overview() {
     <PageContainer pageTitle={t('overview.title')}>
       <div className='flex flex-col gap-6'>
         <OverviewStats metrics={data.metrics} />
-        <div
-          className='grid grid-cols-1 gap-4 xl:grid-cols-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500'
-          style={{ animationDelay: '490ms', animationFillMode: 'both' }}
-        >
-          <div className='xl:col-span-2'>
-            <SalesTrendChart data={data.monthlySales} />
+        {(data.sections.salesChart || data.sections.salesChannel) && (
+          <div
+            className='grid grid-cols-1 gap-4 xl:grid-cols-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500'
+            style={{ animationDelay: '490ms', animationFillMode: 'both' }}
+          >
+            {data.sections.salesChart && (
+              <div className={data.sections.salesChannel ? 'xl:col-span-2' : 'xl:col-span-3'}>
+                <SalesTrendChart data={data.monthlySales} />
+              </div>
+            )}
+            {data.sections.salesChannel && <SalesChannelChart data={data.salesByChannel} />}
           </div>
-          <SalesChannelChart data={data.salesByChannel} />
-        </div>
-        <div
-          className='grid grid-cols-1 gap-4 xl:grid-cols-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500'
-          style={{ animationDelay: '560ms', animationFillMode: 'both' }}
-        >
-          <div className='xl:col-span-3'>
-            <FinancialMetricsChart metrics={data.metrics} />
+        )}
+        {(data.sections.financialMetrics || data.sections.inventoryAlerts) && (
+          <div
+            className='grid grid-cols-1 gap-4 xl:grid-cols-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500'
+            style={{ animationDelay: '560ms', animationFillMode: 'both' }}
+          >
+            {data.sections.financialMetrics && (
+              <div className={data.sections.inventoryAlerts ? 'xl:col-span-3' : 'xl:col-span-5'}>
+                <FinancialMetricsChart metrics={data.metrics} />
+              </div>
+            )}
+            {data.sections.inventoryAlerts && (
+              <div className={data.sections.financialMetrics ? 'xl:col-span-2' : 'xl:col-span-5'}>
+                <InventoryAlertsChart metrics={data.metrics} />
+              </div>
+            )}
           </div>
-          <div className='xl:col-span-2'>
-            <InventoryAlertsChart metrics={data.metrics} />
+        )}
+        {data.sections.topProducts && (
+          <div
+            className='motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500'
+            style={{ animationDelay: '630ms', animationFillMode: 'both' }}
+          >
+            <TopProductsTable products={data.topProducts} />
           </div>
-        </div>
-        <div
-          className='motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500'
-          style={{ animationDelay: '630ms', animationFillMode: 'both' }}
-        >
-          <TopProductsTable products={data.topProducts} />
-        </div>
+        )}
       </div>
     </PageContainer>
   );

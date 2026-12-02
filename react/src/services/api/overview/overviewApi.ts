@@ -32,22 +32,44 @@ async function optionalDashboard(path: string): Promise<unknown> {
 }
 
 export async function getOverview(): Promise<OverviewData> {
-  const [summaryData, chartData, topData] = await Promise.all([
-    posRequest<unknown>('api/v100/admin/home-page'),
-    optionalDashboard('api/v100/admin/sale-chart-data'),
-    optionalDashboard('api/v100/admin/top-product')
-  ]);
+  const summaryData = await posRequest<unknown>('api/v100/admin/home-page');
   const summary = record(summaryData);
+  const projection = record(summary.overview);
+  const serverSections = record(projection.sections);
+  const hasServerProjection = Array.isArray(projection.metrics);
+  const projectedMetrics = rows(projection.metrics)
+    .map((item) => {
+      const metricId = text(item.id) as import('./overviewTypes').OverviewMetricId;
+      if (!metricFields.some(([known]) => known === metricId)) return null;
+      return {
+        id: metricId,
+        value: number(item.value),
+        format: item.format === 'currency' ? ('currency' as const) : ('number' as const),
+        href: text(item.href) || undefined
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+  const metrics = hasServerProjection
+    ? projectedMetrics
+    : metricFields
+        .filter(([, key]) => summary[key] !== undefined)
+        .map(([id, key, format]) => ({ id, value: number(summary[key]), format }));
+  const salesChart = hasServerProjection ? serverSections.sales_chart === true : true;
+  const topProducts = hasServerProjection ? serverSections.top_products === true : true;
+  const [chartData, topData] = await Promise.all([
+    salesChart ? optionalDashboard('api/v100/admin/sale-chart-data') : Promise.resolve({}),
+    topProducts
+      ? optionalDashboard(
+          serverSections.top_products_all_time === true
+            ? 'api/v100/admin/top-product?period=all-time'
+            : 'api/v100/admin/top-product'
+        )
+      : Promise.resolve({})
+  ]);
   const chart = record(chartData);
   const sales = Array.isArray(chart.graph_data) ? chart.graph_data : [];
   return {
-    metrics: metricFields
-      .filter(([, key]) => summary[key] !== undefined)
-      .map(([id, key, format]) => ({
-        id,
-        value: number(summary[key]),
-        format
-      })),
+    metrics,
     monthlySales: Array.from({ length: 12 }, (_, index) => ({
       month: index + 1,
       sales: number(sales[index]),
@@ -63,6 +85,21 @@ export async function getOverview(): Promise<OverviewData> {
       purchasePrice: number(item.purchase_price ?? item.price),
       salePrice: number(item.sale_price ?? item.customer_buying_price ?? item.price)
     })),
+    sections: {
+      salesChart,
+      salesChannel: false,
+      financialMetrics: metrics.some((metric) =>
+        ['salesAmount', 'purchaseAmount', 'expenseAmount', 'totalIncome', 'receivables'].includes(
+          metric.id
+        )
+      ),
+      inventoryAlerts: metrics.some((metric) =>
+        ['totalProducts', 'totalWarehouses', 'expiredProducts', 'outOfStock', 'lowStock'].includes(
+          metric.id
+        )
+      ),
+      topProducts
+    },
     generatedAt: new Date().toISOString()
   };
 }

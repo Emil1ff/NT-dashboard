@@ -1,0 +1,251 @@
+import { apiGet, apiPut } from '@services/api/core/apiClient';
+import { id, number, record, rows, text, type PosRecord } from '@services/api/pos/posPayload';
+import type {
+  AdminPermissionDetail,
+  BranchPermissionModule,
+  EmployeePermissionDetail,
+  EmployeePermissionOverview,
+  PermissionAuditPage,
+  PermissionContext,
+  PermissionDecision,
+  PermissionItem,
+  PermissionItems,
+  PermissionTarget
+} from './branchPermissionTypes';
+
+const root = 'api/v100/admin';
+
+function boolean(value: unknown): boolean {
+  return value === true || value === 1 || value === '1';
+}
+
+function decision(value: unknown): PermissionDecision {
+  return value === 'allow' || value === 'deny' ? value : 'inherit';
+}
+
+function permissionItem(item: PosRecord, option: boolean): PermissionItem {
+  return {
+    id: id(item.id),
+    actionId: option ? id(item.action_id) : undefined,
+    label: text(item.label),
+    decision: decision(item.decision ?? item.choice),
+    allowed: boolean(item.allowed),
+    selectable:
+      item.selectable === undefined ? boolean(item.maximum_open ?? true) : boolean(item.selectable),
+    maximumOpen: item.maximum_open === undefined ? undefined : boolean(item.maximum_open),
+    inheritedOpen: item.inherited_open === undefined ? undefined : boolean(item.inherited_open),
+    reason: item.reason === null || item.reason === undefined ? null : text(item.reason),
+    preview: item.preview === null || item.preview === undefined ? null : text(item.preview)
+  };
+}
+
+function permissionItems(value: unknown): PermissionItems {
+  const container = record(value);
+  return {
+    actions: Object.values(record(container.actions)).map((item) =>
+      permissionItem(record(item), false)
+    ),
+    options: Object.values(record(container.options)).map((item) =>
+      permissionItem(record(item), true)
+    )
+  };
+}
+
+function moduleRecord(item: PosRecord): BranchPermissionModule {
+  return {
+    id: id(item.id),
+    key: text(item.key),
+    name: text(item.name ?? item.label ?? item.display_name),
+    systemActive: item.system_active === undefined ? true : boolean(item.system_active),
+    active:
+      item.is_active === undefined
+        ? text(item.status).toLocaleLowerCase() === 'aktiv'
+        : boolean(item.is_active),
+    expiresAt: item.expires_at ? text(item.expires_at) : null,
+    status: item.status === undefined ? undefined : text(item.status),
+    allowedActions: item.allowed_actions === undefined ? undefined : number(item.allowed_actions),
+    totalActions: item.total_actions === undefined ? undefined : number(item.total_actions),
+    hasAccess: item.has_access === undefined ? undefined : boolean(item.has_access)
+  };
+}
+
+export async function getPermissionContext(): Promise<PermissionContext> {
+  const payload = record(await apiGet<unknown>(`${root}/permission-management/context`));
+  const capabilities = record(payload.capabilities);
+  return {
+    branches: rows(payload.branches).map((branch) => ({
+      id: id(branch.id),
+      name: text(branch.name),
+      code: text(branch.code)
+    })),
+    capabilities: {
+      adminPermissions: boolean(capabilities.admin_permissions),
+      employeePermissions: boolean(capabilities.employee_permissions),
+      audit: boolean(capabilities.audit)
+    },
+    selectedBranchId: id(payload.selected_branch_id) || null
+  };
+}
+
+export async function getBranchPermissionModules(
+  branchId: number
+): Promise<{ modules: BranchPermissionModule[]; revision: number }> {
+  const payload = record(
+    await apiGet<unknown>(`${root}/branches/${branchId}/modules`, { preserveEnvelope: true })
+  );
+  return { modules: rows(payload.data).map(moduleRecord), revision: number(payload.revision) };
+}
+
+export async function updateBranchPermissionModule(
+  branchId: number,
+  moduleId: number,
+  body: { active: boolean; revision: number; reason?: string; expiresAt?: string | null }
+): Promise<number> {
+  const payload = record(
+    await apiPut<unknown>(`${root}/branches/${branchId}/modules/${moduleId}`, {
+      is_active: body.active,
+      revision: body.revision,
+      reason: body.reason,
+      expires_at: body.expiresAt
+    })
+  );
+  return number(payload.revision, body.revision);
+}
+
+export async function getAdminPermissionDetail(
+  branchId: number,
+  moduleId: number
+): Promise<AdminPermissionDetail> {
+  const payload = record(
+    await apiGet<unknown>(`${root}/branches/${branchId}/admin-permissions/${moduleId}`)
+  );
+  const module = record(payload.module);
+  return {
+    storeId: id(payload.store_id),
+    module: { id: id(module.id), key: text(module.key), name: text(module.label ?? module.name) },
+    active: boolean(payload.is_active),
+    mode: text(payload.mode),
+    revision: number(payload.revision),
+    items: permissionItems(payload.items)
+  };
+}
+
+export async function updateAdminPermissionDetail(
+  branchId: number,
+  moduleId: number,
+  body: { active: boolean; revision: number; changes: PermissionChanges; reason?: string }
+): Promise<number> {
+  const payload = record(
+    await apiPut<unknown>(`${root}/branches/${branchId}/admin-permissions/${moduleId}`, {
+      is_active: body.active,
+      revision: body.revision,
+      changes: body.changes,
+      reason: body.reason
+    })
+  );
+  return number(payload.revision, body.revision);
+}
+
+export async function getEmployeePermissionOverview(
+  branchId: number,
+  kind: 'role' | 'user',
+  targetId?: number
+): Promise<EmployeePermissionOverview> {
+  const payload = record(
+    await apiGet<unknown>(`${root}/branches/${branchId}/employee-permissions/${kind}`, {
+      query: { target: targetId }
+    })
+  );
+  return {
+    storeId: id(payload.store_id),
+    kind,
+    targetId: id(payload.target_id) || null,
+    mode: text(payload.mode),
+    installed: boolean(payload.installed),
+    revision: number(payload.revision),
+    targets: rows(payload.targets).map((target): PermissionTarget => ({
+      id: id(target.id),
+      name: text(target.name),
+      status: target.status === null || target.status === undefined ? null : number(target.status),
+      roles: Array.isArray(target.roles) ? target.roles.map((role) => text(role)) : []
+    })),
+    modules: rows(payload.modules).map(moduleRecord)
+  };
+}
+
+export async function getEmployeePermissionDetail(
+  branchId: number,
+  kind: 'role' | 'user',
+  targetId: number,
+  moduleId: number
+): Promise<EmployeePermissionDetail> {
+  const payload = record(
+    await apiGet<unknown>(
+      `${root}/branches/${branchId}/employee-permissions/${kind}/${targetId}/${moduleId}`
+    )
+  );
+  const module = record(payload.module);
+  return {
+    storeId: id(payload.store_id),
+    kind,
+    targetId: id(payload.target_id),
+    module: {
+      id: id(module.id),
+      key: text(module.key),
+      name: text(module.display_name ?? module.name ?? module.label)
+    },
+    mode: text(payload.mode),
+    installed: boolean(payload.installed),
+    revision: number(payload.revision),
+    items: permissionItems(payload.items)
+  };
+}
+
+export interface PermissionChanges {
+  actions: Record<string, PermissionDecision>;
+  options: Record<string, PermissionDecision>;
+}
+
+export async function updateEmployeePermissionDetail(
+  branchId: number,
+  kind: 'role' | 'user',
+  targetId: number,
+  moduleId: number,
+  revision: number,
+  changes: PermissionChanges
+): Promise<number> {
+  const payload = record(
+    await apiPut<unknown>(
+      `${root}/branches/${branchId}/employee-permissions/${kind}/${targetId}/${moduleId}`,
+      { revision, changes }
+    )
+  );
+  return number(payload.revision, revision);
+}
+
+export async function getPermissionAudit(
+  branchId: number,
+  options: { page?: number; search?: string } = {}
+): Promise<PermissionAuditPage> {
+  const payload = record(
+    await apiGet<unknown>(`${root}/branches/${branchId}/permission-audit`, {
+      query: { page: options.page, search: options.search }
+    })
+  );
+  const meta = record(payload.meta);
+  return {
+    rows: rows(payload.data).map((item) => ({
+      id: id(item.id),
+      action: text(item.action),
+      status: text(item.status),
+      summary: text(item.summary),
+      actor: text(item.actor),
+      targetType: text(item.target_type),
+      targetId: id(item.target_id) || null,
+      createdAt: item.created_at ? text(item.created_at) : null
+    })),
+    page: number(meta.current_page, 1),
+    lastPage: number(meta.last_page, 1),
+    total: number(meta.total)
+  };
+}

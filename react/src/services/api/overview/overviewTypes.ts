@@ -26,6 +26,7 @@ export interface OverviewMetric {
   id: OverviewMetricId;
   value: number;
   format: 'number' | 'currency';
+  href?: string;
 }
 
 export interface MonthlySalesPoint {
@@ -54,5 +55,12 @@ export interface OverviewData {
   monthlySales: MonthlySalesPoint[];
   salesByChannel: SalesChannelPoint[];
   topProducts: TopProduct[];
+  sections: {
+    salesChart: boolean;
+    salesChannel: boolean;
+    financialMetrics: boolean;
+    inventoryAlerts: boolean;
+    topProducts: boolean;
+  };
   generatedAt: string;
 }
