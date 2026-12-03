@@ -83,6 +83,7 @@ export const navigationAccessKeys = Array.from(
 ) as NavigationAccessKey[];
 
 export const requestedPermissionKeys = [
+  'dashboard.view',
   'roles.delete',
   'role_create_edit.create',
   'role_create_edit.update',
