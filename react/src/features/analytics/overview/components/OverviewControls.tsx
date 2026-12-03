@@ -18,6 +18,7 @@ import { Input } from '@shared/components/ui/Input';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue
@@ -145,10 +146,12 @@ export function OverviewControls({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent align='start'>
-                  <SelectItem value='today'>{t('overview.period.today')}</SelectItem>
-                  <SelectItem value='month'>{t('overview.period.month')}</SelectItem>
-                  <SelectItem value='custom'>{t('overview.period.custom')}</SelectItem>
-                  <SelectItem value='all'>{t('overview.period.all')}</SelectItem>
+                  <SelectGroup>
+                    <SelectItem value='today'>{t('overview.period.today')}</SelectItem>
+                    <SelectItem value='month'>{t('overview.period.month')}</SelectItem>
+                    <SelectItem value='custom'>{t('overview.period.custom')}</SelectItem>
+                    <SelectItem value='all'>{t('overview.period.all')}</SelectItem>
+                  </SelectGroup>
                 </SelectContent>
               </Select>
               {period === 'custom' && (
@@ -273,9 +276,11 @@ export function OverviewControls({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value='top'>{t('overview.cards.top')}</SelectItem>
-                      <SelectItem value='panel'>{t('overview.cards.panel')}</SelectItem>
-                      <SelectItem value='other'>{t('overview.cards.other')}</SelectItem>
+                      <SelectGroup>
+                        <SelectItem value='top'>{t('overview.cards.top')}</SelectItem>
+                        <SelectItem value='panel'>{t('overview.cards.panel')}</SelectItem>
+                        <SelectItem value='other'>{t('overview.cards.other')}</SelectItem>
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 </div>
