@@ -5,6 +5,7 @@ const apiKey = (import.meta.env.VITE_POS_API_KEY as string | undefined) ?? '';
 const tokenKey = 'pos_access_token';
 const branchKey = 'pos_branch_id';
 const defaultBranchId = import.meta.env.VITE_POS_BRANCH_ID as string | undefined;
+const pendingJsonGets = new Map<string, Promise<unknown>>();
 
 export function isPosConfigured(): boolean {
   return baseUrl.length > 0 && apiKey.length > 0;
@@ -75,28 +76,51 @@ export async function posRequest<T>(
   if (options.body && !(options.body instanceof FormData))
     headers.set('Content-Type', 'application/json');
   const { query: _query, preserveEnvelope, ...requestOptions } = options;
-  const response = await fetch(url, { ...requestOptions, headers });
-  const responseBody = await response.text();
-  let envelope: PosEnvelope<T>;
+  const execute = async (): Promise<T> => {
+    const response = await fetch(url, { ...requestOptions, headers });
+    const responseBody = await response.text();
+    let envelope: PosEnvelope<T>;
+    try {
+      envelope = responseBody ? (JSON.parse(responseBody) as PosEnvelope<T>) : {};
+    } catch {
+      throw new PosApiError(
+        response.ok
+          ? 'POS API returned an invalid JSON response'
+          : `POS API error ${response.status}`,
+        response.status
+      );
+    }
+    if (!response.ok || envelope.status === false || envelope.success === false) {
+      const validation = envelope.errors ?? recordErrors(envelope.data) ?? undefined;
+      const firstError = validation && Object.values(validation)[0]?.[0];
+      throw new PosApiError(
+        firstError ?? envelope.message ?? `POS API error ${response.status}`,
+        response.status
+      );
+    }
+    return (preserveEnvelope ? envelope : (envelope.data ?? envelope)) as T;
+  };
+
+  const method = (requestOptions.method ?? 'GET').toUpperCase();
+  if (method !== 'GET' || requestOptions.body || requestOptions.signal) return execute();
+
+  const requestKey = [
+    url.toString(),
+    token ?? '',
+    branch ?? '',
+    preserveEnvelope ? 'envelope' : 'data',
+    [...headers.entries()].toSorted(([left], [right]) => left.localeCompare(right))
+  ].join('|');
+  const pending = pendingJsonGets.get(requestKey) as Promise<T> | undefined;
+  if (pending) return pending;
+
+  const request = execute();
+  pendingJsonGets.set(requestKey, request);
   try {
-    envelope = responseBody ? (JSON.parse(responseBody) as PosEnvelope<T>) : {};
-  } catch {
-    throw new PosApiError(
-      response.ok
-        ? 'POS API returned an invalid JSON response'
-        : `POS API error ${response.status}`,
-      response.status
-    );
+    return await request;
+  } finally {
+    if (pendingJsonGets.get(requestKey) === request) pendingJsonGets.delete(requestKey);
   }
-  if (!response.ok || envelope.status === false || envelope.success === false) {
-    const validation = envelope.errors ?? recordErrors(envelope.data) ?? undefined;
-    const firstError = validation && Object.values(validation)[0]?.[0];
-    throw new PosApiError(
-      firstError ?? envelope.message ?? `POS API error ${response.status}`,
-      response.status
-    );
-  }
-  return (preserveEnvelope ? envelope : (envelope.data ?? envelope)) as T;
 }
 
 /** Authorized POS request for HTML, files, and other non-JSON responses. */

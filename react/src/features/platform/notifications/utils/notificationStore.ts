@@ -64,6 +64,7 @@ export const useNotificationStore = create<NotificationState>()((set, get) => ({
   error: '',
 
   loadNotifications: () => {
+    if (get().loading) return;
     set({ loading: true, error: '' });
     void getNotifications()
       .then((items) =>

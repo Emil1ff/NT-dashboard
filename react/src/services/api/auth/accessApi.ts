@@ -15,9 +15,23 @@ export interface SessionAccess {
   permissions: Record<RequestedPermissionKey, boolean>;
 }
 
+let pendingSessionAccess: Promise<SessionAccess> | null = null;
+
 export function getSessionAccess(): Promise<SessionAccess> {
-  return apiPost<SessionAccess>('api/v100/admin/session/access', {
+  if (pendingSessionAccess) return pendingSessionAccess;
+
+  const request = apiPost<SessionAccess>('api/v100/admin/session/access', {
     navigation: navigationAccessKeys,
     permissions: requestedPermissionKeys
   });
+  pendingSessionAccess = request;
+  void request.then(
+    () => {
+      if (pendingSessionAccess === request) pendingSessionAccess = null;
+    },
+    () => {
+      if (pendingSessionAccess === request) pendingSessionAccess = null;
+    }
+  );
+  return request;
 }
