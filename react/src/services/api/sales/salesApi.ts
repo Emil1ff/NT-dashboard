@@ -1,4 +1,10 @@
-import type { SaleInput, SaleOptions, SaleRecord, SalesResponse } from './salesTypes';
+import type {
+  SaleCreateResult,
+  SaleInput,
+  SaleOptions,
+  SaleRecord,
+  SalesResponse
+} from './salesTypes';
 import { posRequest } from '@services/api/pos/posClient';
 import { posCollection } from '@services/api/pos/posCollection';
 import {
@@ -21,7 +27,7 @@ function salePaymentType(value: unknown): SaleRecord['paymentType'] {
 export async function getSaleOptions(): Promise<SaleOptions> {
   const [stocks, customers, warehouses] = await Promise.all([
     posCollection('api/v100/admin/product-stocks'),
-    posCollection('api/v100/admin/customers'),
+    posCollection('api/v100/admin/dropdown-customers'),
     posCollection('api/v100/admin/warehouses')
   ]);
   const warehouseIds = new Map(
@@ -33,7 +39,7 @@ export async function getSaleOptions(): Promise<SaleOptions> {
   );
   return {
     products: stocks
-      .filter((item) => number(item.quantity) > 0)
+      .filter((item) => number(item.quantity ?? item.stock) > 0)
       .map((item) => {
         const product = record(item.product);
         const productInfo = record(item.product_info);
@@ -50,17 +56,25 @@ export async function getSaleOptions(): Promise<SaleOptions> {
             0,
           name: text(item.product_name) || relationName(item.product),
           code: text(item.sku ?? item.barcode ?? product.sku ?? product.barcode),
-          stock: number(item.quantity),
+          stock: number(item.quantity ?? item.stock),
           price: number(
-            item.stock_customer_buying_price ?? item.customer_buying_price ?? item.price
+            item.price_for_sale ??
+              item.stock_customer_buying_price ??
+              item.customer_buying_price ??
+              item.price
           )
         };
       })
-      .filter((item) => item.id > 0 && item.productId > 0 && item.warehouseId > 0),
-    customers: customers.map((item) => ({
-      id: id(item.id),
-      name: `${text(item.first_name)} ${text(item.last_name)}`.trim()
-    })),
+      .filter((item) => item.id > 0 && item.productId > 0 && item.infoId && item.warehouseId > 0),
+    customers: customers
+      .map((item) => ({
+        id: id(item.id),
+        name:
+          text(item.full_name).trim() ||
+          `${text(item.first_name)} ${text(item.last_name)}`.trim() ||
+          `#${id(item.id)}`
+      }))
+      .filter((item) => item.id > 0),
     warehouses: warehouses.map((item) => ({ id: id(item.id), name: text(item.name) }))
   };
 }
@@ -93,43 +107,44 @@ export function getSaleDetail(invoiceId: number): Promise<PosRecord> {
   return posRequest<PosRecord>(`api/v100/admin/invoice-details/${invoiceId}`);
 }
 
-export async function createSale(values: SaleInput): Promise<SalesResponse> {
-  if (
-    !values.customerId ||
-    !values.warehouseId ||
-    !values.productStockId ||
-    !values.productId ||
-    !values.quantity ||
-    !values.unitPrice
-  ) {
+export async function createSale(values: SaleInput): Promise<SaleCreateResult> {
+  if (!values.customerId || !values.warehouseId || values.items.length === 0) {
     throw new Error('Select a POS customer, warehouse and stocked product');
   }
-  await posRequest('api/v100/admin/invoice-create', {
+  const response = await posRequest<unknown>('api/v100/admin/invoice-create', {
     method: 'POST',
     body: JSON.stringify({
       submission_key: crypto.randomUUID(),
       date: values.date,
+      ...(values.dueDate ? { due_date: values.dueDate } : {}),
       warehouse_id: values.warehouseId,
       customer_id: values.customerId,
       payment_type: values.paymentType === 'card' ? 'online' : values.paymentType,
       total_paid: values.paid,
-      credit_sale: values.paid < values.total,
-      discount: values.discountPercent ?? 0,
-      discount_type: 'percent',
-      notes: values.notes ?? '',
+      ...(values.paid < values.total ? { credit_sale: true } : {}),
+      ...(values.discountPercent > 0
+        ? { discount: values.discountPercent, discount_type: 'percent' }
+        : {}),
+      ...(values.notes ? { notes: values.notes } : {}),
       status: values.status === 'draft' ? 'pending' : undefined,
-      is_delivered: values.deliveryStatus === 'delivered',
-      items: [
-        {
-          product_stock_id: values.productStockId,
-          ...(values.productInfoId ? { product_info_id: values.productInfoId } : {}),
-          product_id: values.productId,
-          name: values.productName ?? '',
-          quantity: values.quantity,
-          price: values.unitPrice
-        }
-      ]
+      ...(values.deliveryStatus === 'delivered' ? { is_delivered: true } : {}),
+      items: values.items.map((item) => ({
+        product_stock_id: item.productStockId,
+        product_info_id: item.productInfoId,
+        product_id: item.productId,
+        name: item.productName,
+        sku: item.code,
+        quantity: item.quantity,
+        price: item.unitPrice,
+        ...(item.discountPercent > 0
+          ? { discount: item.discountPercent, discount_type: 'percent' }
+          : {})
+      }))
     })
   });
-  return getSales();
+  const payload = record(response);
+  const data = record(payload.data);
+  const invoiceId = id(data.id ?? payload.id);
+  if (invoiceId <= 0) throw new Error(text(payload.message) || 'Invoice could not be created');
+  return { id: invoiceId };
 }

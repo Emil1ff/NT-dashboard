@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import { useI18n } from '@core/i18n/I18nProvider';
@@ -16,56 +17,24 @@ import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableCol
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
+import { useAccess } from '@core/access/AccessProvider';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { SaleDetailAction } from './SaleDetailAction';
-import { createSale, getSaleOptions, getSales } from '@services/api/sales/salesApi';
-import type {
-  SaleInput,
-  SaleOptions,
-  SaleRecord,
-  SalesResponse
-} from '@services/api/sales/salesTypes';
-import { SalesCheckoutDialog } from './SalesCheckoutDialog';
+import { getSales } from '@services/api/sales/salesApi';
+import type { SaleRecord, SalesResponse } from '@services/api/sales/salesTypes';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
 export function SalesPage({ data }: { data: SalesResponse }) {
   const { t } = useI18n();
+  const { can } = useAccess();
+  const navigate = useNavigate();
   const [items, setItems] = useState(data.items);
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [saleOptions, setSaleOptions] = useState<SaleOptions | null>(null);
-  const [optionsLoading, setOptionsLoading] = useState(false);
-  const [optionsError, setOptionsError] = useState('');
-
-  async function loadSaleOptions() {
-    setOptionsLoading(true);
-    setOptionsError('');
-    setSaleOptions(null);
-    try {
-      setSaleOptions(await getSaleOptions());
-    } catch (error) {
-      setOptionsError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setOptionsLoading(false);
-    }
-  }
-
-  function openCheckout() {
-    setCheckoutOpen(true);
-    void loadSaleOptions();
-  }
 
   async function refresh() {
     const response = await getSales();
     setItems(response.items);
     toast.success(t('sales.refreshed'));
-  }
-
-  async function save(values: SaleInput) {
-    const response = await createSale(values);
-    setItems(response.items);
-    setCheckoutOpen(false);
-    toast.success(t('sales.created'));
   }
 
   return (
@@ -86,20 +55,13 @@ export function SalesPage({ data }: { data: SalesResponse }) {
             }
           }}
           actionComponent={SalesTableActions}
-          actionProps={{ onCreate: openCheckout, onRefresh: refresh }}
+          actionProps={{
+            canCreate: can('invoice_create_edit.create'),
+            onCreate: () => navigate('/dashboard/accounting/sales/create'),
+            onRefresh: refresh
+          }}
         />
       </div>
-      {checkoutOpen ? (
-        <SalesCheckoutDialog
-          open={checkoutOpen}
-          onOpenChange={setCheckoutOpen}
-          onSave={save}
-          options={saleOptions}
-          optionsLoading={optionsLoading}
-          optionsError={optionsError}
-          onRetryOptions={() => void loadSaleOptions()}
-        />
-      ) : null}
     </PageContainer>
   );
 }
@@ -221,11 +183,12 @@ function SaleRowActions({ item }: { item: SaleRecord }) {
 
 interface SalesTableActionsProps {
   table: ReactTable<DataTableFeatures, SaleRecord, unknown>;
+  canCreate: boolean;
   onCreate: () => void;
   onRefresh: () => void;
 }
 
-function SalesTableActions({ table, onCreate, onRefresh }: SalesTableActionsProps) {
+function SalesTableActions({ table, canCreate, onCreate, onRefresh }: SalesTableActionsProps) {
   const { locale, t } = useI18n();
   const exportColumns: DataTableExportColumn<SaleRecord>[] = [
     { label: 'ID', getValue: (item) => item.id },
@@ -240,10 +203,12 @@ function SalesTableActions({ table, onCreate, onRefresh }: SalesTableActionsProp
 
   return (
     <DataTableActionGroup>
-      <Button onClick={onCreate}>
-        <Icons.add data-icon='inline-start' />
-        {t('sales.newSale')}
-      </Button>
+      {canCreate ? (
+        <Button onClick={onCreate}>
+          <Icons.add data-icon='inline-start' />
+          {t('sales.newSale')}
+        </Button>
+      ) : null}
       <DataTableExportButtons
         table={table}
         columns={exportColumns}

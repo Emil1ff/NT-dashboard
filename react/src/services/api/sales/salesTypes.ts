@@ -17,24 +17,33 @@ export interface SaleRecord {
 }
 
 export interface SaleInput {
-  customerId?: number;
-  warehouseId?: number;
-  productId?: number;
-  productName?: string;
-  productStockId?: number;
-  productInfoId?: number;
-  quantity?: number;
-  unitPrice?: number;
-  discountPercent?: number;
+  customerId: number;
+  warehouseId: number;
+  items: SaleLineInput[];
+  discountPercent: number;
   notes?: string;
-  warehouse: string;
   date: string;
-  customerName: string;
+  dueDate?: string;
   total: number;
   paid: number;
   paymentType: SalePaymentType;
   status: SaleStatus;
   deliveryStatus: SaleDeliveryStatus;
+}
+
+export interface SaleLineInput {
+  productStockId: number;
+  productInfoId: number;
+  productId: number;
+  productName: string;
+  code: string;
+  quantity: number;
+  unitPrice: number;
+  discountPercent: number;
+}
+
+export interface SaleCreateResult {
+  id: number;
 }
 
 export interface SaleOptions {
