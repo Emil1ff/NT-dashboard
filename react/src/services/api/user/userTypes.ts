@@ -1,6 +1,7 @@
 export interface User {
   id: number;
   roleId?: number;
+  branchIds?: number[];
   storeIds?: number[];
   warehouseIds?: number[];
   first_name: string;
@@ -47,6 +48,7 @@ export interface UserResponse {
 export interface UserMutationPayload {
   password?: string;
   avatarUrl?: string;
+  branchIds?: number[];
   store?: string;
   bonusMethod?: 'fixed' | 'tiered';
   bonusPercent?: number;
@@ -62,4 +64,16 @@ export interface UserMutationPayload {
 export interface UpdateUserPayload {
   id: number;
   values: UserMutationPayload;
+}
+
+export interface UserBranchOption {
+  id: number;
+  name: string;
+  code: string;
+}
+
+export interface UserBranchAssignmentContext {
+  canManage: boolean;
+  branches: UserBranchOption[];
+  selectedBranchId: number | null;
 }

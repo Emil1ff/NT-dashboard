@@ -1,5 +1,6 @@
 import type {
   UpdateUserPayload,
+  UserBranchAssignmentContext,
   UserFilters,
   UserMutationPayload,
   UserResponse,
@@ -32,6 +33,9 @@ function posUser(item: PosRecord): import('./userTypes').User {
   return {
     id: id(item.id),
     roleId: id(ownRole.id),
+    branchIds: Array.isArray(item.branch_ids)
+      ? item.branch_ids.map((branchId) => id(branchId)).filter((branchId) => branchId > 0)
+      : undefined,
     storeIds: ownStores.map((store) => id(record(store).id)).filter((storeId) => storeId > 0),
     warehouseIds: ownWarehouses
       .map((warehouse) => id(record(warehouse).id))
@@ -168,12 +172,54 @@ export async function getUserRoleOptions(): Promise<Array<{ value: string; label
   });
 }
 
+export async function getUserBranchAssignmentContext(): Promise<UserBranchAssignmentContext> {
+  const payload = record(await posRequest<unknown>('api/v100/admin/permission-management/context'));
+  const capabilities = record(payload.capabilities);
+  const selectedBranchId = id(payload.selected_branch_id);
+
+  return {
+    canManage: capabilities.admin_permissions === true || capabilities.admin_permissions === 1,
+    branches: rows(payload.branches)
+      .map((branch) => ({
+        id: id(branch.id),
+        name: text(branch.name).trim(),
+        code: text(branch.code).trim()
+      }))
+      .filter((branch) => branch.id > 0 && branch.name !== ''),
+    selectedBranchId: selectedBranchId > 0 ? selectedBranchId : null
+  };
+}
+
+export async function getUserBranchIds(userId: number): Promise<number[]> {
+  const payload = record(await posRequest<unknown>(`api/v100/admin/users/${userId}/branches`));
+  return Array.isArray(payload.branch_ids)
+    ? payload.branch_ids.map((branchId) => id(branchId)).filter((branchId) => branchId > 0)
+    : [];
+}
+
+export async function updateUserBranchIds(userId: number, branchIds: number[]): Promise<number[]> {
+  const payload = record(
+    await posRequest<unknown>(`api/v100/admin/users/${userId}/branches`, {
+      method: 'PUT',
+      body: JSON.stringify({ branch_ids: branchIds })
+    })
+  );
+  return Array.isArray(payload.branch_ids)
+    ? payload.branch_ids.map((branchId) => id(branchId)).filter((branchId) => branchId > 0)
+    : branchIds;
+}
+
 export async function createUser(values: UserMutationPayload): Promise<UserResponse> {
   const item = await posRequest<PosRecord>('api/v100/admin/users', {
     method: 'POST',
     body: JSON.stringify(await userBody(values))
   });
-  return { success: true, message: 'User created', user: posUser(item) };
+  const user = posUser(item);
+  const branchIds =
+    values.branchIds === undefined
+      ? user.branchIds
+      : await updateUserBranchIds(user.id, values.branchIds);
+  return { success: true, message: 'User created', user: { ...user, branchIds } };
 }
 
 export async function updateUser({ id, values }: UpdateUserPayload): Promise<UserResponse> {
@@ -182,7 +228,12 @@ export async function updateUser({ id, values }: UpdateUserPayload): Promise<Use
     method: 'PUT',
     body: JSON.stringify(await userBody(values, existing))
   });
-  return { success: true, message: 'User updated', user: posUser(item) };
+  const user = posUser(item);
+  const branchIds =
+    values.branchIds === undefined
+      ? user.branchIds
+      : await updateUserBranchIds(user.id, values.branchIds);
+  return { success: true, message: 'User updated', user: { ...user, branchIds } };
 }
 
 export async function deleteUser(id: number): Promise<UserResponse> {

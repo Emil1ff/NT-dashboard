@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+
 import { formatCurrency, formatPercentage } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { Avatar, AvatarFallback, AvatarImage } from '@shared/components/ui/Avatar';
@@ -15,6 +17,7 @@ import {
 } from '@shared/components/ui/Dialog';
 import { ScrollArea } from '@shared/components/ui/ScrollArea';
 import type { User } from '@services/api/user/userTypes';
+import { getUserBranchAssignmentContext, getUserBranchIds } from '@services/api/user/userApi';
 import { getRoleLabel } from './UserOptions';
 
 interface UserDetailDialogProps {
@@ -24,6 +27,29 @@ interface UserDetailDialogProps {
 
 export function UserDetailDialog({ user, onClose }: UserDetailDialogProps) {
   const { locale, t } = useI18n();
+  const [allowedBranches, setAllowedBranches] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getUserBranchAssignmentContext()
+      .then(async (context) => {
+        if (!context.canManage) return;
+        const branchIds = await getUserBranchIds(user.id);
+        if (!active) return;
+        const selected = new Set(branchIds);
+        setAllowedBranches(
+          context.branches
+            .filter((branch) => selected.has(branch.id))
+            .map((branch) => (branch.code ? `${branch.name} · ${branch.code}` : branch.name))
+        );
+      })
+      .catch(() => {
+        if (active) setAllowedBranches(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user.id]);
   const bonusValue =
     user.bonusMethod === 'tiered'
       ? user.bonusTiers
@@ -42,6 +68,14 @@ export function UserDetailDialog({ user, onClose }: UserDetailDialogProps) {
       value: t(user.status === 'active' ? 'customer.status.active' : 'customer.status.inactive')
     },
     { label: t('user.field.store'), value: user.store },
+    ...(allowedBranches === null
+      ? []
+      : [
+          {
+            label: t('user.field.allowedBranches'),
+            value: allowedBranches.join(', ') || t('user.branches.noneAssigned')
+          }
+        ]),
     {
       label: t('user.field.bonusMethod'),
       value: t(user.bonusMethod === 'tiered' ? 'user.bonus.tiered' : 'user.bonus.fixed')

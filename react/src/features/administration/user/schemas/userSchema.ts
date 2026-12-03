@@ -23,6 +23,7 @@ export function createUserSchema(t: Translate, isEditing = false) {
         ),
       confirmPassword: z.string(),
       role: z.string().min(1, t('user.validation.roleRequired')),
+      branchIds: z.array(z.string()),
       status: z.enum(['active', 'inactive'], {
         error: t('customer.validation.required')
       }),

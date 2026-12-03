@@ -25,8 +25,13 @@ import {
 import { FieldGroup, FieldLegend, FieldSet } from '@shared/components/ui/Field';
 import { ScrollArea } from '@shared/components/ui/ScrollArea';
 import { useAppForm } from '@shared/lib/form';
-import { getUser, getUserRoleOptions } from '@services/api/user/userApi';
-import type { User } from '@services/api/user/userTypes';
+import {
+  getUser,
+  getUserBranchAssignmentContext,
+  getUserBranchIds,
+  getUserRoleOptions
+} from '@services/api/user/userApi';
+import type { User, UserBranchOption } from '@services/api/user/userTypes';
 import { toast } from 'sonner';
 import { createUserSchema, type UserFormValues } from '../schemas/userSchema';
 
@@ -66,7 +71,7 @@ async function readAvatar(file: File, t: Translate): Promise<string> {
   });
 }
 
-function userFormValues(user?: User): UserFormValues {
+function userFormValues(user?: User, branchIds: number[] = []): UserFormValues {
   const bonusTiers = user?.bonusTiers?.length ? user.bonusTiers : [{ from: 0, percent: 0 }];
   return {
     first_name: user?.first_name ?? '',
@@ -76,6 +81,7 @@ function userFormValues(user?: User): UserFormValues {
     password: '',
     confirmPassword: '',
     role: user?.role ?? '',
+    branchIds: branchIds.map(String),
     status: user?.status ?? 'active',
     avatar: [],
     bonusMethod: user?.bonusMethod ?? 'fixed',
@@ -91,6 +97,8 @@ function UserDialog({ user, open, onOpenChange }: Props) {
   const isEdit = Boolean(user);
   const [detailUser, setDetailUser] = useState<User | null>(null);
   const [roleOptions, setRoleOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [branchOptions, setBranchOptions] = useState<UserBranchOption[]>([]);
+  const [canManageBranches, setCanManageBranches] = useState(false);
   const [loadStatus, setLoadStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [loadError, setLoadError] = useState('');
   const requiredLookupEmpty = loadStatus === 'ready' && roleOptions.length === 0;
@@ -98,14 +106,21 @@ function UserDialog({ user, open, onOpenChange }: Props) {
     defaultValues: userFormValues(),
     validators: { onSubmit: createUserSchema(t, isEdit) },
     onSubmit: async ({ value }) => {
-      const { avatar, confirmPassword: _confirmation, password, ...rest } = value;
+      const { avatar, branchIds, confirmPassword: _confirmation, password, ...rest } = value;
 
       try {
         if (user && detailUser?.id !== user.id) throw new Error(t('user.updateError'));
         const avatarUrl = avatar[0]
           ? await readAvatar(avatar[0], t)
           : (detailUser?.avatarUrl ?? user?.avatarUrl);
-        const values = { ...rest, avatarUrl, ...(password ? { password } : {}) };
+        const values = {
+          ...rest,
+          avatarUrl,
+          ...(password ? { password } : {}),
+          ...(canManageBranches
+            ? { branchIds: branchIds.map(Number).filter((branchId) => branchId > 0) }
+            : {})
+        };
 
         if (user) await dispatch(updateUser({ id: user.id, values })).unwrap();
         else await dispatch(createUser(values)).unwrap();
@@ -129,21 +144,34 @@ function UserDialog({ user, open, onOpenChange }: Props) {
       if (!active) return;
       setDetailUser(null);
       setRoleOptions([]);
+      setBranchOptions([]);
+      setCanManageBranches(false);
       setLoadError('');
       setLoadStatus('loading');
       form.reset(userFormValues());
     });
     const userRequest = user ? getUser(user.id) : Promise.resolve(null);
-    void Promise.all([getUserRoleOptions(), userRequest])
-      .then(([roles, response]) => {
+    void Promise.all([getUserRoleOptions(), userRequest, getUserBranchAssignmentContext()])
+      .then(async ([roles, response, branchContext]) => {
+        if (!active) return;
+        const branchIds =
+          user && branchContext.canManage
+            ? await getUserBranchIds(user.id)
+            : branchContext.selectedBranchId
+              ? [branchContext.selectedBranchId]
+              : [];
         if (!active) return;
         setRoleOptions(roles);
+        setBranchOptions(branchContext.branches);
+        setCanManageBranches(branchContext.canManage);
         if (user) {
           if (!response?.success || !response.user) {
             throw new Error(response?.message ?? t('user.updateError'));
           }
           setDetailUser(response.user);
-          form.reset(userFormValues(response.user));
+          form.reset(userFormValues(response.user, branchIds));
+        } else {
+          form.reset(userFormValues(undefined, branchIds));
         }
         setLoadStatus('ready');
       })
@@ -269,6 +297,33 @@ function UserDialog({ user, open, onOpenChange }: Props) {
                     />
                   </div>
                 </FieldSet>
+
+                {canManageBranches && (
+                  <FieldSet>
+                    <FieldLegend>{t('user.section.branches')}</FieldLegend>
+                    {branchOptions.length > 0 ? (
+                      <form.AppField
+                        name='branchIds'
+                        mode='array'
+                        children={(field) => (
+                          <field.CheckboxGroupField
+                            label={t('user.field.allowedBranches')}
+                            description={t('user.field.allowedBranchesDescription')}
+                            options={branchOptions.map((branch) => ({
+                              value: String(branch.id),
+                              label: branch.code ? `${branch.name} · ${branch.code}` : branch.name
+                            }))}
+                            className='grid gap-3 md:grid-cols-2'
+                          />
+                        )}
+                      />
+                    ) : (
+                      <div className='rounded-xl border border-dashed p-4 text-sm text-muted-foreground'>
+                        {t('user.branches.noneAvailable')}
+                      </div>
+                    )}
+                  </FieldSet>
+                )}
 
                 <FieldSet>
                   <FieldLegend>{t('user.section.profile')}</FieldLegend>
