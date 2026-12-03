@@ -17,6 +17,87 @@ import type {
 
 const root = 'api/v100/admin';
 
+const moduleNameFallbacks: Record<string, string> = {
+  dashboard: 'Panel',
+  users: 'İstifadəçilər',
+  roles: 'Rollar',
+  stores: 'Filiallar',
+  sale_representatives: 'Satış nümayəndələri',
+  warehouses: 'Anbarlar',
+  warehouse_transfers: 'Anbar transferləri',
+  products: 'Məhsullar',
+  unusable_products: 'Yararsız məhsullar',
+  low_stock_products: 'Stoku azalan məhsullar',
+  product_categories: 'Məhsul kateqoriyaları',
+  brands: 'Brendlər',
+  manufacturers: 'İstehsalçılar',
+  weight_units: 'Çəki vahidləri',
+  measurement_units: 'Ölçü vahidləri',
+  attributes: 'Atributlar',
+  sales_returns: 'Satış qaytarmaları',
+  sales_return_requests: 'Qaytarma sorğuları',
+  purchases: 'Alışlar',
+  purchase_orders: 'Alış sifarişləri',
+  purchase_receives: 'Alış qəbulları',
+  purchase_returns: 'Alış qaytarmaları',
+  coupons: 'Kuponlar',
+  customer_cards: 'Müştəri kartları',
+  gift_cards: 'Hədiyyə kartları',
+  production_orders: 'İstehsal sifarişləri',
+  production_batches: 'İstehsal partiyaları',
+  production_stock_receipts: 'İstehsal stok qəbulları',
+  production_devices: 'İstehsal cihazları',
+  production_trace: 'İstehsal izlənməsi və paketlər',
+  invoices: 'Satış fakturaları',
+  invoice_backorders: 'Sifarişli satışlar',
+  cashbox_all_sales: 'Bütün satışlar',
+  cashbox_receivables: 'Alacaqlar',
+  cashbox_payables: 'Öhdəliklər',
+  cashbox_reports: 'Kassa hesabatı',
+  cash_operations: 'Kassa əməliyyatları',
+  cashier_shifts: 'Kassir növbələri',
+  expense_categories: 'Xərc kateqoriyaları',
+  expenses: 'Xərclər',
+  expense_create: 'Xərc əlavə et',
+  customers: 'Müştərilər',
+  suppliers: 'Təchizatçılar',
+  expense_reports: 'Xərclər hesabatı',
+  sales_reports: 'Satış hesabatı',
+  expired_products_report: 'Müddəti bitmiş məhsullar hesabatı',
+  purchases_report: 'Alışlar hesabatı',
+  unusable_products_report: 'Yararsız məhsullar hesabatı',
+  payments_report: 'Müştərilərdən alınan ödənişlər hesabatı',
+  warehouse_stock_report: 'Anbar stok hesabatı',
+  warehouse_price_report: 'Anbar satış qiyməti hesabatı',
+  loss_profit_report: 'Mənfəət və zərər hesabatı',
+  combined_report: 'POS və istehsal üzrə birgə hesabat',
+  production_summary_report: 'İstehsalın ümumi hesabatı',
+  production_stock_report: 'İstehsal stok hesabatı',
+  production_cost_report: 'İstehsal maya dəyəri hesabatı',
+  production_devices_report: 'İstehsal cihazları hesabatı',
+  production_defective_loss_report: 'İstehsal qüsurları və itkiləri hesabatı',
+  settings: 'Tənzimləmələr',
+  production_integration_logs: 'İstehsal inteqrasiyası tarixçəsi',
+  countries: 'Ölkələr',
+  states: 'Bölgələr / ştatlar',
+  cities: 'Şəhərlər'
+};
+
+function moduleName(item: PosRecord): string {
+  const key = text(item.key).trim();
+  const suppliedName = [item.display_name, item.label, item.name]
+    .map((value) => text(value).trim())
+    .find((value) => value !== '' && value.toLocaleLowerCase() !== key.toLocaleLowerCase());
+
+  if (suppliedName) return suppliedName;
+  if (moduleNameFallbacks[key]) return moduleNameFallbacks[key];
+
+  return key
+    .replace(/[._-]+/g, ' ')
+    .replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase())
+    .trim();
+}
+
 function boolean(value: unknown): boolean {
   return value === true || value === 1 || value === '1';
 }
@@ -38,24 +119,22 @@ function permissionItem(item: PosRecord, option: boolean): PermissionItem {
     inheritedOpen: item.inherited_open === undefined ? undefined : boolean(item.inherited_open),
     reason: item.reason === null || item.reason === undefined ? null : text(item.reason),
     preview: item.preview === null || item.preview === undefined ? null : text(item.preview),
-    dependencies: rows(item.dependencies).map(
-      (dependency): PermissionDependency => ({
-        type: text(dependency.type) === 'options' ? 'options' : 'actions',
-        id: id(dependency.id),
-        label: text(dependency.label),
-        moduleId: id(dependency.module_id),
-        moduleKey: text(dependency.module_key),
-        moduleName: text(dependency.module_name),
-        kind:
-          text(dependency.kind) === 'parent'
-            ? 'parent'
-            : text(dependency.kind) === 'destination'
-              ? 'destination'
-              : 'prerequisite',
-        automatic: boolean(dependency.automatic),
-        satisfied: boolean(dependency.satisfied)
-      })
-    )
+    dependencies: rows(item.dependencies).map((dependency): PermissionDependency => ({
+      type: text(dependency.type) === 'options' ? 'options' : 'actions',
+      id: id(dependency.id),
+      label: text(dependency.label),
+      moduleId: id(dependency.module_id),
+      moduleKey: text(dependency.module_key),
+      moduleName: text(dependency.module_name),
+      kind:
+        text(dependency.kind) === 'parent'
+          ? 'parent'
+          : text(dependency.kind) === 'destination'
+            ? 'destination'
+            : 'prerequisite',
+      automatic: boolean(dependency.automatic),
+      satisfied: boolean(dependency.satisfied)
+    }))
   };
 }
 
@@ -75,7 +154,7 @@ function moduleRecord(item: PosRecord): BranchPermissionModule {
   return {
     id: id(item.id),
     key: text(item.key),
-    name: text(item.name ?? item.label ?? item.display_name),
+    name: moduleName(item),
     systemActive: item.system_active === undefined ? true : boolean(item.system_active),
     active:
       item.is_active === undefined
@@ -147,7 +226,7 @@ export async function getAdminPermissionDetail(
   const module = record(payload.module);
   return {
     storeId: id(payload.store_id),
-    module: { id: id(module.id), key: text(module.key), name: text(module.label ?? module.name) },
+    module: { id: id(module.id), key: text(module.key), name: moduleName(module) },
     active: boolean(payload.is_active),
     expiresAt: payload.expires_at ? text(payload.expires_at).slice(0, 10) : null,
     mode: text(payload.mode),
@@ -191,7 +270,7 @@ function permissionRolloutStatus(value: unknown): PermissionRolloutStatus {
     unresolvedModules: rows(payload.unresolved_modules).map((module) => ({
       id: id(module.id),
       key: text(module.key),
-      name: text(module.name),
+      name: moduleName(module),
       count: number(module.count)
     })),
     legacyPersonalAllows: number(payload.legacy_personal_allows),
@@ -238,7 +317,8 @@ export async function getEmployeePermissionOverview(
     revision: number(payload.revision),
     targets: rows(payload.targets).map((target): PermissionTarget => ({
       id: id(target.id),
-      name: text(target.name),
+      name:
+        text(target.name).trim() || `${kind === 'role' ? 'Rol' : 'İstifadəçi'} #${id(target.id)}`,
       status: target.status === null || target.status === undefined ? null : number(target.status),
       roles: Array.isArray(target.roles) ? target.roles.map((role) => text(role)) : []
     })),
@@ -266,7 +346,7 @@ export async function getEmployeePermissionDetail(
     module: {
       id: id(module.id),
       key: text(module.key),
-      name: text(module.display_name ?? module.name ?? module.label)
+      name: moduleName(module)
     },
     mode: text(payload.mode),
     installed: boolean(payload.installed),

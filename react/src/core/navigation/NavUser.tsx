@@ -82,8 +82,7 @@ export function NavUser({ user, variant = 'sidebar' }: NavUserProps) {
           isHeader ? (
             <Button
               variant='outline'
-              size='icon-lg'
-              className='relative rounded-xl p-1 shadow-xs'
+              className='relative h-10 max-w-52 justify-start gap-2 rounded-xl px-1.5 shadow-xs sm:px-2'
             />
           ) : (
             <SidebarMenuButton
@@ -105,6 +104,17 @@ export function NavUser({ user, variant = 'sidebar' }: NavUserProps) {
             className='ring-background absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-500 ring-2'
           />
         </span>
+        {isHeader && (
+          <span className='hidden min-w-0 flex-1 text-left leading-tight xl:grid'>
+            <span className='max-w-32 truncate text-sm font-semibold'>{user.name}</span>
+            <span className='mt-0.5 truncate text-[11px] text-muted-foreground'>
+              {t(user.isDemo ? 'auth.demoAccount' : 'auth.signedIn')}
+            </span>
+          </span>
+        )}
+        {isHeader && (
+          <Icons.chevronsDown className='ml-0.5 hidden size-4 text-muted-foreground xl:block' />
+        )}
         {!isHeader && (
           <span className='grid min-w-0 flex-1 text-left text-[15px] leading-tight group-data-[collapsible=icon]:hidden'>
             <span className='max-w-36 truncate text-[15px] font-semibold'>{user.name}</span>

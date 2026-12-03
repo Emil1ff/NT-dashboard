@@ -331,7 +331,7 @@ function AdminPermissions({
           }
         }}
       >
-        <DialogContent className='h-[min(92vh,900px)] max-w-5xl gap-0 overflow-hidden p-0 sm:max-w-5xl'>
+        <DialogContent className='max-h-[min(92vh,900px)] max-w-5xl grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-5xl'>
           {loading && !detail ? (
             <PermissionModalSkeleton />
           ) : detail ? (
@@ -881,7 +881,7 @@ function EmployeePermissions({
           }
         }}
       >
-        <DialogContent className='h-[min(92vh,900px)] max-w-5xl gap-0 overflow-hidden p-0 sm:max-w-5xl'>
+        <DialogContent className='max-h-[min(92vh,900px)] max-w-5xl grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-5xl'>
           {loading && !detail ? (
             <PermissionModalSkeleton />
           ) : detail ? (
@@ -1329,8 +1329,8 @@ function PermissionEditor({
       <div className='min-h-0 flex-1 overflow-y-auto bg-muted/20 p-4 md:p-5'>
         <div className='mx-auto max-w-4xl space-y-4'>
           {settings}
-          <div className='grid gap-4 rounded-xl border bg-card p-4 lg:grid-cols-[1fr_auto] lg:items-end'>
-            <div>
+          <div className='space-y-3 rounded-xl border bg-card p-4'>
+            <div className='min-w-0'>
               <p className='font-medium'>Əməliyyat və sahə icazələri</p>
               <p className='mt-1 text-xs text-muted-foreground'>
                 {rootMode
@@ -1338,8 +1338,8 @@ function PermissionEditor({
                   : `${allowedCount} fərdi icazə açıq seçilib. İrsi seçimlər yuxarı səviyyədən gəlir.`}
               </p>
             </div>
-            <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
-              <div className='relative min-w-56 flex-1'>
+            <div className='flex min-w-0 flex-col gap-2 xl:flex-row xl:items-center'>
+              <div className='relative min-w-0 flex-1 xl:min-w-64'>
                 <Icons.search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
                 <Input
                   value={permissionSearch}
@@ -1348,25 +1348,27 @@ function PermissionEditor({
                   className='h-8 pl-9'
                 />
               </div>
-              <Button
-                variant='outline'
-                size='sm'
-                disabled={disabled}
-                onClick={() => applyBulk('allow', true)}
-              >
-                Silmə xaric hamısına icazə ver
-              </Button>
-              <Button variant='outline' size='sm' disabled={disabled} onClick={applyPossible}>
-                Mümkün olanların hamısını aktivləşdir
-              </Button>
-              <Button
-                variant='ghost'
-                size='sm'
-                disabled={disabled}
-                onClick={() => applyBulk(rootMode ? 'deny' : 'inherit')}
-              >
-                {rootMode ? 'Hamısını bağla' : 'Hamısını yuxarı qaydaya qaytar'}
-              </Button>
+              <div className='flex min-w-0 flex-wrap items-center gap-2'>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  disabled={disabled}
+                  onClick={() => applyBulk('allow', true)}
+                >
+                  Silmə xaric hamısına icazə ver
+                </Button>
+                <Button variant='outline' size='sm' disabled={disabled} onClick={applyPossible}>
+                  Mümkün olanların hamısını aktivləşdir
+                </Button>
+                <Button
+                  variant='ghost'
+                  size='sm'
+                  disabled={disabled}
+                  onClick={() => applyBulk(rootMode ? 'deny' : 'inherit')}
+                >
+                  {rootMode ? 'Hamısını bağla' : 'Hamısını yuxarı qaydaya qaytar'}
+                </Button>
+              </div>
             </div>
           </div>
           <div className='space-y-3'>

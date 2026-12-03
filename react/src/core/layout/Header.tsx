@@ -150,9 +150,13 @@ export default function Header() {
         </div>
 
         <div className='col-start-2 row-start-1 flex shrink-0 items-center justify-self-end gap-1.5 sm:gap-2 lg:col-start-auto lg:row-start-auto'>
-          <div className='flex items-center gap-0.5 rounded-xl border border-border/70 bg-muted/30 p-1 shadow-xs'>
-            <SearchInput compact className='lg:hidden' />
+          <div className='rounded-xl border border-border/70 bg-background p-1 shadow-xs lg:hidden'>
+            <SearchInput compact />
+          </div>
+          <div className='rounded-xl border border-border/70 bg-background p-1 shadow-xs'>
             <BranchSwitcher />
+          </div>
+          <div className='rounded-xl border border-border/70 bg-background p-1 shadow-xs'>
             <FullscreenToggle />
           </div>
           <UserNav variant='header' />
