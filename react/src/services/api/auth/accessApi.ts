@@ -9,11 +9,11 @@ import { getPosSessionFingerprint } from '@services/api/pos/posClient';
 
 export interface SessionAccess {
   branch_id: number | null;
-  super_admin: boolean;
-  seller: boolean;
-  warehouse_user: boolean;
-  navigation: Record<NavigationAccessKey, boolean>;
-  permissions: Record<RequestedPermissionKey, boolean>;
+  super_admin?: true;
+  seller?: true;
+  warehouse_user?: true;
+  navigation: Partial<Record<NavigationAccessKey, true>>;
+  permissions: Partial<Record<RequestedPermissionKey, true>>;
 }
 
 let pendingSessionAccess: Promise<SessionAccess> | null = null;
