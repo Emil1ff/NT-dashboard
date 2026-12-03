@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import PageContainer from '@core/layout/PageContainer';
 import { usePosBranch } from '@core/layout/PosBranchGate';
+import { useAccess } from '@core/access/AccessProvider';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
 import {
@@ -166,6 +167,7 @@ function AdminPermissions({
   requestedDependency: PermissionDependency | null;
   onDependencyOpened: () => void;
 }) {
+  const { reload: reloadAccess } = useAccess();
   const [modules, setModules] = useState<BranchPermissionModule[]>([]);
   const [rollout, setRollout] = useState<PermissionRolloutStatus | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -271,7 +273,7 @@ function AdminPermissions({
         expiresAt: active ? expiresAt || null : undefined
       });
       toast.success('Filial icazələri yadda saxlanıldı.');
-      await Promise.all([loadModules(), loadDetail()]);
+      await Promise.all([loadModules(), loadDetail(), reloadAccess()]);
     } catch (reasonValue) {
       toast.error(errorMessage(reasonValue));
     } finally {
@@ -287,7 +289,7 @@ function AdminPermissions({
       setRollout(next);
       setConfirmActivation(false);
       toast.success('Filialın yeni icazə rejimi aktivləşdirildi.');
-      await loadModules();
+      await Promise.all([loadModules(), reloadAccess()]);
     } catch (reasonValue) {
       toast.error(errorMessage(reasonValue));
       await loadModules();
@@ -542,6 +544,7 @@ function EmployeePermissions({
   onOpenBranchPermissions: () => void;
   onOpenRootDependency: (dependency: PermissionDependency) => void;
 }) {
+  const { reload: reloadAccess } = useAccess();
   const [kind, setKind] = useState<'role' | 'user'>('role');
   const [overview, setOverview] = useState<EmployeePermissionOverview | null>(null);
   const [targetId, setTargetId] = useState<number | null>(null);
@@ -658,7 +661,7 @@ function EmployeePermissions({
         decisions
       );
       toast.success('Əməkdaş icazələri yadda saxlanıldı.');
-      await Promise.all([loadOverview(detail.targetId), loadDetail()]);
+      await Promise.all([loadOverview(detail.targetId), loadDetail(), reloadAccess()]);
     } catch (reasonValue) {
       toast.error(errorMessage(reasonValue));
     } finally {

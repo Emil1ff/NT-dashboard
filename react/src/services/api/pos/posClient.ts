@@ -7,34 +7,57 @@ const branchKey = 'pos_branch_id';
 const defaultBranchId = import.meta.env.VITE_POS_BRANCH_ID as string | undefined;
 const pendingJsonGets = new Map<string, Promise<unknown>>();
 
+function readSessionValue(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  const persisted = localStorage.getItem(key);
+  if (persisted !== null) return persisted;
+
+  // One-time migration for users who logged in before sessions became
+  // browser-wide. Their current tab remains authenticated and the next tab
+  // can immediately reuse the same session.
+  const legacy = sessionStorage.getItem(key);
+  if (legacy !== null) {
+    localStorage.setItem(key, legacy);
+    sessionStorage.removeItem(key);
+  }
+  return legacy;
+}
+
+function writeSessionValue(key: string, value: string): void {
+  localStorage.setItem(key, value);
+  sessionStorage.removeItem(key);
+}
+
 export function isPosConfigured(): boolean {
   return baseUrl.length > 0 && apiKey.length > 0;
 }
 
 export function setPosSession(token: string, branchId?: number | string): void {
-  sessionStorage.setItem(tokenKey, token);
-  if (branchId !== undefined) sessionStorage.setItem(branchKey, String(branchId));
+  writeSessionValue(tokenKey, token);
+  if (branchId !== undefined) writeSessionValue(branchKey, String(branchId));
 }
 
 export function setPosBranch(branchId: number | string): void {
-  sessionStorage.setItem(branchKey, String(branchId));
+  writeSessionValue(branchKey, String(branchId));
 }
 
 export function getPosBranch(): string | null {
-  return sessionStorage.getItem(branchKey) || defaultBranchId || null;
+  return readSessionValue(branchKey) || defaultBranchId || null;
 }
 
 export function getPosSessionFingerprint(): string {
-  return `${sessionStorage.getItem(tokenKey) ?? ''}|${getPosBranch() ?? ''}`;
+  return `${readSessionValue(tokenKey) ?? ''}|${getPosBranch() ?? ''}`;
 }
 
 export function clearPosSession(): void {
+  localStorage.removeItem(tokenKey);
+  localStorage.removeItem(branchKey);
   sessionStorage.removeItem(tokenKey);
   sessionStorage.removeItem(branchKey);
 }
 
 export function hasPosSession(): boolean {
-  return typeof window !== 'undefined' && Boolean(sessionStorage.getItem(tokenKey));
+  return Boolean(readSessionValue(tokenKey));
 }
 
 interface PosEnvelope<T> {
@@ -70,8 +93,8 @@ export async function posRequest<T>(
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
   headers.set('Api-Key', apiKey);
-  const token = sessionStorage.getItem(tokenKey);
-  const branch = sessionStorage.getItem(branchKey) || defaultBranchId;
+  const token = readSessionValue(tokenKey);
+  const branch = readSessionValue(branchKey) || defaultBranchId;
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (branch) {
     headers.set('X-Branch-Id', branch);
@@ -142,8 +165,8 @@ export async function posRawRequest(
   const headers = new Headers(options.headers);
   if (!headers.has('Accept')) headers.set('Accept', '*/*');
   headers.set('Api-Key', apiKey);
-  const token = sessionStorage.getItem(tokenKey);
-  const branch = sessionStorage.getItem(branchKey) || defaultBranchId;
+  const token = readSessionValue(tokenKey);
+  const branch = readSessionValue(branchKey) || defaultBranchId;
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (branch) {
     headers.set('X-Branch-Id', branch);
