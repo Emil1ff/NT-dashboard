@@ -56,6 +56,7 @@ import type {
   PermissionItem,
   PermissionRolloutStatus
 } from '@services/api/management/permissions/branchPermissionTypes';
+import { groupPermissionModules } from './permissionModuleNavigation';
 
 type PermissionTab = 'admin' | 'employee' | 'audit';
 
@@ -947,6 +948,7 @@ function ModuleCardGrid({
     if (statusFilter === 'inactive') return !module.active;
     return true;
   });
+  const moduleGroups = groupPermissionModules(visibleModules);
 
   return (
     <div className='space-y-5'>
@@ -1034,19 +1036,59 @@ function ModuleCardGrid({
           description='Axtarış və filtr şərtlərinə uyğun idarə edilə bilən modul yoxdur.'
         />
       ) : viewMode === 'cards' ? (
-        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
-          {visibleModules.map((module) => (
-            <ModuleGridCard key={module.id} module={module} onSelect={onSelect} />
+        <div className='space-y-7'>
+          {moduleGroups.map((group) => (
+            <ModuleGroupSection key={group.id} title={group.title} count={group.modules.length}>
+              <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
+                {group.modules.map((module) => (
+                  <ModuleGridCard key={module.id} module={module} onSelect={onSelect} />
+                ))}
+              </div>
+            </ModuleGroupSection>
           ))}
         </div>
       ) : (
-        <div className='overflow-hidden rounded-xl border bg-card shadow-xs'>
-          {visibleModules.map((module) => (
-            <ModuleListRow key={module.id} module={module} onSelect={onSelect} />
+        <div className='space-y-7'>
+          {moduleGroups.map((group) => (
+            <ModuleGroupSection key={group.id} title={group.title} count={group.modules.length}>
+              <div className='overflow-hidden rounded-xl border bg-card shadow-xs'>
+                {group.modules.map((module) => (
+                  <ModuleListRow key={module.id} module={module} onSelect={onSelect} />
+                ))}
+              </div>
+            </ModuleGroupSection>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+function ModuleGroupSection({
+  title,
+  count,
+  children
+}: {
+  title: string;
+  count: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-label={title} className='space-y-3'>
+      <div className='flex items-center gap-3'>
+        <div className='flex min-w-0 items-center gap-2'>
+          <span className='flex size-7 shrink-0 items-center justify-center rounded-lg border bg-muted/35 text-muted-foreground'>
+            <Icons.galleryVerticalEnd className='size-3.5' />
+          </span>
+          <h3 className='truncate text-sm font-semibold'>{title}</h3>
+          <Badge variant='secondary' className='tabular-nums'>
+            {count}
+          </Badge>
+        </div>
+        <div className='h-px flex-1 bg-border' />
+      </div>
+      {children}
+    </section>
   );
 }
 
