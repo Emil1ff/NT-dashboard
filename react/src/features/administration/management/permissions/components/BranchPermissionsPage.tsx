@@ -349,7 +349,7 @@ function AdminPermissions({
                 }
                 setFocusDependency(dependency);
               }}
-              disabled={saving}
+              disabled={saving || !active}
               rootMode
               settings={
                 <div className='space-y-3'>
@@ -358,8 +358,8 @@ function AdminPermissions({
                       <Icons.info className='mt-0.5 size-4 shrink-0' />
                       <p>
                         Bu filial {policyModeLabel(detail.mode).toLocaleLowerCase()}ndədir. Filialın
-                        kök seçimlərini hazırlamaq mümkündür; rol və istifadəçi qaydaları aktiv rejimə
-                        keçəndən sonra tətbiq olunur.
+                        kök seçimlərini hazırlamaq mümkündür; rol və istifadəçi qaydaları aktiv
+                        rejimə keçəndən sonra tətbiq olunur.
                       </p>
                     </div>
                   )}
@@ -384,6 +384,15 @@ function AdminPermissions({
                       />
                     </label>
                   </div>
+                  {!active && (
+                    <div className='flex gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200'>
+                      <Icons.lock className='mt-0.5 size-4 shrink-0' />
+                      <p>
+                        Modul filialda bağlıdır. İcazələri dəyişmək üçün əvvəl modulu aktiv edin.
+                        Mövcud seçimlər silinmir və modul yenidən açıldıqda bərpa olunur.
+                      </p>
+                    </div>
+                  )}
                 </div>
               }
               footer={
@@ -489,7 +498,9 @@ function PermissionRolloutPanel({
         <div className='border-t border-amber-500/20 bg-background/45 px-4 py-3'>
           {status.unresolvedModules.length > 0 && (
             <div className='flex flex-wrap items-center gap-2'>
-              <span className='text-xs font-medium text-muted-foreground'>Tamamlanmalı modullar:</span>
+              <span className='text-xs font-medium text-muted-foreground'>
+                Tamamlanmalı modullar:
+              </span>
               {status.unresolvedModules.map((module) => (
                 <Button
                   key={module.id}
@@ -674,9 +685,7 @@ function EmployeePermissions({
 
     setPendingDependency(dependency);
     if (kind === 'role') {
-      const admin = overview.targets.find(
-        (target) => target.name.toLocaleLowerCase() === 'admin'
-      );
+      const admin = overview.targets.find((target) => target.name.toLocaleLowerCase() === 'admin');
       if (admin) {
         setSelectedId(null);
         setDetail(null);
@@ -819,8 +828,12 @@ function EmployeePermissions({
                 </p>
               </div>
               <div className='flex items-center gap-2'>
-                <Badge variant='secondary'>{overview?.modules.length ?? 0} verilə bilən modul</Badge>
-                <Badge>{overview?.modules.filter((module) => module.hasAccess).length ?? 0} icazəli</Badge>
+                <Badge variant='secondary'>
+                  {overview?.modules.length ?? 0} verilə bilən modul
+                </Badge>
+                <Badge>
+                  {overview?.modules.filter((module) => module.hasAccess).length ?? 0} icazəli
+                </Badge>
               </div>
             </div>
           ) : null}
@@ -1248,8 +1261,8 @@ function PermissionEditor({
     const candidates = safeOnly ? safeItems : resetItems;
     if (value === 'allow') {
       const candidateKeys = new Set(
-        candidates.map((item) =>
-          `${item.actionId === undefined ? 'actions' : 'options'}:${item.id}`
+        candidates.map(
+          (item) => `${item.actionId === undefined ? 'actions' : 'options'}:${item.id}`
         )
       );
       const missing = candidates
@@ -1270,6 +1283,34 @@ function PermissionEditor({
       const type = item.actionId === undefined ? 'actions' : 'options';
       onDecision(type, item.id, value);
     }
+  };
+
+  const applyPossible = () => {
+    const result = resolvePossiblePermissions(safeItems, decisions);
+
+    for (const item of safeItems) {
+      const type = item.actionId === undefined ? 'actions' : 'options';
+      const value = result.changes[type][String(item.id)];
+      if (value !== decisions[type][String(item.id)]) onDecision(type, item.id, value);
+    }
+
+    if (result.applied === 0) {
+      toast.info(
+        result.blocked.length > 0
+          ? `${result.blocked.length} icazənin asılı olduğu modul və ya icazə bağlıdır.`
+          : 'Mümkün olan bütün təhlükəsiz icazələr artıq açıqdır.'
+      );
+      return;
+    }
+
+    if (result.blocked.length > 0) {
+      toast.success(
+        `${result.applied} mümkün icazə açıldı, ${result.blocked.length} asılı icazə bağlı saxlanıldı.`
+      );
+      return;
+    }
+
+    toast.success(`${result.applied} mümkün icazə açıldı.`);
   };
 
   return (
@@ -1314,6 +1355,9 @@ function PermissionEditor({
                 onClick={() => applyBulk('allow', true)}
               >
                 Silmə xaric hamısına icazə ver
+              </Button>
+              <Button variant='outline' size='sm' disabled={disabled} onClick={applyPossible}>
+                Mümkün olanların hamısını aktivləşdir
               </Button>
               <Button
                 variant='ghost'
@@ -1432,7 +1476,11 @@ function PermissionRow({
     dependencySatisfied(dependency, decisions)
   );
   const effectiveAllowed =
-    value === 'allow' ? dependenciesOpen : value === 'deny' ? false : item.allowed && dependenciesOpen;
+    value === 'allow'
+      ? dependenciesOpen
+      : value === 'deny'
+        ? false
+        : item.allowed && dependenciesOpen;
   return (
     <div
       className={cn(
@@ -1486,9 +1534,7 @@ function PermissionRow({
                       {dependency.moduleName} → {dependency.label}
                     </span>{' '}
                     <span className='opacity-75'>
-                      {satisfied
-                        ? '· açıqdır'
-                        : '· açmaq üçün keç'}
+                      {satisfied ? '· açıqdır' : '· açmaq üçün keç'}
                     </span>
                   </span>
                   <Icons.externalLink className='mt-0.5 size-3.5 shrink-0' />
@@ -1517,6 +1563,46 @@ function dependencySatisfied(
   if (current === 'allow') return true;
   if (current === 'deny') return false;
   return dependency.satisfied;
+}
+
+function resolvePossiblePermissions(
+  candidates: PermissionItem[],
+  decisions: PermissionChanges
+): { changes: PermissionChanges; applied: number; blocked: PermissionItem[] } {
+  const pending = candidates.filter((item) => {
+    const type = item.actionId === undefined ? 'actions' : 'options';
+    return decisions[type][String(item.id)] !== 'allow';
+  });
+  return unlockPossiblePermissions(pending, decisions, 0);
+}
+
+function unlockPossiblePermissions(
+  pending: PermissionItem[],
+  decisions: PermissionChanges,
+  applied: number
+): { changes: PermissionChanges; applied: number; blocked: PermissionItem[] } {
+  const unlockable = pending.filter((item) =>
+    item.dependencies.every((dependency) => dependencySatisfied(dependency, decisions))
+  );
+  if (unlockable.length === 0) return { changes: decisions, applied, blocked: pending };
+
+  const actionChanges = Object.fromEntries(
+    unlockable
+      .filter((item) => item.actionId === undefined)
+      .map((item) => [String(item.id), 'allow' as const])
+  );
+  const optionChanges = Object.fromEntries(
+    unlockable
+      .filter((item) => item.actionId !== undefined)
+      .map((item) => [String(item.id), 'allow' as const])
+  );
+  const next: PermissionChanges = {
+    actions: { ...decisions.actions, ...actionChanges },
+    options: { ...decisions.options, ...optionChanges }
+  };
+  const remaining = pending.filter((item) => !unlockable.includes(item));
+
+  return unlockPossiblePermissions(remaining, next, applied + unlockable.length);
 }
 
 function dependencyKindLabel(dependency: PermissionDependency): string {
