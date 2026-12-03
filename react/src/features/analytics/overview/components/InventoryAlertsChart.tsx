@@ -25,6 +25,10 @@ interface InventoryAlertsChartProps {
 }
 
 const inventoryMetricIds = [
+  'totalProducts',
+  'totalWarehouses',
+  'totalStock',
+  'totalProductCategories',
   'expiredProducts',
   'lowStock',
   'outOfStock'
@@ -36,11 +40,27 @@ export function InventoryAlertsChart({ metrics }: InventoryAlertsChartProps) {
   const metricsById = new Map(metrics.map((metric) => [metric.id, metric]));
   const config = {
     value: { label: t('overview.inventoryAlerts') },
-    expiredProducts: {
-      label: t('overview.metric.expiredProducts'),
+    totalProducts: {
+      label: t('overview.metric.totalProducts'),
+      color: 'var(--chart-1)'
+    },
+    totalWarehouses: {
+      label: t('overview.metric.totalWarehouses'),
+      color: 'var(--chart-2)'
+    },
+    totalStock: {
+      label: t('overview.metric.totalStock'),
       color: 'var(--chart-3)'
     },
-    lowStock: { label: t('overview.metric.lowStock'), color: 'var(--chart-4)' },
+    totalProductCategories: {
+      label: t('overview.metric.totalProductCategories'),
+      color: 'var(--chart-4)'
+    },
+    expiredProducts: {
+      label: t('overview.metric.expiredProducts'),
+      color: 'var(--chart-5)'
+    },
+    lowStock: { label: t('overview.metric.lowStock'), color: 'var(--chart-1)' },
     outOfStock: { label: t('overview.metric.outOfStock'), color: 'var(--chart-2)' }
   } satisfies ChartConfig;
   const chartData = inventoryMetricIds.flatMap((metric) => {

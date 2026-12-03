@@ -28,6 +28,8 @@ const financialMetricIds = [
   'salesAmount',
   'purchaseAmount',
   'expenseAmount',
+  'ownSalesAmount',
+  'totalPayables',
   'returnAmount',
   'receivables'
 ] as const satisfies OverviewMetricId[];
@@ -38,6 +40,8 @@ const financialMetricLabels: Record<FinancialMetricId, TranslationKey> = {
   salesAmount: 'overview.metric.salesAmount',
   purchaseAmount: 'overview.metric.purchaseAmount',
   expenseAmount: 'overview.metric.expenseAmount',
+  ownSalesAmount: 'overview.metric.ownSalesAmount',
+  totalPayables: 'overview.metric.totalPayables',
   returnAmount: 'overview.metric.returnAmount',
   receivables: 'overview.metric.receivables'
 };
@@ -69,6 +73,8 @@ export function FinancialMetricsChart({ metrics }: FinancialMetricsChartProps) {
     salesAmount: { label: t(financialMetricLabels.salesAmount), color: 'var(--chart-1)' },
     purchaseAmount: { label: t(financialMetricLabels.purchaseAmount), color: 'var(--chart-2)' },
     expenseAmount: { label: t(financialMetricLabels.expenseAmount), color: 'var(--chart-3)' },
+    ownSalesAmount: { label: t(financialMetricLabels.ownSalesAmount), color: 'var(--chart-4)' },
+    totalPayables: { label: t(financialMetricLabels.totalPayables), color: 'var(--chart-5)' },
     returnAmount: { label: t(financialMetricLabels.returnAmount), color: 'var(--chart-4)' },
     receivables: { label: t(financialMetricLabels.receivables), color: 'var(--chart-5)' }
   } satisfies ChartConfig;

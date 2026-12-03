@@ -23,12 +23,19 @@ import type { MonthlySalesPoint } from '@services/api/overview/overviewTypes';
 
 interface SalesTrendChartProps {
   data: MonthlySalesPoint[];
+  titleKey?: TranslationKey;
+  descriptionKey?: TranslationKey;
 }
 
-export function SalesTrendChart({ data }: SalesTrendChartProps) {
+export function SalesTrendChart({
+  data,
+  titleKey = 'overview.salesTrend',
+  descriptionKey = 'overview.salesTrendDescription'
+}: SalesTrendChartProps) {
   const { t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
   const isChartAnimationEnabled = shouldReduceMotion !== true;
+  const hasPurchases = data.some((item) => item.purchases !== 0);
   const localizedData = data.map((item) => ({
     ...item,
     label: t(`month.${item.month}` as TranslationKey)
@@ -42,9 +49,9 @@ export function SalesTrendChart({ data }: SalesTrendChartProps) {
     <Card className='group/chart h-full will-change-[translate] transition-[translate,box-shadow,background-color,border-color] duration-300 ease-out hover:-translate-y-0.5 hover:border-primary/25 hover:bg-muted/10 hover:shadow-lg motion-reduce:translate-none motion-reduce:transition-none'>
       <CardHeader>
         <CardTitle className='transition-colors duration-300 group-hover/chart:text-primary motion-reduce:transition-none'>
-          {t('overview.salesTrend')}
+          {t(titleKey)}
         </CardTitle>
-        <CardDescription>{t('overview.salesTrendDescription')}</CardDescription>
+        <CardDescription>{t(descriptionKey)}</CardDescription>
       </CardHeader>
       <CardContent>
         <ChartContainer
@@ -75,19 +82,21 @@ export function SalesTrendChart({ data }: SalesTrendChartProps) {
               animationEasing='ease-out'
               activeDot={{ r: 4, strokeWidth: 0 }}
             />
-            <Area
-              dataKey='purchases'
-              type='monotone'
-              fill='var(--color-purchases)'
-              fillOpacity={0.12}
-              stroke='var(--color-purchases)'
-              strokeWidth={2}
-              isAnimationActive={isChartAnimationEnabled}
-              animationBegin={240}
-              animationDuration={900}
-              animationEasing='ease-out'
-              activeDot={{ r: 4, strokeWidth: 0 }}
-            />
+            {hasPurchases && (
+              <Area
+                dataKey='purchases'
+                type='monotone'
+                fill='var(--color-purchases)'
+                fillOpacity={0.12}
+                stroke='var(--color-purchases)'
+                strokeWidth={2}
+                isAnimationActive={isChartAnimationEnabled}
+                animationBegin={240}
+                animationDuration={900}
+                animationEasing='ease-out'
+                activeDot={{ r: 4, strokeWidth: 0 }}
+              />
+            )}
           </AreaChart>
         </ChartContainer>
       </CardContent>
