@@ -191,7 +191,9 @@ export function NavUser({ user, variant = 'sidebar' }: NavUserProps) {
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel className='px-2.5 pt-1.5'>{t('common.language')}</DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className='px-2.5 pt-1.5'>{t('common.language')}</DropdownMenuLabel>
+        </DropdownMenuGroup>
         <div className='grid grid-cols-3 gap-1 px-1 pb-1'>
           {LOCALES.map((item) => (
             <Button

@@ -69,7 +69,7 @@ export default function AppSidebar() {
   return (
     <Sidebar variant='inset' collapsible='icon'>
       <SidebarContent>
-        <SidebarHeader className='mx-2 mt-2 shrink-0 rounded-xl border border-slate-200 bg-white px-2 py-2 dark:border-slate-200 dark:bg-white group-data-[collapsible=icon]:mx-1 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:py-1'>
+        <SidebarHeader className='mx-2 mt-2 shrink-0 rounded-xl border border-slate-200 bg-white px-2 py-2 transition-[margin,padding] duration-200 ease-out dark:border-slate-200 dark:bg-white group-data-[collapsible=icon]:mx-1 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:py-1 motion-reduce:transition-none'>
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton

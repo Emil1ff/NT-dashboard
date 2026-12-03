@@ -3,7 +3,7 @@ import { UserProvider } from '@features/administration/user/providers/UserProvid
 import { UserTable } from './userTable/UserTable';
 
 export default async function loadUserListing() {
-  const filters = { page: 1, limit: 10000 };
+  const filters = { page: 1, limit: 20 };
   const data = await getUsers(filters);
   return (
     <UserProvider filters={filters} data={data}>

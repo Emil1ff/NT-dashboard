@@ -1,5 +1,5 @@
-import { apiGet } from '@services/api/core/apiClient';
-import { lastPage, record, rows, type PosRecord } from './posPayload';
+import { apiGet, type ApiQuery } from '@services/api/core/apiClient';
+import { lastPage, number, record, rows, total, type PosRecord } from './posPayload';
 
 function collectionPage(value: unknown): unknown {
   const envelope = record(value);
@@ -8,20 +8,53 @@ function collectionPage(value: unknown): unknown {
     : value;
 }
 
-/** Read all pages for small administrative lists consumed by dashboard filters. */
-export async function posCollection(path: string): Promise<PosRecord[]> {
-  const first = collectionPage(
-    await apiGet<unknown>(path, { query: { page: 1 }, preserveEnvelope: true })
+export interface PosPageOptions {
+  page?: number;
+  perPage?: number;
+  query?: ApiQuery;
+}
+
+export interface PosPage {
+  items: PosRecord[];
+  page: number;
+  perPage: number;
+  total: number;
+  lastPage: number;
+}
+
+/** Read exactly one backend page. Page navigation must never preload subsequent pages. */
+export async function posPage(path: string, options: PosPageOptions = {}): Promise<PosPage> {
+  const requestedPage = Math.max(1, options.page ?? 1);
+  const requestedPerPage = Math.max(1, options.perPage ?? 20);
+  const payload = collectionPage(
+    await apiGet<unknown>(path, {
+      query: {
+        ...options.query,
+        page: requestedPage,
+        per_page: requestedPerPage
+      },
+      preserveEnvelope: true
+    })
   );
-  const all = rows(first);
-  const pages = lastPage(first);
-  if (pages > 100) throw new Error('POS result has too many pages for this view');
-  for (let page = 2; page <= pages; page += 1) {
-    all.push(
-      ...rows(
-        collectionPage(await apiGet<unknown>(path, { query: { page }, preserveEnvelope: true }))
-      )
-    );
-  }
-  return all;
+  const container = record(payload);
+  const meta = record(container.meta);
+  const items = rows(payload);
+  const page = Math.max(1, number(container.current_page ?? meta.current_page, requestedPage));
+  const perPage = Math.max(1, number(container.per_page ?? meta.per_page, requestedPerPage));
+
+  return {
+    items,
+    page,
+    perPage,
+    total: total(payload, items.length),
+    lastPage: Math.max(1, lastPage(payload))
+  };
+}
+
+/**
+ * Read a single, bounded page for select options and other small lookups.
+ * Paginated screens must use posPage so their current page and total stay explicit.
+ */
+export async function posCollection(path: string, query: ApiQuery = {}): Promise<PosRecord[]> {
+  return (await posPage(path, { page: 1, perPage: 100, query })).items;
 }

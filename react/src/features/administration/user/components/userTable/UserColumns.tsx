@@ -80,12 +80,14 @@ export function getUserColumns(
         : undefined
     },
     {
+      id: 'email',
       accessorKey: 'email',
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label={t('customer.field.email')} />
       )
     },
     {
+      id: 'phone',
       accessorKey: 'phone',
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label={t('customer.field.phone')} />
@@ -93,6 +95,7 @@ export function getUserColumns(
       cell: ({ row }) => row.original.phone || '—'
     },
     {
+      id: 'role',
       accessorKey: 'role',
       header: ({ column }) => <DataTableColumnHeader column={column} label={t('user.role')} />,
       cell: ({ row }) => getRoleLabel(row.original.role),
@@ -100,6 +103,7 @@ export function getUserColumns(
       meta: { label: t('user.role'), variant: 'multiSelect', options: getRoleOptions(roles) }
     },
     {
+      id: 'status',
       accessorKey: 'status',
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label={t('customer.field.status')} />

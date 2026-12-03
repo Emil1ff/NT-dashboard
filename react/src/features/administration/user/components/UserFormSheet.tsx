@@ -150,7 +150,7 @@ function UserDialog({ user, open, onOpenChange }: Props) {
       setLoadStatus('loading');
       form.reset(userFormValues());
     });
-    const userRequest = user ? getUser(user.id) : Promise.resolve(null);
+    const userRequest = user ? getUser(user.id, user) : Promise.resolve(null);
     void Promise.all([getUserRoleOptions(), userRequest, getUserBranchAssignmentContext()])
       .then(async ([roles, response, branchContext]) => {
         if (!active) return;
@@ -235,7 +235,16 @@ function UserDialog({ user, open, onOpenChange }: Props) {
                         <field.TextField
                           label={t('customer.field.firstName')}
                           required
-                          autoComplete='name'
+                          autoComplete='given-name'
+                        />
+                      )}
+                    />
+                    <form.AppField
+                      name='last_name'
+                      children={(field) => (
+                        <field.TextField
+                          label={t('customer.field.lastName')}
+                          autoComplete='family-name'
                         />
                       )}
                     />

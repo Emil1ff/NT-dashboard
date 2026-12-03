@@ -20,7 +20,7 @@ function salesRepresentative(user: User): ManagementRecord {
 }
 
 export async function getManagementSalesRepresentatives(): Promise<ManagementRecord[]> {
-  const response = await getUsers({ limit: 10_000, roles: sellerRole });
+  const response = await getUsers({ limit: 100, roles: [sellerRole] });
   if (!response.success) throw new Error(response.message);
   return response.users.map(salesRepresentative);
 }

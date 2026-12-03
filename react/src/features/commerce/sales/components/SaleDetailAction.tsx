@@ -8,6 +8,7 @@ import { Button } from '@shared/components/ui/Button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger
@@ -43,7 +44,9 @@ export function SaleDetailAction({ item }: { item: SaleRecord }) {
           <Icons.ellipsis />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end'>
-          <DropdownMenuLabel>{t('customer.actions.title')}</DropdownMenuLabel>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t('customer.actions.title')}</DropdownMenuLabel>
+          </DropdownMenuGroup>
           <DropdownMenuItem onClick={() => void showDetail()}>
             <Icons.eye />
             {t('customer.actions.view')}

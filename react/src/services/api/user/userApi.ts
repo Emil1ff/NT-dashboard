@@ -7,7 +7,7 @@ import type {
   UsersResponse
 } from './userTypes';
 import { getPosBranch, posRequest } from '@services/api/pos/posClient';
-import { posCollection } from '@services/api/pos/posCollection';
+import { posCollection, posPage } from '@services/api/pos/posCollection';
 import {
   id,
   number,
@@ -19,44 +19,102 @@ import {
   type PosRecord
 } from '@services/api/pos/posPayload';
 
-function posUser(item: PosRecord): import('./userTypes').User {
-  const name = text(item.name).trim();
+type User = import('./userTypes').User;
+
+function has(item: PosRecord, key: string): boolean {
+  return Object.hasOwn(item, key);
+}
+
+function posUser(item: PosRecord, fallback?: User): User {
+  const name = has(item, 'name')
+    ? text(item.name).trim()
+    : `${fallback?.first_name ?? ''} ${fallback?.last_name ?? ''}`.trim();
   const [firstName, ...lastName] = name.split(/\s+/);
-  const ownRoles = Array.isArray(item.own_roles) ? item.own_roles : [];
-  const ownStores = Array.isArray(item.stores) ? item.stores : [];
-  const ownWarehouses = Array.isArray(item.warehouses) ? item.warehouses : [];
-  const ownRole = record(ownRoles[0]);
-  const tiers = rows(item.tiers ?? item.bonus_tiers).map((tier) => ({
-    from: number(tier.min ?? tier.from),
-    percent: number(tier.percent)
-  }));
+  const ownRoles = Array.isArray(item.own_roles) ? item.own_roles : undefined;
+  const ownStores = Array.isArray(item.stores) ? item.stores : undefined;
+  const ownWarehouses = Array.isArray(item.warehouses) ? item.warehouses : undefined;
+  const ownRole = record(ownRoles?.[0]);
+  const hasTiers = has(item, 'tiers') || has(item, 'bonus_tiers');
+  const tiers = hasTiers
+    ? rows(item.tiers ?? item.bonus_tiers).map((tier) => ({
+        from: number(tier.min ?? tier.from),
+        percent: number(tier.percent)
+      }))
+    : fallback?.bonusTiers;
+
   return {
-    id: id(item.id),
-    roleId: id(ownRole.id),
+    id: id(item.id) || fallback?.id || 0,
+    roleId: ownRoles ? id(ownRole.id) : fallback?.roleId,
     branchIds: Array.isArray(item.branch_ids)
       ? item.branch_ids.map((branchId) => id(branchId)).filter((branchId) => branchId > 0)
-      : undefined,
-    storeIds: ownStores.map((store) => id(record(store).id)).filter((storeId) => storeId > 0),
+      : fallback?.branchIds,
+    storeIds: ownStores
+      ? ownStores.map((store) => id(record(store).id)).filter((storeId) => storeId > 0)
+      : fallback?.storeIds,
     warehouseIds: ownWarehouses
-      .map((warehouse) => id(record(warehouse).id))
-      .filter((warehouseId) => warehouseId > 0),
-    first_name: text(item.first_name, firstName ?? ''),
-    last_name: text(item.last_name, lastName.join(' ')),
-    email: text(item.email),
-    phone: text(item.phone),
-    status: status(item.status),
-    role: relationName(ownRoles[0]) || text(item.role),
-    avatarUrl: text(item.avatar_url ?? item.avatar),
-    store:
-      ownStores.map(relationName).filter(Boolean).join(', ') ||
-      ownWarehouses.map(relationName).filter(Boolean).join(', ') ||
-      relationName(item.store),
-    bonusMethod: number(item.bonus_method, 1) === 2 ? 'tiered' : 'fixed',
-    bonusPercent: number(item.bonus_percent ?? item.bonus_percent_tier_base),
+      ? ownWarehouses
+          .map((warehouse) => id(record(warehouse).id))
+          .filter((warehouseId) => warehouseId > 0)
+      : fallback?.warehouseIds,
+    first_name: has(item, 'first_name')
+      ? text(item.first_name)
+      : firstName || fallback?.first_name || '',
+    last_name: has(item, 'last_name')
+      ? text(item.last_name)
+      : lastName.join(' ') || fallback?.last_name || '',
+    email: has(item, 'email') ? text(item.email) : fallback?.email || '',
+    phone: has(item, 'phone') ? text(item.phone) : fallback?.phone || '',
+    status: has(item, 'status') ? status(item.status) : fallback?.status || 'active',
+    role: ownRoles
+      ? relationName(ownRoles[0])
+      : has(item, 'role')
+        ? text(item.role)
+        : fallback?.role || '',
+    avatarUrl:
+      has(item, 'avatar_url') || has(item, 'avatar')
+        ? text(item.avatar_url ?? item.avatar)
+        : fallback?.avatarUrl,
+    store: ownStores
+      ? ownStores.map(relationName).filter(Boolean).join(', ')
+      : ownWarehouses
+        ? ownWarehouses.map(relationName).filter(Boolean).join(', ')
+        : has(item, 'store')
+          ? relationName(item.store)
+          : fallback?.store,
+    bonusMethod: has(item, 'bonus_method')
+      ? number(item.bonus_method, 1) === 2
+        ? 'tiered'
+        : 'fixed'
+      : fallback?.bonusMethod,
+    bonusPercent:
+      has(item, 'bonus_percent') || has(item, 'bonus_percent_tier_base')
+        ? number(item.bonus_percent ?? item.bonus_percent_tier_base)
+        : fallback?.bonusPercent,
     bonusTiers: tiers,
-    created_at: text(item.created_at),
-    updated_at: text(item.updated_at)
+    created_at: has(item, 'created_at') ? text(item.created_at) : fallback?.created_at || '',
+    updated_at: has(item, 'updated_at') ? text(item.updated_at) : fallback?.updated_at || ''
   };
+}
+
+function normalizedRole(value: string): string {
+  return value
+    .trim()
+    .toLocaleLowerCase('az')
+    .normalize('NFD')
+    .replaceAll(/\p{Diacritic}/gu, '')
+    .replaceAll('ı', 'i')
+    .replaceAll('ə', 'e')
+    .replaceAll('ş', 's')
+    .replaceAll('ç', 'c')
+    .replaceAll('ğ', 'g');
+}
+
+function userRoleKind(value: string): 'manager' | 'seller' | 'warehouse' | 'other' {
+  const role = normalizedRole(value);
+  if (role === 'manager' || role.includes('menecer')) return 'manager';
+  if (role.includes('satici') || role.includes('seller')) return 'seller';
+  if (role.includes('anbar') || role.includes('warehouse')) return 'warehouse';
+  return 'other';
 }
 
 async function userBody(
@@ -93,8 +151,9 @@ async function userBody(
   const roleChanged = !existing || !sameRole(existing, chosenRoleId, roleName);
   if (roleChanged) {
     const branchId = Number(getPosBranch());
-    const needsStore = roleName === 'Manager' || roleName === 'Satıcı';
-    const needsWarehouse = roleName === 'Satıcı' || roleName === 'Anbar Useri';
+    const roleKind = userRoleKind(roleName);
+    const needsStore = roleKind === 'manager' || roleKind === 'seller';
+    const needsWarehouse = roleKind === 'seller' || roleKind === 'warehouse';
     body.store_ids = [];
     body.warehouses = [];
     if (needsStore) {
@@ -126,42 +185,42 @@ function sameRole(
   roleName: string
 ): boolean {
   if (existing.roleId) return existing.roleId === chosenRoleId;
-  if (existing.role.trim())
-    return existing.role.trim().toLocaleLowerCase() === roleName.trim().toLocaleLowerCase();
-  if (roleName === 'Satıcı')
+  if (existing.role.trim()) return normalizedRole(existing.role) === normalizedRole(roleName);
+  const roleKind = userRoleKind(roleName);
+  if (roleKind === 'seller')
     return Boolean(existing.storeIds?.length) && Boolean(existing.warehouseIds?.length);
-  if (roleName === 'Manager') return Boolean(existing.storeIds?.length);
-  if (roleName === 'Anbar Useri') return Boolean(existing.warehouseIds?.length);
+  if (roleKind === 'manager') return Boolean(existing.storeIds?.length);
+  if (roleKind === 'warehouse') return Boolean(existing.warehouseIds?.length);
   return false;
 }
 
 /** User transport layer. Redux state and request lifecycles belong to userSlice. */
 export async function getUsers(filters: UserFilters): Promise<UsersResponse> {
-  const all = (await posCollection('api/v100/admin/users')).map(posUser);
-  const filtered = all.filter(
-    (item) =>
-      (!filters.search ||
-        `${item.first_name} ${item.last_name} ${item.email}`
-          .toLocaleLowerCase()
-          .includes(filters.search.toLocaleLowerCase())) &&
-      (!filters.roles || item.role === filters.roles)
-  );
   const limit = filters.limit ?? 10;
-  const offset = Math.max(0, (filters.page ?? 1) - 1) * limit;
+  const response = await posPage('api/v100/admin/users', {
+    page: filters.page ?? 1,
+    perPage: limit,
+    query: {
+      search: filters.search,
+      roles: filters.roles?.join(','),
+      status: filters.status,
+      sort: filters.sort
+    }
+  });
   return {
     success: true,
     message: 'Users loaded',
     time: new Date().toISOString(),
-    total_users: filtered.length,
-    offset,
-    limit,
-    users: filtered.slice(offset, offset + limit)
+    total_users: response.total,
+    offset: Math.max(0, response.page - 1) * response.perPage,
+    limit: response.perPage,
+    users: response.items.map((item) => posUser(item))
   };
 }
 
-export async function getUser(id: number): Promise<UserResponse> {
+export async function getUser(id: number, fallback?: User): Promise<UserResponse> {
   const item = await posRequest<PosRecord>(`api/v100/admin/users/${id}`);
-  return { success: true, message: 'User loaded', user: posUser(item) };
+  return { success: true, message: 'User loaded', user: posUser(item, fallback) };
 }
 
 export async function getUserRoleOptions(): Promise<Array<{ value: string; label: string }>> {
@@ -228,7 +287,7 @@ export async function updateUser({ id, values }: UpdateUserPayload): Promise<Use
     method: 'PUT',
     body: JSON.stringify(await userBody(values, existing))
   });
-  const user = posUser(item);
+  const user = posUser(item, existing);
   const branchIds =
     values.branchIds === undefined
       ? user.branchIds

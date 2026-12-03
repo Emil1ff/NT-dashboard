@@ -15,6 +15,7 @@ import { Button } from '@shared/components/ui/Button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger
@@ -182,7 +183,9 @@ function OrderRowActions({ item }: { item: ProductionOrder }) {
           <Icons.ellipsis className='size-4' />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end'>
-          <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
+          </DropdownMenuGroup>
           <DropdownMenuItem onClick={() => setOpen(true)}>
             <Icons.eye className='mr-2 size-4' />
             {t('customer.actions.view')}

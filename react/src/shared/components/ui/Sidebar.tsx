@@ -104,7 +104,42 @@ function SidebarProvider({
 
   // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
+    if (isMobile) {
+      setOpenMobile((mobileOpen) => !mobileOpen);
+      return;
+    }
+
+    const inset = document.querySelector<HTMLElement>("[data-slot='sidebar-inset']");
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!inset || reduceMotion) {
+      setOpen((currentOpen) => !currentOpen);
+      return;
+    }
+
+    // Moving the content by animating the sidebar gap width forces every table,
+    // chart and blurred surface to relayout on each frame. Apply the layout once,
+    // then visually bridge the old and new positions with a compositor animation.
+    const previousLeft = inset.getBoundingClientRect().left;
+    inset.getAnimations().forEach((animation) => animation.cancel());
+    setOpen((currentOpen) => !currentOpen);
+
+    window.requestAnimationFrame(() => {
+      const nextLeft = inset.getBoundingClientRect().left;
+      const offset = previousLeft - nextLeft;
+      if (Math.abs(offset) < 0.5) return;
+
+      inset.animate(
+        [
+          { transform: `translate3d(${offset}px, 0, 0)` },
+          { transform: 'translate3d(0, 0, 0)' }
+        ],
+        {
+          duration: 240,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+        }
+      );
+    });
   }, [isMobile, setOpen, setOpenMobile]);
 
   // Adds a keyboard shortcut to toggle the sidebar.
@@ -257,7 +292,7 @@ function Sidebar({
       <div
         data-slot='sidebar-gap'
         className={cn(
-          'relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear group-data-[resizing=true]/sidebar-wrapper:transition-none',
+          'relative w-(--sidebar-width) bg-transparent',
           'group-data-[collapsible=offcanvas]:w-0',
           'group-data-[side=right]:rotate-180',
           variant === 'floating' || variant === 'inset'
@@ -269,7 +304,7 @@ function Sidebar({
         data-slot='sidebar-container'
         data-side={side}
         className={cn(
-          'fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear group-data-[resizing=true]/sidebar-wrapper:transition-none data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex',
+          'fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] [contain:layout_paint] group-data-[resizing=true]/sidebar-wrapper:transition-none motion-reduce:transition-none data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex',
           // Adjust the padding for floating and inset variants.
           variant === 'floating' || variant === 'inset'
             ? 'p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]'

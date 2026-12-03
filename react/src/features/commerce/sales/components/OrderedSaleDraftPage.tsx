@@ -14,6 +14,7 @@ import { Button } from '@shared/components/ui/Button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger
@@ -334,7 +335,9 @@ function getOrderedSaleDraftColumns({
             <Icons.ellipsis />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end'>
-            <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
+            </DropdownMenuGroup>
             <DropdownMenuItem onClick={() => void onView(row.original)}>
               <Icons.eye /> {t('customer.actions.view')}
             </DropdownMenuItem>

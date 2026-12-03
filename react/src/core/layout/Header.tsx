@@ -43,19 +43,21 @@ function BranchSwitcher() {
         <Icons.store />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' sideOffset={8} className='w-72 rounded-xl p-2'>
-        <DropdownMenuLabel className='rounded-lg bg-muted/50 px-3 py-2.5'>
-          <span className='block text-[11px] font-medium tracking-wide text-muted-foreground uppercase'>
-            {t('branch.label')}
-          </span>
-          <span className='mt-1 block truncate text-sm font-semibold text-foreground'>
-            {selectedBranch.name}
-          </span>
-          {selectedBranch.code && (
-            <span className='mt-0.5 block truncate font-mono text-[11px] text-muted-foreground'>
-              {selectedBranch.code}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className='rounded-lg bg-muted/50 px-3 py-2.5'>
+            <span className='block text-[11px] font-medium tracking-wide text-muted-foreground uppercase'>
+              {t('branch.label')}
             </span>
-          )}
-        </DropdownMenuLabel>
+            <span className='mt-1 block truncate text-sm font-semibold text-foreground'>
+              {selectedBranch.name}
+            </span>
+            {selectedBranch.code && (
+              <span className='mt-0.5 block truncate font-mono text-[11px] text-muted-foreground'>
+                {selectedBranch.code}
+              </span>
+            )}
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           {branches.map((branch) => {

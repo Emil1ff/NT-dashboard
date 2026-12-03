@@ -24,7 +24,8 @@ export type UserStatus = 'active' | 'inactive';
 export interface UserFilters {
   page?: number;
   limit?: number;
-  roles?: string;
+  roles?: string[];
+  status?: UserStatus;
   search?: string;
   sort?: string;
 }

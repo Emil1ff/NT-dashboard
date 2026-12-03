@@ -192,8 +192,10 @@ const userSlice = createSlice({
       })
       .addCase(updateUser.fulfilled, (state, action) => {
         const index = state.items.findIndex((user) => user.id === action.payload.id);
-        if (index !== -1) state.items[index] = action.payload;
-        state.selectedUser = action.payload;
+        if (index !== -1) state.items[index] = { ...state.items[index], ...action.payload };
+        state.selectedUser = state.selectedUser
+          ? { ...state.selectedUser, ...action.payload }
+          : action.payload;
         state.saveStatus = 'succeeded';
       })
       .addCase(updateUser.rejected, (state, action) => {
@@ -218,6 +220,7 @@ const userSlice = createSlice({
   selectors: {
     selectUsers: (state) => state.items,
     selectUserTotal: (state) => state.total,
+    selectUserLimit: (state) => state.limit,
     selectUserListKey: (state) => state.listKey,
     selectUserListStatus: (state) => state.listStatus,
     selectUserSaveStatus: (state) => state.saveStatus,
@@ -247,6 +250,7 @@ export const {
   selectUserFormMode,
   selectUserListKey,
   selectUserListStatus,
+  selectUserLimit,
   selectUsers,
   selectUserSaveStatus,
   selectUserTotal

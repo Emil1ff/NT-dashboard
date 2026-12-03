@@ -13,6 +13,7 @@ import {
 import { Button } from '@shared/components/ui/Button';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import type { User } from '@services/api/user/userTypes';
+import type { UserFilters } from '@services/api/user/userTypes';
 import type { ReactTable } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { UserFormSheetTrigger } from '../UserFormSheet';
@@ -23,6 +24,7 @@ type Translate = (key: TranslationKey, values?: Record<string, string | number>)
 
 interface UserTableActionsProps {
   table: ReactTable<DataTableFeatures, User, unknown>;
+  filters: UserFilters;
 }
 
 interface ExportColumn {
@@ -51,7 +53,7 @@ function getExportValue(user: User, column: ExportColumn, t: Translate): unknown
   return user[column.key];
 }
 
-export function UserTableActions({ table }: UserTableActionsProps) {
+export function UserTableActions({ table, filters }: UserTableActionsProps) {
   const dispatch = useAppDispatch();
   const listStatus = useAppSelector(selectUserListStatus);
   const { locale, t } = useI18n();
@@ -69,7 +71,7 @@ export function UserTableActions({ table }: UserTableActionsProps) {
     .map(([format]) => format);
   async function refreshUsers(): Promise<void> {
     try {
-      await dispatch(fetchUsers({ page: 1, limit: 10000 })).unwrap();
+      await dispatch(fetchUsers(filters)).unwrap();
       toast.success(t('user.refresh.success'));
     } catch {
       toast.error(t('user.refresh.error'));
