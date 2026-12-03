@@ -47,7 +47,9 @@ export function NavUser({ user, variant = 'sidebar' }: NavUserProps) {
   const notificationCount = unreadCount();
 
   useEffect(() => {
-    if (isHeader) loadNotifications();
+    if (!isHeader) return;
+    const timeout = window.setTimeout(loadNotifications, 2000);
+    return () => window.clearTimeout(timeout);
   }, [isHeader, loadNotifications]);
 
   const initials = user.name

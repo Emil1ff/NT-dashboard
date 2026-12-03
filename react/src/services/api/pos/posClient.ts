@@ -24,6 +24,10 @@ export function getPosBranch(): string | null {
   return sessionStorage.getItem(branchKey) || defaultBranchId || null;
 }
 
+export function getPosSessionFingerprint(): string {
+  return `${sessionStorage.getItem(tokenKey) ?? ''}|${getPosBranch() ?? ''}`;
+}
+
 export function clearPosSession(): void {
   sessionStorage.removeItem(tokenKey);
   sessionStorage.removeItem(branchKey);

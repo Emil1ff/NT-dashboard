@@ -3,6 +3,7 @@
 import { clearSession, setSession } from '@core/store/slices/authSlice';
 import type { UserProfile } from '@services/api/auth/authTypes';
 import { getCurrentUser } from '@services/api/auth/authApi';
+import { getSessionBootstrap } from '@services/api/auth/sessionWarmup';
 import { clearPosSession, hasPosSession } from '@services/api/pos/posClient';
 import { Provider } from 'react-redux';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -29,7 +30,11 @@ export function StoreProvider({ children, initialUser }: StoreProviderProps) {
       return;
     }
     let active = true;
-    getCurrentUser()
+    getSessionBootstrap()
+      .then(
+        ({ user }) => user,
+        () => getCurrentUser()
+      )
       .then((user) => {
         if (active) store.dispatch(setSession(user));
       })

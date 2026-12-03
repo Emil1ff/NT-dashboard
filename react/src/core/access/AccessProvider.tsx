@@ -10,6 +10,7 @@ import {
   type ReactNode
 } from 'react';
 import { getSessionAccess, type SessionAccess } from '@services/api/auth/accessApi';
+import { getSessionBootstrap } from '@services/api/auth/sessionWarmup';
 import type { NavigationAccessKey, RequestedPermissionKey } from './accessConfig';
 import { Button } from '@shared/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@shared/components/ui/Card';
@@ -31,11 +32,17 @@ export function AccessProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const reload = useCallback(async () => {
+  const load = useCallback(async (force: boolean) => {
     setLoading(true);
     setError('');
     try {
-      setAccess(await getSessionAccess());
+      const next = force
+        ? await getSessionAccess(true)
+        : await getSessionBootstrap().then(
+            ({ access }) => access,
+            () => getSessionAccess()
+          );
+      setAccess(next);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -43,10 +50,12 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const reload = useCallback(() => load(true), [load]);
+
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- Hydrate branch-scoped access from the API after the branch gate resolves.
-    void reload();
-  }, [reload]);
+    void load(false);
+  }, [load]);
 
   const value = useMemo<AccessContextValue | null>(
     () =>

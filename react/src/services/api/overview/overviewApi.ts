@@ -7,8 +7,7 @@ import type {
   OverviewMetricId,
   TopProduct
 } from './overviewTypes';
-import { apiPost } from '@services/api/core/apiClient';
-import { posRequest, PosApiError } from '@services/api/pos/posClient';
+import { posRequest } from '@services/api/pos/posClient';
 import { number, record, rows, text, type PosRecord } from '@services/api/pos/posPayload';
 
 interface DashboardMetricDefinition {
@@ -222,64 +221,6 @@ const latestSaleDefinitions: Array<{
   { column: 'status', field: 'status', key: 'status' }
 ];
 
-const widgetFields = [
-  ...metricDefinitions.map((definition) => definition.field),
-  ...latestSaleDefinitions.map((definition) => definition.field),
-  'sales_current_year',
-  'sales_all_time',
-  'best_items',
-  'best_items_all_time'
-];
-const destinationPermissions = [
-  ...metricDefinitions.map((definition) => definition.destination),
-  'invoices.view'
-];
-const requestedDashboardPermissions = Array.from(
-  new Set([
-    ...widgetFields.map((field) => `dashboard.fields.${field}.view`),
-    ...destinationPermissions
-  ])
-);
-
-interface DashboardAccessSnapshot {
-  permissions?: Record<string, boolean>;
-}
-
-async function optionalDashboard(
-  path: string,
-  query?: Record<string, string | number | boolean | undefined>
-): Promise<unknown> {
-  try {
-    return await posRequest(path, { query });
-  } catch (error) {
-    if (error instanceof PosApiError) return {};
-    throw error;
-  }
-}
-
-async function optionalDashboardAccess(): Promise<DashboardAccessSnapshot> {
-  try {
-    return await apiPost<DashboardAccessSnapshot>('api/v100/admin/session/access', {
-      navigation: [],
-      permissions: requestedDashboardPermissions
-    });
-  } catch (error) {
-    if (error instanceof PosApiError) return { permissions: {} };
-    throw error;
-  }
-}
-
-function dashboardFieldAllowed(
-  access: DashboardAccessSnapshot,
-  field: string,
-  destination = 'invoices.view'
-): boolean {
-  const permissions = access.permissions ?? {};
-  return (
-    permissions[`dashboard.fields.${field}.view`] === true && permissions[destination] === true
-  );
-}
-
 function topProducts(value: unknown): TopProduct[] {
   return rows(value).map((item) => ({
     id: text(item.id),
@@ -308,46 +249,37 @@ function latestSales(value: unknown): LatestSale[] {
   });
 }
 
-function visibleLatestSaleColumns(
-  access: DashboardAccessSnapshot,
-  items: PosRecord[]
-): LatestSaleColumn[] {
-  return latestSaleDefinitions
-    .filter(
-      (definition) =>
-        dashboardFieldAllowed(access, definition.field) ||
-        items.some((item) => item[definition.key] !== undefined)
-    )
-    .map((definition) => definition.column);
-}
+function visibleLatestSaleColumns(projection: PosRecord, items: PosRecord[]): LatestSaleColumn[] {
+  const allowedColumns = new Set<LatestSaleColumn>(
+    latestSaleDefinitions.map((definition) => definition.column)
+  );
+  const projected = Array.isArray(projection.latest_sale_columns)
+    ? projection.latest_sale_columns.filter(
+        (column): column is LatestSaleColumn =>
+          typeof column === 'string' && allowedColumns.has(column as LatestSaleColumn)
+      )
+    : [];
+  if (projected.length > 0) return projected;
 
-function accessUnavailable(access: DashboardAccessSnapshot): boolean {
-  return access.permissions === undefined || Object.keys(access.permissions).length === 0;
+  return latestSaleDefinitions
+    .filter((definition) => items.some((item) => item[definition.key] !== undefined))
+    .map((definition) => definition.column);
 }
 
 export async function getOverview(
   period: OverviewPeriodFilter = { mode: 'all' }
 ): Promise<OverviewData> {
-  const rangeQuery =
-    period.mode !== 'all' && period.fromDate && period.toDate
-      ? { from_date: period.fromDate, to_date: period.toDate }
-      : undefined;
-  const cardQuery = {
+  const query = {
     cards_period: period.mode,
     cards_from: period.mode === 'custom' ? period.fromDate : undefined,
-    cards_to: period.mode === 'custom' ? period.toDate : undefined
+    cards_to: period.mode === 'custom' ? period.toDate : undefined,
+    from_date: period.mode !== 'all' ? period.fromDate : undefined,
+    to_date: period.mode !== 'all' ? period.toDate : undefined
   };
-  const [summaryData, access, chartData, currentTopData, allTimeTopData] = await Promise.all([
-    posRequest<unknown>('api/v100/admin/home-page', { query: cardQuery }),
-    optionalDashboardAccess(),
-    optionalDashboard('api/v100/admin/sale-chart-data', rangeQuery),
-    optionalDashboard('api/v100/admin/top-product'),
-    optionalDashboard('api/v100/admin/top-product?period=all-time')
-  ]);
+  const summaryData = await posRequest<unknown>('api/v100/admin/home-page', { query });
   const summary = record(summaryData);
   const projection = record(summary.overview);
   const serverSections = record(projection.sections);
-  const hasServerProjection = Array.isArray(projection.metrics);
   const projectedMetrics = new Map<OverviewMetricId, OverviewMetric>();
 
   for (const item of rows(projection.metrics)) {
@@ -363,40 +295,15 @@ export async function getOverview(
 
   const metrics = metricDefinitions.flatMap((definition): OverviewMetric[] => {
     const projected = projectedMetrics.get(definition.id);
-    if (projected) return [projected];
-    if (
-      hasServerProjection &&
-      !dashboardFieldAllowed(access, definition.field, definition.destination)
-    ) {
-      return [];
-    }
-    if (summary[definition.key] === undefined) return [];
-    return [
-      {
-        id: definition.id,
-        value: number(summary[definition.key]),
-        format: definition.format,
-        href: definition.href
-      }
-    ];
+    return projected ? [projected] : [];
   });
 
-  const chart = record(chartData);
-  const currentSales = Array.isArray(chart.graph_data) ? chart.graph_data : [];
-  const allTimeSales = Array.isArray(chart.pie_graph_data) ? chart.pie_graph_data : [];
+  const currentSales = Array.isArray(projection.monthly_sales) ? projection.monthly_sales : [];
+  const allTimeSales = Array.isArray(projection.all_time_monthly_sales)
+    ? projection.all_time_monthly_sales
+    : [];
   const latestRows = rows(summary.latest_sale);
-  const latestSaleColumns = visibleLatestSaleColumns(access, latestRows);
-  const canViewCurrentTop = dashboardFieldAllowed(access, 'best_items');
-  const canViewAllTimeTop = dashboardFieldAllowed(access, 'best_items_all_time');
-  const canViewCurrentSales = dashboardFieldAllowed(access, 'sales_current_year');
-  const canViewAllTimeSales = dashboardFieldAllowed(access, 'sales_all_time');
-
-  if (period.mode !== 'all' && chart.total !== undefined) {
-    const salesMetric = metrics.find((metric) => metric.id === 'salesAmount');
-    if (salesMetric && (canViewCurrentSales || accessUnavailable(access))) {
-      salesMetric.value = number(chart.total);
-    }
-  }
+  const latestSaleColumns = visibleLatestSaleColumns(projection, latestRows);
 
   return {
     metrics,
@@ -411,16 +318,13 @@ export async function getOverview(
       purchases: 0
     })),
     salesByChannel: [],
-    topProducts: topProducts(currentTopData),
-    topProductsAllTime: topProducts(allTimeTopData),
+    topProducts: topProducts(projection.top_products),
+    topProductsAllTime: topProducts(projection.top_products_all_time),
     latestSales: latestSales(latestRows),
     latestSaleColumns,
     sections: {
-      salesChart:
-        canViewCurrentSales || (accessUnavailable(access) && serverSections.sales_chart === true),
-      allTimeSalesChart:
-        canViewAllTimeSales ||
-        (accessUnavailable(access) && serverSections.sales_chart_all_time === true),
+      salesChart: serverSections.sales_chart === true,
+      allTimeSalesChart: serverSections.sales_chart_all_time === true,
       salesChannel: false,
       financialMetrics: metrics.some((metric) =>
         [
@@ -444,14 +348,8 @@ export async function getOverview(
           'lowStock'
         ].includes(metric.id)
       ),
-      topProducts:
-        canViewCurrentTop ||
-        (accessUnavailable(access) &&
-          serverSections.top_products === true &&
-          serverSections.top_products_all_time !== true),
-      topProductsAllTime:
-        canViewAllTimeTop ||
-        (accessUnavailable(access) && serverSections.top_products_all_time === true),
+      topProducts: serverSections.top_products === true,
+      topProductsAllTime: serverSections.top_products_all_time === true,
       latestSales: serverSections.latest_sales === true && latestSaleColumns.length > 0
     },
     generatedAt: new Date().toISOString()

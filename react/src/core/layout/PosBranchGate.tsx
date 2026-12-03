@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getAvailableBranches, type PosBranch } from '@services/api/auth/authApi';
+import { getSessionBootstrap } from '@services/api/auth/sessionWarmup';
 import { getPosBranch, setPosBranch } from '@services/api/pos/posClient';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { Button } from '@shared/components/ui/Button';
@@ -22,7 +23,11 @@ export function PosBranchGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    getAvailableBranches(retry)
+    getSessionBootstrap(retry > 0)
+      .then(
+        ({ branches: items }) => items,
+        () => getAvailableBranches(retry)
+      )
       .then((items) => {
         if (!active) return;
         setBranches(items);
