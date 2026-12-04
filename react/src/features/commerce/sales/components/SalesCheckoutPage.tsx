@@ -1843,6 +1843,7 @@ function PaymentDialog({
                 value={customerSearch}
                 onChange={setCustomerSearch}
                 onSearch={() => onSearchCustomers(customerSearch)}
+                searchLabel={t('sales.checkout.customerSearch')}
               />
             </div>
           ) : null}
@@ -1912,7 +1913,7 @@ function PaymentDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         finalFocus={returnFocus}
-        className='grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-[min(48rem,calc(100vw-2rem))]'
+        className='grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-[min(54rem,calc(100vw-2rem))]'
       >
         <DialogHeader className='border-b px-6 py-5 pr-12'>
           <DialogTitle>
@@ -1958,7 +1959,7 @@ function PaymentDialog({
                 <LabeledInput
                   label={t(ordered ? 'sales.checkout.advance' : 'sales.amountReceived')}
                   value={paid}
-                  className='h-11 text-base tabular-nums'
+                  className='h-12 text-xl font-semibold tabular-nums sm:h-14 sm:text-2xl md:text-2xl'
                   inputMode='decimal'
                   disabled={saving || !canEditPaid}
                   onChange={(value) => {
@@ -1978,10 +1979,10 @@ function PaymentDialog({
               </div>
               {canEditPaid ? (
                 <div className='sm:col-start-2 sm:row-span-2 sm:row-start-1'>
-                  <TouchKeypad value={paid} onChange={onPaidChange} disabled={saving} />
+                  <TouchKeypad value={paid} onChange={onPaidChange} disabled={saving} large />
                 </div>
               ) : null}
-              <div className='space-y-2 rounded-xl bg-muted/40 p-3 sm:col-start-1'>
+              <div className='space-y-2 rounded-xl bg-muted/40 p-3 sm:col-start-1 [&_strong]:text-lg sm:[&_strong]:text-xl'>
                 <SummaryRow label={t('sales.total')} value={formatCurrency(locale, total)} />
                 <SummaryRow label={t('sales.debt')} value={formatCurrency(locale, debt)} />
                 {paymentType === 'cash' ? (
