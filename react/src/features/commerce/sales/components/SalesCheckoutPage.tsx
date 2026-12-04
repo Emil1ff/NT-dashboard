@@ -97,6 +97,12 @@ export function SalesCheckoutPage() {
   const canEditDueDate = can('invoice_create_edit.fields.due_date.update');
   const canEditNotes = can('invoice_create_edit.fields.notes.update');
   const canEditDelivery = can('invoice_create_edit.fields.delivery_status.update');
+  const canViewStocks = can('product_stocks.view');
+  const canViewCustomers = can('customers.view');
+  const canViewWarehouses = can('warehouses.list');
+  const canViewCategories = can('product_categories.view');
+  const canViewProducts = can('products.view');
+  const canViewProductDetail = can('product_detail.view');
   const canEditBilling = can('invoice_create_edit.fields.billing_name.update');
   const canEditShipping = can('invoice_create_edit.fields.shipping_name.update');
   const canEditPaymentType = can('invoice_create_edit.fields.payment_type.update');
@@ -151,7 +157,13 @@ export function SalesCheckoutPage() {
     setLoading(true);
     setLoadError('');
     try {
-      const loaded = await getSaleOptions();
+      const loaded = await getSaleOptions({
+        stocks: canViewStocks,
+        customers: canViewCustomers,
+        warehouses: canViewWarehouses,
+        categories: canViewCategories,
+        products: canViewProducts
+      });
       setOptions(loaded);
       const firstStockedWarehouse = loaded.products
         .map((product) => product.warehouseId)
@@ -165,7 +177,7 @@ export function SalesCheckoutPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canViewCategories, canViewCustomers, canViewProducts, canViewStocks, canViewWarehouses]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- Hydrate the branch-scoped checkout catalog on entry.
@@ -230,6 +242,10 @@ export function SalesCheckoutPage() {
   async function addProduct(product: SaleProduct) {
     if (!canManageItems) return;
     let productInfoId = product.infoId;
+    if (!productInfoId && !canViewProductDetail) {
+      toast.error(t('common.noAccess'));
+      return;
+    }
     try {
       productInfoId ??= await getSaleProductInfoId(product.productId);
     } catch (error) {

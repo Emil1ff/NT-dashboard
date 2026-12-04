@@ -62,13 +62,21 @@ function flag(value: unknown): boolean {
   return value === true || value === 1 || value === '1' || value === 'true';
 }
 
-export async function getSaleOptions(): Promise<SaleOptions> {
+export interface SaleOptionAccess {
+  stocks: boolean;
+  customers: boolean;
+  warehouses: boolean;
+  categories: boolean;
+  products: boolean;
+}
+
+export async function getSaleOptions(access: SaleOptionAccess): Promise<SaleOptions> {
   const [stocks, customers, warehouses, categoryRows, productRows] = await Promise.all([
-    posCollection('api/v100/admin/product-stocks'),
-    posCollection('api/v100/admin/dropdown-customers'),
-    posCollection('api/v100/admin/warehouses'),
-    posCollection('api/v100/admin/categories').catch(() => []),
-    posCollection('api/v100/admin/product-list').catch(() => [])
+    access.stocks ? posCollection('api/v100/admin/product-stocks') : Promise.resolve([]),
+    access.customers ? posCollection('api/v100/admin/dropdown-customers') : Promise.resolve([]),
+    access.warehouses ? posCollection('api/v100/admin/warehouses') : Promise.resolve([]),
+    access.categories ? posCollection('api/v100/admin/categories') : Promise.resolve([]),
+    access.products ? posCollection('api/v100/admin/product-list') : Promise.resolve([])
   ]);
   const warehouseIds = new Map(
     warehouses.flatMap((warehouse) => {
