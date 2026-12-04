@@ -21,28 +21,36 @@ import { useAccess } from '@core/access/AccessProvider';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { SaleDetailAction } from './SaleDetailAction';
 import { getSales, getSalesWarehouseNames } from '@services/api/sales/salesApi';
-import type { SaleRecord } from '@services/api/sales/salesTypes';
+import type { SaleMode, SaleRecord } from '@services/api/sales/salesTypes';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
-export function SalesPage() {
+export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const { t } = useI18n();
   const { can } = useAccess();
   const navigate = useNavigate();
-  const canCreate = can('invoice_create_edit.create');
+  const ordered = mode === 'ordered';
+  const canCreate = can(ordered ? 'invoice_backorder_create.create' : 'invoice_create_edit.create');
+  const canList = !ordered || can('invoice_backorders.view');
+  const title = t(ordered ? 'sales.checkout.orderTitle' : 'sales.title');
+  const createLabel = t(ordered ? 'sales.checkout.newOrder' : 'sales.newSale');
   const canListWarehouses = can('warehouses.list');
   const [items, setItems] = useState<SaleRecord[]>([]);
   const [warehouseNames, setWarehouseNames] = useState<Map<number, string> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [page, setPage] = useState(1);
+  const [lastPage, setLastPage] = useState(1);
 
   const load = useCallback(
     async (announce = false) => {
+      if (!canList) return;
       setLoading(true);
       setError('');
       try {
-        const response = await getSales();
+        const response = await getSales(mode, page);
         setItems(response.items);
+        setLastPage(response.lastPage);
         if (announce) toast.success(t('sales.refreshed'));
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : String(reason));
@@ -50,7 +58,7 @@ export function SalesPage() {
         setLoading(false);
       }
     },
-    [t]
+    [canList, mode, page, t]
   );
 
   useEffect(() => {
@@ -86,47 +94,84 @@ export function SalesPage() {
       })),
     [items, warehouseNames]
   );
-  const openCashier = () => navigate('/dashboard/accounting/sales/create');
+  const openCashier = () =>
+    navigate(
+      ordered ? '/dashboard/accounting/order-sales/create' : '/dashboard/accounting/sales/create'
+    );
 
   return (
     <PageContainer
-      pageTitle={t('sales.title')}
+      pageTitle={title}
       scrollMode='contained'
       pageHeaderAction={
-        canCreate && (loading || error) ? (
-          <Button onClick={openCashier}>
-            <Icons.add data-icon='inline-start' />
-            {t('sales.newSale')}
-          </Button>
-        ) : undefined
+        <div className='flex flex-wrap gap-2'>
+          {ordered && canList ? (
+            <Button
+              variant='outline'
+              onClick={() => navigate('/dashboard/accounting/order-sales/drafts')}
+            >
+              {t('orderedSales.title')}
+            </Button>
+          ) : null}
+          {canCreate && (!canList || loading || error) ? (
+            <Button onClick={openCashier}>
+              <Icons.add data-icon='inline-start' />
+              {createLabel}
+            </Button>
+          ) : null}
+        </div>
       }
     >
-      <div className='flex min-h-0 flex-1 flex-col'>
-        <DataListTable<SaleRecord, Omit<SalesTableActionsProps, 'table'>>
-          ariaLabel={t('sales.title')}
-          loading={loading}
-          error={error}
-          onRetry={() => void load()}
-          fillRows
-          options={{
-            data: rows,
-            columns: getColumns(t),
-            mode: 'client',
-            shallow: true,
-            debounceMs: 300,
-            initialState: {
-              pagination: { pageIndex: 0, pageSize: 10 },
-              columnPinning: { start: [], end: ['actions'] }
-            }
-          }}
-          actionComponent={SalesTableActions}
-          actionProps={{
-            canCreate,
-            onCreate: openCashier,
-            onRefresh: () => void load(true)
-          }}
-        />
-      </div>
+      {canList ? (
+        <div className='flex min-h-0 flex-1 flex-col gap-2'>
+          <DataListTable<SaleRecord, Omit<SalesTableActionsProps, 'table'>>
+            ariaLabel={title}
+            loading={loading}
+            error={error}
+            onRetry={() => void load()}
+            fillRows
+            options={{
+              data: rows,
+              columns: getColumns(t),
+              mode: 'client',
+              shallow: true,
+              debounceMs: 300,
+              initialState: {
+                pagination: { pageIndex: 0, pageSize: 10 },
+                columnPinning: { start: [], end: ['actions'] }
+              }
+            }}
+            actionComponent={SalesTableActions}
+            actionProps={{
+              canCreate,
+              createLabel,
+              onCreate: openCashier,
+              onRefresh: () => void load(true)
+            }}
+          />
+          {lastPage > 1 ? (
+            <div className='flex items-center justify-end gap-2'>
+              <Button
+                variant='outline'
+                disabled={loading || page <= 1}
+                onClick={() => setPage(page - 1)}
+              >
+                {t('common.previous')}
+              </Button>
+              <span className='px-2 text-sm tabular-nums'>
+                {page} / {lastPage}
+              </span>
+              <Button
+                variant='outline'
+                disabled={loading || page >= lastPage}
+                onClick={() => setPage(page + 1)}
+              >
+                {t('common.next')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </PageContainer>
   );
 }
@@ -249,11 +294,18 @@ function SaleRowActions({ item }: { item: SaleRecord }) {
 interface SalesTableActionsProps {
   table: ReactTable<DataTableFeatures, SaleRecord, unknown>;
   canCreate: boolean;
+  createLabel: string;
   onCreate: () => void;
   onRefresh: () => void;
 }
 
-function SalesTableActions({ table, canCreate, onCreate, onRefresh }: SalesTableActionsProps) {
+function SalesTableActions({
+  table,
+  canCreate,
+  createLabel,
+  onCreate,
+  onRefresh
+}: SalesTableActionsProps) {
   const { locale, t } = useI18n();
   const exportColumns: DataTableExportColumn<SaleRecord>[] = [
     { label: 'ID', getValue: (item) => item.id },
@@ -271,7 +323,7 @@ function SalesTableActions({ table, canCreate, onCreate, onRefresh }: SalesTable
       {canCreate ? (
         <Button onClick={onCreate}>
           <Icons.add data-icon='inline-start' />
-          {t('sales.newSale')}
+          {createLabel}
         </Button>
       ) : null}
       <DataTableExportButtons

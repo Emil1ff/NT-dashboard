@@ -4,12 +4,13 @@ import type {
   SaleAddress,
   SaleCreateResult,
   SaleInput,
+  SaleMode,
   SaleOptions,
   SaleRecord,
   SalesResponse
 } from './salesTypes';
-import { getPosBranch, posRequest } from '@services/api/pos/posClient';
-import { posCollection } from '@services/api/pos/posCollection';
+import { posRequest } from '@services/api/pos/posClient';
+import { posCollection, posPage } from '@services/api/pos/posCollection';
 import {
   id,
   number,
@@ -24,7 +25,13 @@ function salePaymentType(value: unknown): SaleRecord['paymentType'] {
   const normalized = text(value).trim().toLocaleLowerCase();
   if (normalized === 'cash' || normalized === 'nağd') return 'cash';
   if (normalized === 'bank' || normalized === 'bank köçürməsi') return 'bank';
-  if (normalized === 'card' || normalized === 'online' || normalized === 'kart') return 'card';
+  if (
+    normalized === 'card_to_card' ||
+    normalized === 'card' ||
+    normalized === 'online' ||
+    normalized === 'kart'
+  )
+    return 'card';
   return undefined;
 }
 
@@ -62,93 +69,83 @@ function flag(value: unknown): boolean {
   return value === true || value === 1 || value === '1' || value === 'true';
 }
 
-function stockWarehouseId(item: PosRecord): number {
-  return id(item.warehouse_id ?? record(item.warehouse).id);
+function saleOptions(value: unknown) {
+  return rows(value)
+    .map((item) => ({ id: id(item.id), name: text(item.name).trim() }))
+    .filter((item) => item.id > 0 && item.name);
 }
 
-export async function getSaleCatalog(canListWarehouses: boolean) {
-  const stocks = (await posCollection('api/v100/admin/product-stocks')).filter(
-    (item) => number(item.quantity ?? item.stock) > 0
-  );
-  const needsWarehouse = !stocks.length || stocks.some((item) => !stockWarehouseId(item));
-  const warehouses =
-    canListWarehouses && needsWarehouse ? await posCollection('api/v100/admin/warehouses') : [];
-  const warehouseIds = new Map(
-    warehouses.map((warehouse) => [text(warehouse.name).trim().toLowerCase(), id(warehouse.id)])
-  );
-  const products: SaleOptions['products'] = stocks
-    .map((item) => {
-      const product = record(item.product);
-      const productInfo = record(item.product_info);
-      return {
-        id: id(item.product_stock_id ?? item.id),
-        productId: id(item.product_id ?? product.id),
-        infoId: id(item.product_info_id ?? productInfo.id) || undefined,
-        warehouseId:
-          stockWarehouseId(item) ||
-          warehouseIds.get(relationName(item.warehouse).trim().toLowerCase()) ||
-          0,
-        name: text(item.product_name) || relationName(item.product),
-        code: text(item.sku ?? productInfo.sku ?? product.sku ?? item.barcode ?? product.barcode),
-        barcode: text(item.barcode ?? productInfo.barcode ?? product.barcode),
-        stock: number(item.quantity ?? item.stock),
-        price: number(
-          item.price_for_sale ??
-            item.stock_customer_buying_price ??
-            item.customer_buying_price ??
-            item.price
-        ),
-        imageUrl: text(item.display_image_url ?? item.image_url ?? product.thumb_url) || undefined,
-        categoryId: id(item.category_id ?? product.category_id) || undefined
-      };
+export async function getSaleCatalog(
+  mode: SaleMode,
+  search = '',
+  categoryId = 'all',
+  page = 1,
+  signal?: AbortSignal
+) {
+  const response = record(
+    await posRequest(`api/v100/admin/invoices/checkout/catalog/${mode}`, {
+      query: {
+        search: search || undefined,
+        category_id: categoryId === 'all' ? undefined : categoryId,
+        page
+      },
+      signal
     })
-    .filter((item) => item.id > 0 && item.productId > 0 && item.warehouseId > 0);
-  const stockedWarehouseId = products.reduce(
-    (lowest, product) => Math.min(lowest, product.warehouseId),
-    Infinity
   );
-  return {
-    products,
-    warehouseId: Number.isFinite(stockedWarehouseId) ? stockedWarehouseId : id(warehouses[0]?.id)
-  };
-}
-
-export async function getSaleCustomers(): Promise<SaleOptions['customers']> {
-  return (await posCollection('api/v100/admin/dropdown-customers'))
+  const warehouseId = id(response.warehouse_id);
+  const products: SaleOptions['products'] = rows(response.products)
     .map((item) => ({
       id: id(item.id),
-      name:
-        text(item.full_name).trim() ||
-        `${text(item.first_name)} ${text(item.last_name)}`.trim() ||
-        `#${id(item.id)}`
+      productId: id(item.product_id),
+      infoId: id(item.product_info_id) || undefined,
+      warehouseId,
+      name: text(item.name),
+      code: text(item.code),
+      barcode: text(item.barcode),
+      stock: number(item.stock),
+      price: number(item.price),
+      imageUrl: text(item.image_url) || undefined,
+      categoryId: id(item.category_id) || undefined
     }))
-    .filter((item) => item.id > 0);
-}
-
-export async function getSaleCategoryOptions(needProductMetadata: boolean) {
-  const [categoryRows, productRows] = await Promise.all([
-    posCollection('api/v100/admin/categories'),
-    needProductMetadata ? posCollection('api/v100/admin/product-list') : Promise.resolve([])
-  ]);
+    .filter((item) => item.id > 0 && item.productId > 0);
   return {
-    categories: categoryRows
-      .map((item) => ({ id: id(item.id), name: text(item.name) }))
-      .filter((item) => item.id > 0 && item.name),
-    products: new Map(
-      productRows.map((product) => [
-        id(product.id),
-        {
-          categoryId: id(product.category_id) || undefined,
-          imageUrl: text(product.thumb_url ?? product.image) || undefined
-        }
-      ])
-    )
+    products,
+    warehouseId,
+    storeId: id(response.store_id),
+    date: text(response.date),
+    shiftRequired: flag(response.shift_required),
+    shiftOpen: flag(response.shift_open),
+    hasMore: flag(response.has_more),
+    categories: saleOptions(response.categories),
+    suppliers: saleOptions(response.suppliers)
   };
 }
 
-export async function getSales(): Promise<SalesResponse> {
-  const invoices = await posCollection('api/v100/admin/invoice-list');
-  const items: SaleRecord[] = invoices.map((item) => ({
+export function openCheckoutShift(storeId: number, openingAmount?: number) {
+  return posRequest('api/v100/admin/cashier-shifts', {
+    method: 'POST',
+    body: JSON.stringify({ store_id: storeId, opening_amount: openingAmount })
+  });
+}
+
+export async function getSaleCustomers(
+  mode: SaleMode,
+  search: string
+): Promise<SaleOptions['customers']> {
+  const payload = record(
+    await posRequest(`api/v100/admin/invoices/checkout/customers/${mode}`, {
+      query: { search: search || undefined }
+    })
+  );
+  return saleOptions(payload.customers);
+}
+
+export async function getSales(mode: SaleMode, page: number): Promise<SalesResponse> {
+  const invoices = await posPage(
+    mode === 'ordered' ? 'api/v100/admin/invoices/backorder' : 'api/v100/admin/invoice-list',
+    { page, perPage: 10, query: mode === 'normal' ? { sale_mode: mode } : undefined }
+  );
+  const items: SaleRecord[] = invoices.items.map((item) => ({
     id: id(item.id),
     invoiceNumber: text(item.invoice_number),
     warehouse: relationName(item.warehouse) || text(item.warehouse_name),
@@ -162,7 +159,13 @@ export async function getSales(): Promise<SalesResponse> {
     status: item.status === 'pending' ? 'draft' : 'completed',
     deliveryStatus: item.delivery_status === 'delivered' ? 'delivered' : 'pending'
   }));
-  return { success: true, items, total: items.length };
+  return {
+    success: true,
+    items,
+    total: invoices.total,
+    page: invoices.page,
+    lastPage: invoices.lastPage
+  };
 }
 
 export async function getSalesWarehouseNames(): Promise<Map<number, string>> {
@@ -174,62 +177,85 @@ export function getSaleDetail(invoiceId: number): Promise<PosRecord> {
   return posRequest<PosRecord>(`api/v100/admin/invoice-details/${invoiceId}`);
 }
 
-export async function createSale(
-  values: SaleInput,
-  submissionKey: string
-): Promise<SaleCreateResult> {
-  if (!values.customerId || !values.warehouseId || values.items.length === 0) {
-    throw new Error('Select a POS customer, warehouse and stocked product');
-  }
-  const response = await posRequest<unknown>('api/v100/admin/invoice-create', {
-    method: 'POST',
-    body: JSON.stringify({
-      submission_key: submissionKey,
-      date: values.date,
-      ...(values.dueDate ? { due_date: values.dueDate } : {}),
-      warehouse_id: values.warehouseId,
-      customer_id: values.customerId,
-      payment_type: values.paymentType === 'card' ? 'online' : values.paymentType,
-      total_paid: values.paid,
-      ...(values.paid < values.total ? { credit_sale: true } : {}),
-      ...(values.discountPercent > 0
-        ? { discount: values.discountPercent, discount_type: 'percent' }
-        : {}),
-      ...(values.notes ? { notes: values.notes } : {}),
-      ...(values.billing ? { billing: addressBody(values.billing) } : {}),
-      ...(values.shipping ? { shipping: addressBody(values.shipping) } : {}),
-      status: values.status === 'draft' ? 'pending' : undefined,
-      ...(values.deliveryStatus === 'delivered' ? { is_delivered: true } : {}),
-      items: values.items.map((item) => ({
-        product_stock_id: item.productStockId,
-        // The invoice API resolves an omitted identity from the authorized stock row.
-        product_info_id: item.productInfoId,
-        product_id: item.productId,
-        name: item.productName,
-        sku: item.code,
-        quantity: item.quantity,
-        price: item.unitPrice,
-        ...(item.discountPercent > 0
-          ? { discount: item.discountPercent, discount_type: 'percent' }
-          : {})
-      }))
-    })
-  });
-  const payload = record(response);
-  const data = record(payload.data);
-  const invoiceId = id(data.id ?? payload.id);
-  if (invoiceId <= 0) throw new Error(text(payload.message) || 'Invoice could not be created');
-  return { id: invoiceId };
+function supplierLine(item: SaleInput['items'][number]) {
+  return {
+    order_from_supplier: item.orderFromSupplier || undefined,
+    purchase_supplier_id: item.supplierId || undefined,
+    purchase_expected_delivery_date: item.expectedDate || undefined
+  };
 }
 
-export function getSaleStoreId(): number {
-  return id(getPosBranch());
+export async function createSale(
+  values: SaleInput,
+  submissionKey: string,
+  options: { sendPrice: boolean; sendLineDiscount: boolean }
+): Promise<SaleCreateResult> {
+  const ordered = values.mode === 'ordered';
+  const response = await posRequest<unknown>(
+    ordered ? 'api/v100/admin/invoices/backorder' : 'api/v100/admin/invoices/checkout',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        submission_key: submissionKey,
+        pos_cart_id: values.reservation?.id,
+        pos_cart_version: values.reservation?.version,
+        normal_sale: !ordered,
+        date: values.date,
+        due_date: values.dueDate,
+        store_id: values.storeId,
+        warehouse_id: values.warehouseId,
+        customer_id: values.customerId,
+        walkin_customer: values.walkIn
+          ? { full_name: values.walkIn.name, phone: values.walkIn.phone }
+          : undefined,
+        payment_type: values.paymentType === 'card' ? 'online' : values.paymentType,
+        total_paid: values.paid,
+        received_amount: values.received,
+        credit_sale: values.creditSale || undefined,
+        discount: values.discountPercent,
+        discount_type: values.discountPercent ? 'percent' : undefined,
+        notes: values.notes || undefined,
+        billing: values.billing ? addressBody(values.billing) : undefined,
+        shipping: values.shipping ? addressBody(values.shipping) : undefined,
+        is_delivered: values.deliveryStatus ? values.deliveryStatus === 'delivered' : undefined,
+        backorder_fulfillment_type:
+          ordered && values.items.some((item) => item.supplierId) ? 'purchase_order' : undefined,
+        items: values.items.map((item) => ({
+          product_stock_id: item.productStockId,
+          product_info_id: item.productInfoId,
+          product_id: item.productId,
+          name: item.productName,
+          quantity: item.quantity,
+          price: options.sendPrice ? item.unitPrice : undefined,
+          ...(options.sendLineDiscount && item.discountPercent > 0
+            ? { discount: item.discountPercent, discount_type: 'percent' }
+            : {}),
+          ...(ordered ? supplierLine(item) : {})
+        }))
+      })
+    }
+  );
+  const payload = record(response);
+  const invoiceId = id(record(payload.data).id ?? payload.invoice ?? payload.id);
+  if (invoiceId <= 0) throw new Error(text(payload.message) || 'Invoice could not be created');
+  return {
+    id: invoiceId,
+    stockAvailability: new Map(
+      rows(payload.stock_availability).map((item) => [
+        id(item.product_stock_id),
+        number(item.available_quantity)
+      ])
+    )
+  };
 }
 
 function heldSale(value: unknown, includeDraft = false): HeldSale {
   const cart = record(value);
   const snapshot = record(cart.snapshot);
   const form = record(snapshot.form);
+  const availableStock = new Map(
+    rows(cart.lines).map((line) => [id(line.product_stock_id), number(line.available_for_cart)])
+  );
   const items = rows(form.items).map((item) => ({
     productStockId: id(item.product_stock_id ?? item.id),
     productInfoId: id(item.product_info_id) || undefined,
@@ -239,7 +265,12 @@ function heldSale(value: unknown, includeDraft = false): HeldSale {
     quantity: number(item.quantity),
     unitPrice: number(item.price),
     discountPercent: text(item.discount_type) === 'percent' ? number(item.discount) : 0,
-    stock: number(item.stock ?? item.stock_quantity)
+    stock:
+      availableStock.get(id(item.product_stock_id ?? item.id)) ??
+      number(item.stock ?? item.stock_quantity),
+    orderFromSupplier: flag(item.order_from_supplier),
+    supplierId: id(item.purchase_supplier_id) || undefined,
+    expectedDate: text(item.purchase_expected_delivery_date)
   }));
   const total = number(
     snapshot.total,
@@ -251,6 +282,10 @@ function heldSale(value: unknown, includeDraft = false): HeldSale {
   const paymentType = salePaymentType(form.payment_type) ?? 'cash';
   const draft: HeldSaleDraft = {
     customerId: id(form.customer_id),
+    walkIn: {
+      name: text(record(form.walkin_customer).full_name),
+      phone: text(record(form.walkin_customer).phone)
+    },
     warehouseId: id(form.warehouse_id),
     items,
     date: text(form.date),
@@ -281,11 +316,15 @@ function heldSale(value: unknown, includeDraft = false): HeldSale {
   };
 }
 
-export async function getHeldSales(storeId: number, warehouseId: number): Promise<HeldSale[]> {
+export async function getHeldSales(
+  storeId: number,
+  warehouseId: number,
+  mode: SaleMode
+): Promise<HeldSale[]> {
   if (!storeId || !warehouseId) return [];
   const payload = record(
     await posRequest<unknown>('api/v100/admin/pos-carts', {
-      query: { store_id: storeId, warehouse_id: warehouseId, sale_mode: 'normal' }
+      query: { store_id: storeId, warehouse_id: warehouseId, sale_mode: mode }
     })
   );
   return rows(payload.carts).map((cart) => heldSale(cart));
@@ -293,15 +332,23 @@ export async function getHeldSales(storeId: number, warehouseId: number): Promis
 
 export async function holdSale(
   storeId: number,
+  mode: SaleMode,
   draft: HeldSaleDraft,
   customerName: string,
   total: number,
-  durationMinutes?: number
+  options: {
+    durationMinutes?: number;
+    reservation?: Pick<HeldSale, 'id' | 'version'>;
+    hold?: boolean;
+  } = {}
 ): Promise<HeldSale> {
   const form = {
     date: draft.date,
     due_date: draft.dueDate,
-    customer_id: draft.customerId,
+    customer_id: draft.customerId || null,
+    walkin_customer: draft.walkIn
+      ? { full_name: draft.walkIn.name, phone: draft.walkIn.phone }
+      : undefined,
     warehouse_id: draft.warehouseId,
     billing: addressBody(draft.billing),
     shipping: addressBody(draft.shipping),
@@ -315,6 +362,8 @@ export async function holdSale(
       sku: item.code,
       quantity: item.quantity,
       price: item.unitPrice,
+      stock: item.stock,
+      ...(mode === 'ordered' ? supplierLine(item) : {}),
       ...(item.discountPercent > 0
         ? { discount: item.discountPercent, discount_type: 'percent' }
         : {})
@@ -329,16 +378,17 @@ export async function holdSale(
   const payload = await posRequest<unknown>('api/v100/admin/pos-carts', {
     method: 'POST',
     body: JSON.stringify({
-      id: crypto.randomUUID(),
-      version: 0,
-      hold: true,
+      id: options.reservation?.id ?? crypto.randomUUID(),
+      version: options.reservation?.version ?? 0,
+      hold: options.hold ?? true,
       store_id: storeId,
       warehouse_id: draft.warehouseId,
-      sale_mode: 'normal',
-      ...(durationMinutes ? { duration_minutes: durationMinutes } : {}),
+      sale_mode: mode,
+      ...(options.durationMinutes ? { duration_minutes: options.durationMinutes } : {}),
       items: draft.items.map((item) => ({
         product_stock_id: item.productStockId,
-        quantity: item.quantity
+        quantity: item.quantity,
+        order_from_supplier: mode === 'ordered' && item.orderFromSupplier ? true : undefined
       })),
       snapshot: {
         form,
@@ -352,7 +402,9 @@ export async function holdSale(
   return heldSale(payload);
 }
 
-export async function restoreHeldSale(cart: HeldSale): Promise<HeldSaleDraft> {
+export async function restoreHeldSale(
+  cart: HeldSale
+): Promise<HeldSale & { draft: HeldSaleDraft }> {
   const resumed = await posRequest<unknown>(`api/v100/admin/pos-carts/${cart.id}/resume`, {
     method: 'POST',
     body: JSON.stringify({ version: cart.version })
@@ -361,8 +413,7 @@ export async function restoreHeldSale(cart: HeldSale): Promise<HeldSaleDraft> {
   if (!restored.canRestore || !restored.draft) {
     throw new Error('Bu satışı davam etdirmək üçün lazımi sahə icazələri yoxdur');
   }
-  await deleteHeldSale(restored);
-  return restored.draft;
+  return { ...restored, draft: restored.draft };
 }
 
 export async function deleteHeldSale(cart: Pick<HeldSale, 'id' | 'version'>): Promise<void> {

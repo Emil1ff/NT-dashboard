@@ -37,7 +37,10 @@ interface NavUserProps {
 export function NavUser({ user, variant = 'sidebar' }: NavUserProps) {
   const dispatch = useAppDispatch();
   const router = useRouter();
-  const inCashier = usePathname() === '/dashboard/accounting/sales/create';
+  const pathname = usePathname();
+  const inCashier =
+    pathname === '/dashboard/accounting/sales/create' ||
+    pathname === '/dashboard/accounting/order-sales/create';
   const { locale, setLocale, t, tp } = useI18n();
   const { isMobile } = useSidebar();
   const authStatus = useAppSelector(selectAuthStatus);

@@ -1,6 +1,11 @@
 export type SalePaymentType = 'cash' | 'card' | 'bank';
 export type SaleStatus = 'completed' | 'draft';
 export type SaleDeliveryStatus = 'delivered' | 'pending';
+export type SaleMode = 'normal' | 'ordered';
+export interface SaleOption {
+  id: number;
+  name: string;
+}
 
 export interface SaleRecord {
   id: number;
@@ -18,20 +23,24 @@ export interface SaleRecord {
 }
 
 export interface SaleInput {
-  customerId: number;
-  warehouseId: number;
+  mode: SaleMode;
+  customerId?: number;
+  walkIn?: { name: string; phone: string };
+  storeId?: number;
+  warehouseId?: number;
   items: SaleLineInput[];
-  discountPercent: number;
+  discountPercent?: number;
   notes?: string;
-  date: string;
+  date?: string;
   dueDate?: string;
-  total: number;
-  paid: number;
+  paid?: number;
+  received?: number;
+  creditSale: boolean;
   paymentType: SalePaymentType;
-  status: SaleStatus;
-  deliveryStatus: SaleDeliveryStatus;
+  deliveryStatus?: SaleDeliveryStatus;
   billing?: SaleAddress;
   shipping?: SaleAddress & { printOnReceipt?: boolean };
+  reservation?: Pick<HeldSale, 'id' | 'version'>;
 }
 
 export interface SaleAddress {
@@ -55,10 +64,14 @@ export interface SaleLineInput {
   quantity: number;
   unitPrice: number;
   discountPercent: number;
+  orderFromSupplier?: boolean;
+  supplierId?: number;
+  expectedDate?: string;
 }
 
 export interface SaleCreateResult {
   id: number;
+  stockAvailability: Map<number, number>;
 }
 
 export interface SaleOptions {
@@ -81,6 +94,7 @@ export interface SaleOptions {
 
 export interface HeldSaleDraft {
   customerId: number;
+  walkIn?: SaleInput['walkIn'];
   warehouseId: number;
   items: Array<SaleLineInput & { stock: number }>;
   date: string;
@@ -112,4 +126,6 @@ export interface SalesResponse {
   success: boolean;
   items: SaleRecord[];
   total: number;
+  page: number;
+  lastPage: number;
 }

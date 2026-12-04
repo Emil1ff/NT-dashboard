@@ -5,6 +5,8 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { formatCurrency, type Locale } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useAccess } from '@core/access/AccessProvider';
+import { useNavigate } from 'react-router-dom';
 import PageContainer from '@core/layout/PageContainer';
 import { Icons } from '@shared/components/Icons';
 import { ApiRecordDetailDialog } from '@shared/components/ApiRecordDetailDialog';
@@ -43,6 +45,8 @@ interface DraftOptions {
 
 export function OrderedSaleDraftPage() {
   const { locale, t } = useI18n();
+  const { can } = useAccess();
+  const navigate = useNavigate();
   const [items, setItems] = useState<OrderedSaleDraftSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -190,10 +194,15 @@ export function OrderedSaleDraftPage() {
     <PageContainer pageTitle={t('orderedSales.title')} scrollMode='contained'>
       <div className='flex min-h-0 flex-1 flex-col gap-3'>
         <div className='flex items-center justify-end gap-2'>
-          <Button onClick={() => void create()}>
-            <Icons.add data-icon='inline-start' />
-            {t('orderedSales.create')}
+          <Button variant='outline' onClick={() => navigate('/dashboard/accounting/order-sales')}>
+            {t('sales.checkout.orderTitle')}
           </Button>
+          {can('invoice_backorder_create.draft.create') ? (
+            <Button onClick={() => void create()}>
+              <Icons.add data-icon='inline-start' />
+              {t('orderedSales.create')}
+            </Button>
+          ) : null}
           <Button variant='outline' onClick={() => void load(page)}>
             <Icons.refresh data-icon='inline-start' />
             {t('customer.toolbar.refresh')}
