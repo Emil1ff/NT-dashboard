@@ -685,6 +685,7 @@
   "user.branches.noneAvailable": "Нет активных филиалов, доступных для назначения.",
   "user.updateError": "Не удалось обновить пользователя.",
   "user.updated": "Пользователь успешно обновлён.",
+  "user.validation.reviewFields": "Проверьте выделенные поля и повторите попытку.",
   "user.validation.avatar": "Выберите одно изображение PNG или JPEG размером до 300 КБ.",
   "user.validation.avatarDimensions": "Размер аватара должен быть не менее 64 × 64 пикселей.",
   "user.validation.avatarRead": "Не удалось прочитать файл аватара.",

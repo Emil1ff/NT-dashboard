@@ -55,6 +55,7 @@ import type {
   PermissionDependency,
   PermissionDecision,
   PermissionItem,
+  PermissionItems,
   PermissionRolloutStatus
 } from '@services/api/management/permissions/branchPermissionTypes';
 import { groupPermissionModules } from './permissionModuleNavigation';
@@ -648,8 +649,10 @@ function EmployeePermissions({
   }, [overview, targetSearch]);
   const selectedTarget = overview?.targets.find((target) => target.id === targetId) ?? null;
 
+  const pendingChanges = detail ? changedEmployeeDecisions(detail.items, decisions) : {};
+
   async function save() {
-    if (!detail) return;
+    if (!detail || saving || Object.keys(pendingChanges).length === 0) return;
     setSaving(true);
     try {
       await updateEmployeePermissionDetail(
@@ -658,7 +661,7 @@ function EmployeePermissions({
         detail.targetId,
         detail.module.id,
         detail.revision,
-        decisions
+        pendingChanges
       );
       toast.success('Əməkdaş icazələri yadda saxlanıldı.');
       await Promise.all([loadOverview(detail.targetId), loadDetail(), reloadAccess()]);
@@ -905,7 +908,12 @@ function EmployeePermissions({
               footer={
                 <Button
                   onClick={save}
-                  disabled={saving || !detail.installed || detail.mode !== 'enforced'}
+                  disabled={
+                    saving ||
+                    !detail.installed ||
+                    detail.mode !== 'enforced' ||
+                    Object.keys(pendingChanges).length === 0
+                  }
                   className='ml-auto'
                 >
                   {saving && <Icons.spinner className='animate-spin' />}
@@ -1852,6 +1860,21 @@ function toChanges(actions: PermissionItem[], options: PermissionItem[]): Permis
     actions: Object.fromEntries(actions.map((item) => [String(item.id), item.decision])),
     options: Object.fromEntries(options.map((item) => [String(item.id), item.decision]))
   };
+}
+
+function changedEmployeeDecisions(
+  items: PermissionItems,
+  decisions: PermissionChanges
+): Partial<PermissionChanges> {
+  const changes: Partial<PermissionChanges> = {};
+  for (const type of ['actions', 'options'] as const) {
+    for (const item of items[type]) {
+      const value = decisions[type][String(item.id)];
+      if (!item.selectable || value === undefined || value === item.decision) continue;
+      (changes[type] ??= {})[String(item.id)] = value;
+    }
+  }
+  return changes;
 }
 
 function setDecision(

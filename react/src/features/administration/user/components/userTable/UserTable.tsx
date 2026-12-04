@@ -3,9 +3,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import {
+  closeUserForm,
   fetchUsers,
   getUserListKey,
+  selectSelectedUser,
   selectUserError,
+  selectUserFormMode,
   selectUserLimit,
   selectUserListKey,
   selectUserListStatus,
@@ -16,6 +19,7 @@ import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { getUserRoleOptions } from '@services/api/user/userApi';
 import type { User, UserFilters, UserStatus } from '@services/api/user/userTypes';
 import { getUserColumns, type UserListAccess } from './UserColumns';
+import { UserFormSheet } from '../UserFormSheet';
 import { UserTableActions } from './UserTableActions';
 import { useAccess } from '@core/access/AccessProvider';
 import { parseAsInteger, useQueryState, useQueryStates } from 'nuqs';
@@ -39,6 +43,8 @@ function filterValues(filters: ColumnFilterItem[]): string[] {
 
 export function UserTable() {
   const users = useAppSelector(selectUsers);
+  const selectedUser = useAppSelector(selectSelectedUser);
+  const formMode = useAppSelector(selectUserFormMode);
   const status = useAppSelector(selectUserListStatus);
   const error = useAppSelector(selectUserError);
   const total = useAppSelector(selectUserTotal);
@@ -121,28 +127,40 @@ export function UserTable() {
   }
 
   return (
-    <DataListTable<User, { filters: UserFilters }>
-      ariaLabel={t('user.listTitle')}
-      fillRows
-      loading={status === 'idle' || status === 'loading'}
-      error={status === 'failed' ? (error ?? t('common.error')) : ''}
-      onRetry={() => void dispatch(fetchUsers(filters))}
-      options={{
-        data: users,
-        columns,
-        mode: 'server',
-        pageCount: Math.max(1, Math.ceil(total / Math.max(1, responseLimit))),
-        shallow: true,
-        debounceMs: 300,
-        initialState: {
-          pagination: { pageIndex: 0, pageSize: 20 },
-          columnPinning: { start: [], end: ['actions'] }
-        }
-      }}
-      showViewOptions={canViewTable}
-      actionComponent={UserTableActions}
-      actionProps={{ filters }}
-    />
+    <>
+      <DataListTable<User, { filters: UserFilters }>
+        ariaLabel={t('user.listTitle')}
+        fillRows
+        loading={status === 'idle' || status === 'loading'}
+        error={status === 'failed' ? (error ?? t('common.error')) : ''}
+        onRetry={() => void dispatch(fetchUsers(filters))}
+        options={{
+          data: users,
+          columns,
+          mode: 'server',
+          pageCount: Math.max(1, Math.ceil(total / Math.max(1, responseLimit))),
+          shallow: true,
+          debounceMs: 300,
+          initialState: {
+            pagination: { pageIndex: 0, pageSize: 20 },
+            columnPinning: { start: [], end: ['actions'] }
+          }
+        }}
+        showViewOptions={canViewTable}
+        actionComponent={UserTableActions}
+        actionProps={{ filters }}
+      />
+      {selectedUser && can('user_create_edit.update') ? (
+        <UserFormSheet
+          key={selectedUser.id}
+          user={selectedUser}
+          open={formMode === 'edit'}
+          onOpenChange={(open) => {
+            if (!open) dispatch(closeUserForm());
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 export function UserTableSkeleton() {

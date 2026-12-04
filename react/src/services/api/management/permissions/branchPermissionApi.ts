@@ -366,7 +366,7 @@ export async function updateEmployeePermissionDetail(
   targetId: number,
   moduleId: number,
   revision: number,
-  changes: PermissionChanges
+  changes: Partial<PermissionChanges>
 ): Promise<number> {
   const payload = record(
     await apiPut<unknown>(

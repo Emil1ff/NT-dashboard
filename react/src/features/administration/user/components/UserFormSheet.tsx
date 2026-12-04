@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
@@ -95,17 +95,24 @@ function UserDialog({ user, open, onOpenChange }: Props) {
   const status = useAppSelector(selectUserSaveStatus);
   const { t } = useI18n();
   const isEdit = Boolean(user);
+  const formId = useId();
   const [detailUser, setDetailUser] = useState<User | null>(null);
+  const [defaultValues, setDefaultValues] = useState(() => userFormValues());
   const [roleOptions, setRoleOptions] = useState<Array<{ value: string; label: string }>>([]);
   const [branchOptions, setBranchOptions] = useState<UserBranchOption[]>([]);
   const [canManageBranches, setCanManageBranches] = useState(false);
   const [loadStatus, setLoadStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [loadError, setLoadError] = useState('');
+  const [saveError, setSaveError] = useState('');
   const requiredLookupEmpty = loadStatus === 'ready' && roleOptions.length === 0;
   const form = useAppForm({
-    defaultValues: userFormValues(),
+    defaultValues,
     validators: { onSubmit: createUserSchema(t, isEdit) },
+    onSubmitInvalid: () => {
+      setSaveError(t('user.validation.reviewFields'));
+    },
     onSubmit: async ({ value }) => {
+      setSaveError('');
       const { avatar, branchIds, confirmPassword: _confirmation, password, ...rest } = value;
 
       try {
@@ -113,12 +120,17 @@ function UserDialog({ user, open, onOpenChange }: Props) {
         const avatarUrl = avatar[0]
           ? await readAvatar(avatar[0], t)
           : (detailUser?.avatarUrl ?? user?.avatarUrl);
+        const selectedBranches = branchIds.map(Number).filter((branchId) => branchId > 0);
+        const existingBranches = detailUser?.branchIds ?? [];
+        const branchesChanged =
+          selectedBranches.length !== existingBranches.length ||
+          selectedBranches.some((branchId) => !existingBranches.includes(branchId));
         const values = {
           ...rest,
           avatarUrl,
           ...(password ? { password } : {}),
-          ...(canManageBranches
-            ? { branchIds: branchIds.map(Number).filter((branchId) => branchId > 0) }
+          ...(canManageBranches && (!isEdit || branchesChanged)
+            ? { branchIds: selectedBranches }
             : {})
         };
 
@@ -128,10 +140,12 @@ function UserDialog({ user, open, onOpenChange }: Props) {
         toast.success(t(isEdit ? 'user.updated' : 'user.created'));
         onOpenChange(false);
       } catch (error) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : t(isEdit ? 'user.updateError' : 'user.createError')
+        setSaveError(
+          typeof error === 'string'
+            ? error
+            : error instanceof Error
+              ? error.message
+              : t(isEdit ? 'user.updateError' : 'user.createError')
         );
       }
     }
@@ -148,7 +162,7 @@ function UserDialog({ user, open, onOpenChange }: Props) {
       setCanManageBranches(false);
       setLoadError('');
       setLoadStatus('loading');
-      form.reset(userFormValues());
+      form.reset();
     });
     const userRequest = user ? getUser(user.id, user) : Promise.resolve(null);
     void Promise.all([getUserRoleOptions(), userRequest, getUserBranchAssignmentContext()])
@@ -164,15 +178,14 @@ function UserDialog({ user, open, onOpenChange }: Props) {
         setRoleOptions(roles);
         setBranchOptions(branchContext.branches);
         setCanManageBranches(branchContext.canManage);
-        if (user) {
-          if (!response?.success || !response.user) {
-            throw new Error(response?.message ?? t('user.updateError'));
-          }
-          setDetailUser(response.user);
-          form.reset(userFormValues(response.user, branchIds));
-        } else {
-          form.reset(userFormValues(undefined, branchIds));
+        if (user && (!response?.success || !response.user)) {
+          throw new Error(response?.message ?? t('user.updateError'));
         }
+        const detail = response?.user;
+        setDetailUser(detail ? { ...detail, branchIds } : null);
+        const values = userFormValues(detail, branchIds);
+        setDefaultValues(values);
+        form.reset(values, { keepDefaultValues: true });
         setLoadStatus('ready');
       })
       .catch((error: unknown) => {
@@ -199,7 +212,8 @@ function UserDialog({ user, open, onOpenChange }: Props) {
 
         <ScrollArea className='min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]]:overscroll-contain'>
           <form
-            id='user-form-sheet'
+            id={formId}
+            noValidate
             className='px-6 py-5'
             onSubmit={(event) => {
               event.preventDefault();
@@ -467,13 +481,18 @@ function UserDialog({ user, open, onOpenChange }: Props) {
           </form>
         </ScrollArea>
 
-        <DialogFooter className='mx-0 mb-0 shrink-0 rounded-b-xl px-6 py-4'>
+        <DialogFooter className='mx-0 mb-0 shrink-0 flex-wrap items-center rounded-b-xl px-6 py-4'>
+          {saveError ? (
+            <p role='alert' className='mr-auto min-w-0 flex-1 text-sm text-destructive'>
+              {saveError}
+            </p>
+          ) : null}
           <Button variant='outline' size='lg' type='button' onClick={() => onOpenChange(false)}>
             {t('customer.cancel')}
           </Button>
           <form.AppForm>
             <form.SubmitButton
-              form='user-form-sheet'
+              form={formId}
               size='lg'
               disabled={
                 status === 'loading' ||

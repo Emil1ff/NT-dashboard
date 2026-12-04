@@ -685,6 +685,7 @@
   "user.branches.noneAvailable": "Təyin edilə bilən aktiv filial yoxdur.",
   "user.updateError": "İstifadəçini yeniləmək mümkün olmadı.",
   "user.updated": "İstifadəçi uğurla yeniləndi.",
+  "user.validation.reviewFields": "İşarələnmiş sahələri yoxlayıb yenidən cəhd edin.",
   "user.validation.avatar": "300 KB-dək bir PNG və ya JPEG şəkli seçin.",
   "user.validation.avatarDimensions": "Avatar ən azı 64 × 64 piksel olmalıdır.",
   "user.validation.avatarRead": "Avatarı oxumaq mümkün olmadı.",

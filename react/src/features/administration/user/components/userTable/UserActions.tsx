@@ -5,12 +5,10 @@ import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import {
   closeUserDelete,
-  closeUserForm,
   deleteUser,
   openEditUser,
   openUserDelete,
   selectDeleteUserId,
-  selectSelectedUser,
   selectUserDeleteStatus
 } from '@core/store/slices/userSlice';
 import { Icons } from '@shared/components/Icons';
@@ -35,7 +33,6 @@ import {
 } from '@shared/components/ui/DropdownMenu';
 import type { User } from '@services/api/user/userTypes';
 import { toast } from 'sonner';
-import { UserFormSheet } from '../UserFormSheet';
 import { UserDetailDialog } from './UserDetailDialog';
 import { useAccess } from '@core/access/AccessProvider';
 
@@ -50,14 +47,11 @@ export function CellAction({ data }: CellActionProps) {
   const canView = can('user_detail.view');
   const canUpdate = can('user_create_edit.update');
   const canDelete = can('users.delete');
-  const showActions =
-    can('users.fields.list_actions.view') && (canView || canUpdate || canDelete);
+  const showActions = can('users.fields.list_actions.view') && (canView || canUpdate || canDelete);
   const [detailOpen, setDetailOpen] = useState(false);
   const deleteUserId = useAppSelector(selectDeleteUserId);
-  const selectedUser = useAppSelector(selectSelectedUser);
   const deleteStatus = useAppSelector(selectUserDeleteStatus);
   const isDeleteOpen = deleteUserId === data.id;
-  const isEditOpen = selectedUser?.id === data.id;
   const isDeleting = isDeleteOpen && deleteStatus === 'loading';
   const fullName = `${data.first_name} ${data.last_name}`.trim();
 
@@ -102,15 +96,6 @@ export function CellAction({ data }: CellActionProps) {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      ) : null}
-      {canUpdate ? (
-        <UserFormSheet
-          user={data}
-          open={isEditOpen}
-          onOpenChange={(open) => {
-            if (!open) dispatch(closeUserForm());
-          }}
-        />
       ) : null}
       {showActions ? (
         <DropdownMenu modal={false}>
