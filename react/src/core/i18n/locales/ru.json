@@ -1395,6 +1395,8 @@
   "sales.checkout.searchPlaceholder": "Поиск товара, SKU или штрихкода...",
   "sales.checkout.stock": "Остаток",
   "sales.checkout.stockLimit": "На складе больше нет доступного количества.",
+  "sales.checkout.priceReadOnly": "Для изменения цены требуется отдельное разрешение.",
+  "sales.checkout.invalidLineValue": "Введите допустимое число для этого поля.",
   "sales.checkout.noProducts": "Товары не найдены",
   "sales.checkout.noProductsDescription": "Измените поиск или проверьте остатки филиала.",
   "sales.checkout.cart": "Чек продажи",

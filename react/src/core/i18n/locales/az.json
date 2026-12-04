@@ -1395,6 +1395,8 @@
   "sales.checkout.searchPlaceholder": "Məhsul, SKU və ya barkod axtar...",
   "sales.checkout.stock": "Stok",
   "sales.checkout.stockLimit": "Stokda bundan artıq məhsul yoxdur.",
+  "sales.checkout.priceReadOnly": "Qiyməti dəyişmək üçün ayrıca icazə tələb olunur.",
+  "sales.checkout.invalidLineValue": "Bu sahə üçün keçərli rəqəm daxil edin.",
   "sales.checkout.noProducts": "Məhsul tapılmadı",
   "sales.checkout.noProductsDescription": "Axtarışı dəyişin və ya filial stokunu yoxlayın.",
   "sales.checkout.cart": "Satış çeki",

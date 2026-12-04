@@ -1395,6 +1395,8 @@
   "sales.checkout.searchPlaceholder": "Search product, SKU or barcode...",
   "sales.checkout.stock": "Stock",
   "sales.checkout.stockLimit": "No more units are available in stock.",
+  "sales.checkout.priceReadOnly": "Changing the price requires a separate permission.",
+  "sales.checkout.invalidLineValue": "Enter a valid number for this field.",
   "sales.checkout.noProducts": "No products found",
   "sales.checkout.noProductsDescription": "Change the search or check the branch stock.",
   "sales.checkout.cart": "Sales receipt",

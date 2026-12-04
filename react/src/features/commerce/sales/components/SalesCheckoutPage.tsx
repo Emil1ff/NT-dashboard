@@ -189,6 +189,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [editingLineId, setEditingLineId] = useState<number | null>(null);
+  const editingLine = cart.find((item) => item.productStockId === editingLineId);
   const [reservationMinutes, setReservationMinutes] = useState('15');
   const [heldSales, setHeldSales] = useState<HeldSale[] | null>(null);
   const [heldOpen, setHeldOpen] = useState(false);
@@ -341,22 +342,12 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     });
   }
 
-  function updateLine(id: number, patch: Partial<CartLine>) {
+  function applyLineChanges(id: number, patch: Partial<CartLine>) {
     setCart((current) =>
-      current.map((item) => {
-        if (item.productStockId !== id) return item;
-        const next = { ...item, ...patch };
-        return {
-          ...next,
-          quantity: Math.min(
-            ordered ? 99999999999 : item.stock,
-            Math.max(0.0001, Math.round(next.quantity * 10000) / 10000)
-          ),
-          unitPrice: Math.max(0, Number(next.unitPrice) || 0),
-          discountPercent: Math.min(100, Math.max(0, Number(next.discountPercent) || 0))
-        };
-      })
+      current.map((item) => (item.productStockId === id ? { ...item, ...patch } : item))
     );
+    if (!ordered && paid === total.toFixed(2)) setPaid('');
+    setEditingLineId(null);
   }
 
   function submitProductSearch(value: string) {
@@ -1076,25 +1067,23 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
         onShippingChange={setShipping}
       />
 
-      <CartLineDialog
-        key={editingLineId}
-        ordered={ordered}
-        canSourceOrder={canSourceOrder}
-        suppliers={suppliers}
-        item={cart.find((item) => item.productStockId === editingLineId) ?? null}
-        open={editingLineId !== null}
-        canEditPrice={canEditPrice}
-        canEditQuantity={canEditQuantity}
-        canEditDiscount={canApplyLineDiscount}
-        canRemove={canManageItems}
-        onOpenChange={(open) => {
-          if (!open) setEditingLineId(null);
-        }}
-        onChange={(patch) => {
-          if (editingLineId !== null) updateLine(editingLineId, patch);
-        }}
-        onRemove={() => editingLineId !== null && void removeLine(editingLineId)}
-      />
+      {editingLine ? (
+        <CartLineDialog
+          key={editingLine.productStockId}
+          item={editingLine}
+          ordered={ordered}
+          canSourceOrder={canSourceOrder}
+          suppliers={suppliers}
+          canEditPrice={canEditPrice}
+          canEditQuantity={canEditQuantity}
+          canEditDiscount={canApplyLineDiscount}
+          canRemove={canManageItems}
+          removing={holding}
+          onClose={() => setEditingLineId(null)}
+          onApply={(patch) => applyLineChanges(editingLine.productStockId, patch)}
+          onRemove={() => void removeLine(editingLine.productStockId)}
+        />
+      ) : null}
 
       <PaymentDialog
         open={paymentOpen}
@@ -1239,79 +1228,16 @@ function ReceiptRow({
   );
 }
 
-function QuantityEditor({
-  quantity,
-  maximum,
-  disabled,
-  onChange
-}: {
-  quantity: number;
-  maximum?: number;
-  disabled: boolean;
-  onChange: (value: number) => void;
-}) {
-  const { t } = useI18n();
-  const [value, setValue] = useState(String(quantity));
-  const numeric = Number(value.replace(',', '.'));
-  const valid = numeric >= 0.0001 && (maximum === undefined || numeric <= maximum);
-  function change(next: string) {
-    const normalized = next.replace(',', '.');
-    if (!/^\d{0,11}(\.\d{0,4})?$/.test(normalized)) return;
-    setValue(next);
-    const number = Number(normalized);
-    if (number >= 0.0001 && (maximum === undefined || number <= maximum)) onChange(number);
-  }
-  return (
-    <div className='space-y-2'>
-      <FieldLabel htmlFor='checkout-line-quantity'>{t('sales.quantity')}</FieldLabel>
-      <div className='flex gap-2'>
-        <Button
-          type='button'
-          variant='outline'
-          className='size-11'
-          disabled={disabled || quantity <= 1}
-          aria-label={t('sales.checkout.decreaseQuantity')}
-          onClick={() => change(String(Math.max(1, Math.round((quantity - 1) * 10000) / 10000)))}
-        >
-          <Icons.minus />
-        </Button>
-        <Input
-          id='checkout-line-quantity'
-          className='h-11 min-w-0 text-center'
-          inputMode='decimal'
-          value={value}
-          disabled={disabled}
-          aria-invalid={value !== '' && !valid}
-          onChange={(event) => change(event.target.value)}
-        />
-        <Button
-          type='button'
-          variant='outline'
-          className='size-11'
-          disabled={disabled || (maximum !== undefined && quantity >= maximum)}
-          aria-label={t('sales.checkout.increaseQuantity')}
-          onClick={() =>
-            change(
-              String(Math.min(maximum ?? Infinity, Math.round((quantity + 1) * 10000) / 10000))
-            )
-          }
-        >
-          <Icons.add />
-        </Button>
-      </div>
-      {!valid && value && maximum !== undefined && numeric > maximum ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {t('sales.checkout.stockLimit')}
-        </p>
-      ) : null}
-      {!disabled ? <TouchKeypad value={value} decimals={4} onChange={change} /> : null}
-    </div>
-  );
-}
+type LineNumber = 'quantity' | 'unitPrice' | 'discountPercent';
+
+const lineNumberDecimals: Record<LineNumber, number> = {
+  quantity: 4,
+  unitPrice: 4,
+  discountPercent: 2
+};
 
 function CartLineDialog({
   item,
-  open,
   ordered,
   canSourceOrder,
   suppliers,
@@ -1319,12 +1245,12 @@ function CartLineDialog({
   canEditQuantity,
   canEditDiscount,
   canRemove,
-  onOpenChange,
-  onChange,
+  removing,
+  onClose,
+  onApply,
   onRemove
 }: {
-  item: CartLine | null;
-  open: boolean;
+  item: CartLine;
   ordered: boolean;
   canSourceOrder: boolean;
   suppliers: SaleOption[];
@@ -1332,74 +1258,215 @@ function CartLineDialog({
   canEditQuantity: boolean;
   canEditDiscount: boolean;
   canRemove: boolean;
-  onOpenChange: (open: boolean) => void;
-  onChange: (patch: Partial<CartLine>) => void;
+  removing: boolean;
+  onClose: () => void;
+  onApply: (patch: Partial<CartLine>) => void;
   onRemove: () => void;
 }) {
   const { locale, t } = useI18n();
-  if (!item) return null;
-  const total = item.unitPrice * item.quantity * (1 - item.discountPercent / 100);
-  const shortage = ordered ? requiredQuantity(item) : 0;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [values, setValues] = useState({
+    quantity: String(item.quantity),
+    unitPrice: String(item.unitPrice),
+    discountPercent: String(item.discountPercent)
+  });
+  const [activeField, setActiveField] = useState<LineNumber | null>(
+    canEditQuantity
+      ? 'quantity'
+      : canEditPrice
+        ? 'unitPrice'
+        : canEditDiscount
+          ? 'discountPercent'
+          : null
+  );
+  const [source, setSource] = useState({
+    orderFromSupplier: item.orderFromSupplier,
+    supplierId: item.supplierId,
+    expectedDate: item.expectedDate ?? ''
+  });
+  const [quantity, unitPrice, discountPercent] = [
+    values.quantity,
+    values.unitPrice,
+    values.discountPercent
+  ].map((value) => (value.trim() ? Number(value) : Number.NaN));
+  const quantityLimit = ordered ? 99999999999 : item.stock;
+  const quantityValid = quantity >= 0.0001 && quantity <= quantityLimit;
+  const priceValid = Number.isFinite(unitPrice) && unitPrice >= 0;
+  const discountValid = discountPercent >= 0 && discountPercent <= 100;
+  const total =
+    quantityValid && priceValid && discountValid
+      ? unitPrice * quantity * (1 - discountPercent / 100)
+      : undefined;
+  const shortage =
+    ordered && quantityValid ? requiredQuantity({ ...source, quantity, stock: item.stock }) : 0;
+  const fields: { key: LineNumber; label: string; editable: boolean; valid: boolean }[] = [
+    {
+      key: 'quantity',
+      label: t('sales.quantity'),
+      editable: canEditQuantity,
+      valid: quantityValid
+    },
+    { key: 'unitPrice', label: t('sales.price'), editable: canEditPrice, valid: priceValid }
+  ];
+  if (canEditDiscount || item.discountPercent > 0) {
+    fields.push({
+      key: 'discountPercent',
+      label: t('sales.discountPercent'),
+      editable: canEditDiscount,
+      valid: discountValid
+    });
+  }
+
+  function change(field: LineNumber, value: string) {
+    const next = value.replace(',', '.');
+    const [whole, fraction = '', ...rest] = next.split('.');
+    if (
+      !/^\d{0,11}$/.test(whole) ||
+      !/^\d*$/.test(fraction) ||
+      fraction.length > lineNumberDecimals[field] ||
+      rest.length
+    )
+      return;
+    setValues((current) => ({ ...current, [field]: next }));
+  }
+
+  function stepQuantity(step: number) {
+    const current = quantityValid ? quantity : item.quantity;
+    const next = Math.round((current + step) * 10000) / 10000;
+    change('quantity', String(Math.min(quantityLimit, Math.max(1, next))));
+    setActiveField('quantity');
+  }
+
+  function apply() {
+    if (total === undefined || removing) return;
+    onApply({
+      ...(canEditQuantity ? { quantity } : {}),
+      ...(canEditPrice ? { unitPrice } : {}),
+      ...(canEditDiscount ? { discountPercent } : {}),
+      ...(canSourceOrder ? source : {})
+    });
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-xl'>
-        <DialogHeader className='border-b px-6 py-5 pr-12'>
-          <DialogTitle>{item.productName}</DialogTitle>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !removing) onClose();
+      }}
+    >
+      <DialogContent
+        initialFocus={heading}
+        className='grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-[min(46rem,calc(100vw-2rem))]'
+      >
+        <DialogHeader className='border-b px-5 py-4 pr-12'>
+          <DialogTitle ref={heading} tabIndex={-1} className='text-lg outline-none'>
+            {item.productName}
+          </DialogTitle>
           <DialogDescription>
             {t('sales.checkout.code')}: {item.code || t('common.notAvailable')}
           </DialogDescription>
         </DialogHeader>
-        <div className='space-y-4 overflow-y-auto p-5'>
-          <div className='flex items-center justify-between rounded-xl bg-muted/40 p-4'>
-            <div>
-              <p className='text-sm text-muted-foreground'>{t('sales.total')}</p>
-              <p className='text-xl font-semibold text-primary'>{formatCurrency(locale, total)}</p>
-            </div>
-            {canRemove ? (
-              <Button variant='destructive' size='sm' onClick={onRemove}>
-                <Icons.trash data-icon='inline-start' />
-                {t('common.remove')}
-              </Button>
-            ) : null}
-          </div>
-          <div className='grid items-start gap-4 sm:grid-cols-2'>
-            <QuantityEditor
-              quantity={item.quantity}
-              maximum={ordered ? undefined : item.stock}
-              disabled={!canEditQuantity}
-              onChange={(quantity) => onChange({ quantity })}
-            />
-            <div className='space-y-4'>
-              <LabeledInput
-                label={t('sales.price')}
-                type='number'
-                min={0}
-                step='0.01'
-                value={String(item.unitPrice)}
-                disabled={!canEditPrice}
-                onChange={(value) => onChange({ unitPrice: Number(value) })}
-              />
-              {canEditDiscount ? (
-                <LabeledInput
-                  label={t('sales.discountPercent')}
-                  type='number'
-                  min={0}
-                  max={100}
-                  step='0.01'
-                  value={String(item.discountPercent)}
-                  onChange={(value) => onChange({ discountPercent: Number(value) })}
-                />
-              ) : null}
+        <div className='space-y-4 overflow-y-auto p-4 sm:p-5'>
+          <div className={activeField ? 'grid items-start gap-4 sm:grid-cols-2' : 'space-y-3'}>
+            <div className='grid gap-3'>
+              {fields.map(({ key, label, editable, valid }) => {
+                const quantityControls = key === 'quantity' && editable;
+                const invalid = editable && !valid && values[key] !== '';
+                const fieldId = `checkout-line-${key}`;
+                return (
+                  <Field key={key} className='gap-1.5'>
+                    <FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
+                    <div className='flex items-center gap-2'>
+                      {quantityControls ? (
+                        <Button
+                          type='button'
+                          variant='outline'
+                          className='size-11'
+                          aria-label={t('sales.checkout.decreaseQuantity')}
+                          disabled={removing || quantity <= 1}
+                          onClick={() => stepQuantity(-1)}
+                        >
+                          <Icons.minus />
+                        </Button>
+                      ) : null}
+                      <div className='relative min-w-0 flex-1'>
+                        <Input
+                          id={fieldId}
+                          value={values[key]}
+                          inputMode='none'
+                          autoComplete='off'
+                          readOnly={!editable}
+                          disabled={removing}
+                          aria-invalid={invalid}
+                          data-keypad-active={activeField === key}
+                          className='h-11 text-base font-semibold tabular-nums read-only:bg-muted/40 data-[keypad-active=true]:border-primary/70 md:text-base'
+                          onFocus={() => editable && setActiveField(key)}
+                          onChange={(event) => editable && change(key, event.target.value)}
+                        />
+                        {!editable && key === 'unitPrice' ? (
+                          <Icons.lock
+                            className='pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground'
+                            aria-hidden='true'
+                          />
+                        ) : null}
+                      </div>
+                      {quantityControls ? (
+                        <Button
+                          type='button'
+                          variant='outline'
+                          className='size-11'
+                          aria-label={t('sales.checkout.increaseQuantity')}
+                          disabled={removing || quantity >= quantityLimit}
+                          onClick={() => stepQuantity(1)}
+                        >
+                          <Icons.add />
+                        </Button>
+                      ) : null}
+                    </div>
+                    {key === 'unitPrice' && !editable ? (
+                      <p className='text-xs text-muted-foreground'>
+                        {t('sales.checkout.priceReadOnly')}
+                      </p>
+                    ) : null}
+                    {invalid ? (
+                      <p role='alert' className='text-xs text-destructive'>
+                        {t(
+                          key === 'quantity' && quantity > quantityLimit && !ordered
+                            ? 'sales.checkout.stockLimit'
+                            : 'sales.checkout.invalidLineValue'
+                        )}
+                      </p>
+                    ) : null}
+                  </Field>
+                );
+              })}
               {ordered && canSourceOrder ? (
-                <label className='flex min-h-11 items-center justify-between gap-3 rounded-xl border p-3 text-sm font-medium'>
+                <label className='flex min-h-11 items-center justify-between gap-3 rounded-lg border p-3 text-sm font-medium'>
                   <span>{t('sales.checkout.orderFromSupplier')}</span>
                   <Switch
-                    checked={Boolean(item.orderFromSupplier)}
-                    onCheckedChange={(checked) => onChange({ orderFromSupplier: checked })}
+                    checked={Boolean(source.orderFromSupplier)}
+                    disabled={removing}
+                    onCheckedChange={(orderFromSupplier) =>
+                      setSource((current) => ({ ...current, orderFromSupplier }))
+                    }
                   />
                 </label>
               ) : null}
             </div>
+            {activeField ? (
+              <div className='space-y-2 rounded-xl border bg-muted/25 p-3'>
+                <p className='text-sm font-medium text-muted-foreground'>
+                  {fields.find(({ key }) => key === activeField)?.label}
+                </p>
+                <TouchKeypad
+                  key={activeField}
+                  value={values[activeField]}
+                  decimals={lineNumberDecimals[activeField]}
+                  disabled={removing}
+                  onChange={(value) => change(activeField, value)}
+                />
+              </div>
+            ) : null}
           </div>
           {shortage > 0 ? (
             <div className='space-y-3 rounded-xl border p-3'>
@@ -1413,12 +1480,14 @@ function CartLineDialog({
                       {t('sales.checkout.supplier')}
                     </FieldLabel>
                     <Select
-                      value={item.supplierId ? String(item.supplierId) : ''}
-                      onValueChange={(value) => value && onChange({ supplierId: Number(value) })}
+                      value={source.supplierId ? String(source.supplierId) : ''}
+                      onValueChange={(value) =>
+                        value && setSource((current) => ({ ...current, supplierId: Number(value) }))
+                      }
                     >
                       <SelectTrigger id='checkout-order-supplier' className='h-11 w-full'>
                         <SelectValue placeholder={t('sales.checkout.selectSupplier')}>
-                          {suppliers.find((supplier) => supplier.id === item.supplierId)?.name}
+                          {suppliers.find((supplier) => supplier.id === source.supplierId)?.name}
                         </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
@@ -1439,8 +1508,10 @@ function CartLineDialog({
                     className='h-11'
                     type='date'
                     min={localDate(1)}
-                    value={item.expectedDate ?? ''}
-                    onChange={(expectedDate) => onChange({ expectedDate })}
+                    value={source.expectedDate}
+                    onChange={(expectedDate) =>
+                      setSource((current) => ({ ...current, expectedDate }))
+                    }
                   />
                 </div>
               ) : (
@@ -1451,11 +1522,32 @@ function CartLineDialog({
             </div>
           ) : null}
         </div>
-        <DialogFooter className='m-0 rounded-none border-t px-6 py-4'>
-          <Button onClick={() => onOpenChange(false)}>
-            <Icons.check data-icon='inline-start' />
-            {t('common.close')}
-          </Button>
+        <DialogFooter className='m-0 flex-row flex-wrap items-center justify-between gap-x-4 rounded-none px-4 py-3 sm:px-5'>
+          <div className='mr-auto flex items-center gap-3'>
+            {canRemove ? (
+              <Button variant='destructive' className='h-11' disabled={removing} onClick={onRemove}>
+                {removing ? <Spinner /> : <Icons.trash data-icon='inline-start' />}
+                {t('common.remove')}
+              </Button>
+            ) : null}
+            <div>
+              <p className='text-xs text-muted-foreground'>{t('sales.total')}</p>
+              <p className='text-lg font-semibold tabular-nums' aria-live='polite'>
+                {total === undefined ? '—' : formatCurrency(locale, total)}
+              </p>
+            </div>
+          </div>
+          <div className='ml-auto flex gap-2'>
+            <Button variant='outline' className='h-11' disabled={removing} onClick={onClose}>
+              {t(activeField || canSourceOrder ? 'common.cancel' : 'common.close')}
+            </Button>
+            {activeField || canSourceOrder ? (
+              <Button className='h-11' disabled={total === undefined || removing} onClick={apply}>
+                <Icons.check data-icon='inline-start' />
+                {t('common.apply')}
+              </Button>
+            ) : null}
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
