@@ -63,7 +63,7 @@ import type {
   SalePaymentType
 } from '@services/api/sales/salesTypes';
 
-import { TouchKeypad, TouchSearchKeys } from './CheckoutTouchKeys';
+import { CheckoutSearchInput, TouchKeypad } from './CheckoutTouchKeys';
 
 type SaleProduct = SaleOptions['products'][number];
 type CartLine = SaleLineInput & { stock: number };
@@ -359,13 +359,8 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     );
   }
 
-  function submitProductSearch() {
-    const normalized = query.trim().toLocaleLowerCase(locale);
-    if (!normalized) {
-      setProductSearch('');
-      setCatalogPage(1);
-      return;
-    }
+  function submitProductSearch(value: string) {
+    const normalized = value.trim().toLocaleLowerCase(locale);
     const exact = catalog.find(
       (product) =>
         product.barcode.toLocaleLowerCase(locale) === normalized ||
@@ -378,7 +373,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
       setCatalogPage(1);
       searchRef.current?.focus();
     } else {
-      setProductSearch(query.trim());
+      setProductSearch(value.trim());
       setCatalogPage(1);
     }
   }
@@ -681,54 +676,21 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
           <Card className='h-[min(58dvh,36rem)] min-h-0 gap-0 py-0 lg:h-auto'>
             <CardHeader className='border-b py-4'>
               <div className='grid gap-3 2xl:grid-cols-[minmax(0,1fr)_12rem]'>
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    submitProductSearch();
+                <CheckoutSearchInput
+                  inputRef={searchRef}
+                  value={query}
+                  onChange={(value) => {
+                    setQuery(value);
+                    if (!value) {
+                      setProductSearch('');
+                      setCatalogPage(1);
+                    }
                   }}
-                  className='flex min-w-0 gap-2'
-                >
-                  <div className='relative min-w-0 flex-1'>
-                    <Icons.search className='absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
-                    <Input
-                      ref={searchRef}
-                      value={query}
-                      onChange={(event) => {
-                        setQuery(event.target.value);
-                        if (!event.target.value) {
-                          setProductSearch('');
-                          setCatalogPage(1);
-                        }
-                      }}
-                      className='h-11 pl-9'
-                      placeholder={t('sales.checkout.searchPlaceholder')}
-                      aria-label={t('sales.checkout.searchPlaceholder')}
-                      maxLength={120}
-                      disabled={!canManageItems || !canSearchProducts}
-                    />
-                  </div>
-                  <Button
-                    type='submit'
-                    variant='outline'
-                    className='h-11 px-3'
-                    aria-label={t('sales.checkout.search')}
-                    disabled={!canManageItems || !canSearchProducts}
-                  >
-                    <Icons.search />
-                  </Button>
-                  <TouchSearchKeys
-                    value={query}
-                    onChange={(value) => {
-                      setQuery(value);
-                      if (!value) {
-                        setProductSearch('');
-                        setCatalogPage(1);
-                      }
-                    }}
-                    onSearch={submitProductSearch}
-                    disabled={!canManageItems || !canSearchProducts}
-                  />
-                </form>
+                  onSearch={submitProductSearch}
+                  searchLabel={t('sales.checkout.search')}
+                  placeholder={t('sales.checkout.searchPlaceholder')}
+                  disabled={!canManageItems || !canSearchProducts}
+                />
                 <Select
                   value={categoryId}
                   disabled={!canManageItems || !categories.length}
@@ -1817,35 +1779,14 @@ function PaymentDialog({
         <Field>
           <FieldLabel htmlFor='checkout-payment-customer'>{t('sales.customer')}</FieldLabel>
           {canEditCustomer ? (
-            <div className='flex gap-2'>
-              <Input
-                value={customerSearch}
-                aria-label={t('sales.checkout.customerSearch')}
-                placeholder={t('sales.checkout.customerSearch')}
-                className='h-11 min-w-0'
-                maxLength={120}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') onSearchCustomers(customerSearch);
-                }}
-                onChange={(event) => setCustomerSearch(event.target.value)}
-              />
-              <Button
-                type='button'
-                variant='outline'
-                className='h-11 px-3'
-                disabled={customerLoading}
-                aria-label={t('sales.checkout.customerSearch')}
-                onClick={() => onSearchCustomers(customerSearch)}
-              >
-                <Icons.search />
-              </Button>
-              <TouchSearchKeys
-                value={customerSearch}
-                onChange={setCustomerSearch}
-                onSearch={() => onSearchCustomers(customerSearch)}
-                searchLabel={t('sales.checkout.customerSearch')}
-              />
-            </div>
+            <CheckoutSearchInput
+              value={customerSearch}
+              onChange={setCustomerSearch}
+              onSearch={onSearchCustomers}
+              searchLabel={t('sales.checkout.customerSearch')}
+              placeholder={t('sales.checkout.customerSearch')}
+              searching={customerLoading}
+            />
           ) : null}
           <Select
             value={customerId || (ordered ? '' : 'walk-in')}

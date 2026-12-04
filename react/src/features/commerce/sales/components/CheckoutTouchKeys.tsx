@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
-import { IconKeyboard } from '@tabler/icons-react';
+import { useId, useRef, useState, type RefObject } from 'react';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { LOCALES, type Locale } from '@core/i18n/i18n';
+import { Icons } from '@shared/components/Icons';
 import { Button } from '@shared/components/ui/Button';
-import { Popover, PopoverContent, PopoverTrigger } from '@shared/components/ui/Popover';
+import { Input } from '@shared/components/ui/Input';
+import { Popover, PopoverContent } from '@shared/components/ui/Popover';
 
 const keyboardRows = {
   az: {
@@ -20,20 +21,28 @@ const keyboardRows = {
   }
 };
 
-export function TouchSearchKeys({
+export function CheckoutSearchInput({
   value,
   onChange,
   onSearch,
   searchLabel,
-  disabled
+  placeholder,
+  inputRef,
+  disabled,
+  searching = false
 }: {
   value: string;
   onChange: (value: string) => void;
-  onSearch?: () => void;
-  searchLabel?: string;
+  onSearch: (value: string) => void;
+  searchLabel: string;
+  placeholder: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
   disabled?: boolean;
+  searching?: boolean;
 }) {
   const { locale, t } = useI18n();
+  const keyboardId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const [open, setOpen] = useState(false);
   const [preferredLayout, setPreferredLayout] = useState<Locale | null>(null);
   const [shifted, setShifted] = useState(false);
@@ -45,18 +54,82 @@ export function TouchSearchKeys({
     setShifted(false);
   }
 
+  function search() {
+    if (disabled || searching) return;
+    if (!value.trim()) {
+      setOpen(true);
+      return;
+    }
+    setOpen(false);
+    onSearch(value);
+  }
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={
-          <Button type='button' variant='outline' className='h-11 px-3' disabled={disabled} />
-        }
-        aria-label={t('sales.checkout.keyboard')}
+    <Popover
+      open={open && !disabled}
+      onOpenChange={(next, details) => {
+        const target = details.event.target;
+        if (
+          details.reason === 'outside-press' &&
+          target instanceof Node &&
+          formRef.current?.contains(target)
+        )
+          return;
+        setOpen(next);
+      }}
+    >
+      <form
+        ref={formRef}
+        className='flex min-w-0 gap-2'
+        onSubmit={(event) => {
+          event.preventDefault();
+          search();
+        }}
       >
-        <IconKeyboard />
-      </PopoverTrigger>
+        <div className='relative min-w-0 flex-1'>
+          <Icons.search
+            aria-hidden='true'
+            className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground'
+          />
+          <Input
+            ref={inputRef}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            onClick={() => setOpen(true)}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown' && !open) {
+                event.preventDefault();
+                setOpen(true);
+              }
+            }}
+            inputMode='none'
+            className='h-11 pl-9'
+            placeholder={placeholder}
+            aria-label={placeholder}
+            aria-controls={open ? keyboardId : undefined}
+            maxLength={120}
+            disabled={disabled}
+          />
+        </div>
+        <Button
+          type='submit'
+          variant='outline'
+          className='h-11 px-3'
+          aria-label={searchLabel}
+          aria-controls={open ? keyboardId : undefined}
+          aria-expanded={open && !disabled}
+          disabled={disabled || searching}
+        >
+          <Icons.search />
+        </Button>
+      </form>
       <PopoverContent
+        id={keyboardId}
+        anchor={formRef}
         align='end'
+        initialFocus={false}
+        finalFocus={false}
+        aria-label={t('sales.checkout.keyboard')}
         className='max-h-(--available-height) w-[min(46rem,calc(100vw-1.5rem))] max-w-(--available-width) gap-1.5 overflow-y-auto p-2 sm:p-3'
       >
         <div className='grid gap-1' role='group' aria-label={t('sales.checkout.keyboard')}>
@@ -133,19 +206,15 @@ export function TouchSearchKeys({
           <Button type='button' variant='outline' className='h-11' onClick={() => onChange('')}>
             {t('sales.checkout.clear')}
           </Button>
-          {onSearch ? (
-            <Button
-              type='button'
-              className='h-11 grow sm:grow-0'
-              onClick={() => {
-                setOpen(false);
-                onSearch();
-              }}
-            >
-              <span aria-hidden='true'>↵</span>
-              {searchLabel ?? t('sales.checkout.search')}
-            </Button>
-          ) : null}
+          <Button
+            type='button'
+            className='h-11 grow sm:grow-0'
+            disabled={searching || !value.trim()}
+            onClick={search}
+          >
+            <span aria-hidden='true'>↵</span>
+            {searchLabel}
+          </Button>
         </div>
       </PopoverContent>
     </Popover>
