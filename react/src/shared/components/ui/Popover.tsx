@@ -20,11 +20,19 @@ function PopoverContent({
   side = 'bottom',
   sideOffset = 4,
   anchor,
+  positionMethod,
+  collisionAvoidance,
   ...props
 }: PopoverPrimitive.Popup.Props &
   Pick<
     PopoverPrimitive.Positioner.Props,
-    'align' | 'alignOffset' | 'side' | 'sideOffset' | 'anchor'
+    | 'align'
+    | 'alignOffset'
+    | 'side'
+    | 'sideOffset'
+    | 'anchor'
+    | 'positionMethod'
+    | 'collisionAvoidance'
   >) {
   return (
     <PopoverPrimitive.Portal>
@@ -34,6 +42,8 @@ function PopoverContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
+        positionMethod={positionMethod}
+        collisionAvoidance={collisionAvoidance}
         className='isolate z-50'
       >
         <PopoverPrimitive.Popup

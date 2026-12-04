@@ -21,6 +21,10 @@ const keyboardRows = {
   }
 };
 
+function getCashierContent() {
+  return document.getElementById('main-content');
+}
+
 export function CheckoutSearchInput({
   value,
   onChange,
@@ -125,12 +129,16 @@ export function CheckoutSearchInput({
       </form>
       <PopoverContent
         id={keyboardId}
-        anchor={formRef}
-        align='end'
+        anchor={getCashierContent}
+        positionMethod='fixed'
+        side='top'
+        sideOffset={({ anchor }) => -anchor.height}
+        align='start'
+        collisionAvoidance={{ side: 'none', align: 'none' }}
         initialFocus={false}
         finalFocus={false}
         aria-label={t('sales.checkout.keyboard')}
-        className='max-h-(--available-height) w-[min(46rem,calc(100vw-1.5rem))] max-w-(--available-width) gap-1.5 overflow-y-auto p-2 sm:p-3'
+        className='max-h-[min(16rem,42dvh)] w-(--anchor-width) gap-1.5 overflow-y-auto overscroll-contain rounded-t-xl rounded-b-none border-t p-2 shadow-lg ring-0 sm:px-3 data-open:zoom-in-100 data-open:slide-in-from-bottom-2 data-closed:zoom-out-100 data-closed:slide-out-to-bottom-2 motion-reduce:animate-none'
       >
         <div className='grid gap-1' role='group' aria-label={t('sales.checkout.keyboard')}>
           {rows.map((row, rowIndex) => (
@@ -142,7 +150,7 @@ export function CheckoutSearchInput({
                 <Button
                   type='button'
                   variant={shifted ? 'default' : 'secondary'}
-                  className='h-11 min-w-9 flex-[1.35] px-1 text-lg sm:h-12'
+                  className='h-10 min-w-9 flex-[1.35] px-1 text-lg sm:h-11'
                   aria-label='Shift'
                   aria-pressed={shifted}
                   onClick={() => setShifted((active) => !active)}
@@ -155,7 +163,7 @@ export function CheckoutSearchInput({
                   key={column}
                   type='button'
                   variant='outline'
-                  className='h-11 min-w-0 flex-1 px-0 text-base font-semibold sm:h-12 sm:text-lg'
+                  className='h-10 min-w-0 flex-1 px-0 text-base font-semibold sm:h-11 sm:text-lg'
                   disabled={value.length >= 120}
                   onClick={() => insert(key)}
                 >
@@ -166,7 +174,7 @@ export function CheckoutSearchInput({
                 <Button
                   type='button'
                   variant='secondary'
-                  className='h-11 min-w-9 flex-[1.35] px-1 text-lg sm:h-12'
+                  className='h-10 min-w-9 flex-[1.35] px-1 text-lg sm:h-11'
                   aria-label={t('sales.checkout.backspace')}
                   disabled={!value}
                   onClick={() => onChange(value.slice(0, -1))}
@@ -177,14 +185,14 @@ export function CheckoutSearchInput({
             </div>
           ))}
         </div>
-        <div className='flex flex-wrap gap-1'>
+        <div className='flex gap-1'>
           <div className='flex gap-1' role='group' aria-label={t('common.language')}>
             {LOCALES.map((key) => (
               <Button
                 key={key}
                 type='button'
                 variant={layout === key ? 'secondary' : 'ghost'}
-                className='h-11 px-2'
+                className='h-10 px-1.5 sm:px-2'
                 aria-pressed={layout === key}
                 onClick={() => {
                   setPreferredLayout(key);
@@ -198,22 +206,41 @@ export function CheckoutSearchInput({
           <Button
             type='button'
             variant='outline'
-            className='h-11 flex-1'
+            className='h-10 min-w-0 flex-1 px-1'
             onClick={() => insert(' ')}
           >
             {t('sales.checkout.space')}
           </Button>
-          <Button type='button' variant='outline' className='h-11' onClick={() => onChange('')}>
+          <Button
+            type='button'
+            variant='outline'
+            className='h-10 px-2'
+            onClick={() => onChange('')}
+          >
             {t('sales.checkout.clear')}
           </Button>
           <Button
             type='button'
-            className='h-11 grow sm:grow-0'
+            className='h-10 w-10 px-0 sm:w-auto sm:px-3'
+            aria-label={searchLabel}
             disabled={searching || !value.trim()}
             onClick={search}
           >
-            <span aria-hidden='true'>↵</span>
-            {searchLabel}
+            <span aria-hidden='true' className='text-lg sm:text-sm'>
+              ↵
+            </span>
+            <span aria-hidden='true' className='hidden sm:inline'>
+              {searchLabel}
+            </span>
+          </Button>
+          <Button
+            type='button'
+            variant='ghost'
+            className='h-10 w-9 px-0 sm:w-10'
+            aria-label={t('common.close')}
+            onClick={() => setOpen(false)}
+          >
+            <Icons.chevronDown />
           </Button>
         </div>
       </PopoverContent>
