@@ -2,10 +2,12 @@
 
 // page-convention: interaction-form -- POS search and cart controls submit through an explicit payment action.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useAccess } from '@core/access/AccessProvider';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useAppSelector } from '@core/store/hooks';
+import { selectCurrentUser } from '@core/store/slices/authSlice';
 import { formatCurrency } from '@core/i18n/i18n';
 import PageContainer from '@core/layout/PageContainer';
 import { Icons } from '@shared/components/Icons';
@@ -64,6 +66,7 @@ import type {
 } from '@services/api/sales/salesTypes';
 
 import { CheckoutSearchInput, TouchKeypad } from './CheckoutTouchKeys';
+import { readCheckoutDraft, saveCheckoutDraft } from '../checkoutDraftStorage';
 
 type SaleProduct = SaleOptions['products'][number];
 type CartLine = SaleLineInput & { stock: number };
@@ -100,7 +103,8 @@ const emptyAddress: SaleAddress = {
 export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const ordered = mode === 'ordered';
   const module = ordered ? 'invoice_backorder_create' : 'invoice_create_edit';
-  const { can } = useAccess();
+  const { can, access } = useAccess();
+  const userId = useAppSelector(selectCurrentUser)?.id;
   const { locale, t } = useI18n();
   const searchRef = useRef<HTMLInputElement>(null);
   const customerRequest = useRef(false);
@@ -198,6 +202,30 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const [restoringId, setRestoringId] = useState('');
   const [deletingId, setDeletingId] = useState('');
   const [saving, setSaving] = useState(false);
+  const draftKey =
+    canCreateSale && canManageItems && userId && storeId === access.branch_id && warehouseId
+      ? `pos:checkout:v1:${userId}:${storeId}:${warehouseId}:${mode}`
+      : '';
+  const [restoredKey, setRestoredKey] = useState('');
+
+  const restoreDraft = useEffectEvent((key: string) => {
+    const saved = readCheckoutDraft(key);
+    if (saved) {
+      applyHeldDraft(saved.form);
+      setPaid(canEditPaid || canEditReceived ? (saved.paidInput ?? '') : '');
+      reservation.current = saved.reservation;
+      setActiveHold(saved.reservation?.cart ?? null);
+      submission.current = saved.submission;
+    } else if (restoredKey && restoredKey !== key) {
+      resetSale();
+    }
+    setRestoredKey(key);
+  });
+
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Restore the tab's saved checkout after its warehouse is known.
+    if (draftKey) restoreDraft(draftKey);
+  }, [draftKey]);
 
   const loadCatalog = useCallback(
     async (signal?: AbortSignal) => {
@@ -288,6 +316,53 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const debt = Math.max(0, Math.round((total - paidAmount) * 100) / 100);
   const change = paymentType === 'cash' ? Math.max(0, paidAmount - total) : 0;
   const shiftBlocked = shiftRequired && !shiftOpen;
+
+  const draftForm = useMemo<HeldSaleDraft>(
+    () => ({
+      customerId: Number(customerId) || 0,
+      walkIn: canEnterWalkIn && !customerId && (walkIn.name || walkIn.phone) ? walkIn : undefined,
+      warehouseId: Number(warehouseId),
+      items: cart,
+      date,
+      dueDate,
+      discountPercent,
+      paid: paidAmount,
+      paymentType,
+      creditSale,
+      delivery,
+      notes,
+      billing,
+      shipping
+    }),
+    [
+      customerId,
+      canEnterWalkIn,
+      walkIn,
+      warehouseId,
+      cart,
+      date,
+      dueDate,
+      discountPercent,
+      paidAmount,
+      paymentType,
+      creditSale,
+      delivery,
+      notes,
+      billing,
+      shipping
+    ]
+  );
+
+  useEffect(() => {
+    if (!draftKey || draftKey !== restoredKey) return;
+    saveCheckoutDraft(draftKey, {
+      form: draftForm,
+      paidInput: paid,
+      reservation: reservation.current,
+      submission: submission.current
+    });
+  }, [draftKey, restoredKey, draftForm, paid]);
+
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const refreshHeldSales = useCallback(
@@ -312,6 +387,8 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
 
   function addProduct(product: SaleProduct) {
     if (!canManageItems || holding || submitting.current || shiftBlocked) return;
+    const line = cart.find((item) => item.productStockId === product.id);
+    if (line && (!canEditQuantity || (!ordered && line.quantity >= line.stock))) return;
     setCart((current) => {
       const existing = current.find((item) => item.productStockId === product.id);
       if (existing) {
@@ -340,6 +417,11 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
         }
       ];
     });
+    if (query || productSearch) {
+      setQuery('');
+      setProductSearch('');
+      setCatalogPage(1);
+    }
   }
 
   function applyLineChanges(id: number, patch: Partial<CartLine>) {
@@ -359,9 +441,6 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     );
     if (exact) {
       addProduct(exact);
-      setQuery('');
-      setProductSearch('');
-      setCatalogPage(1);
       searchRef.current?.focus();
     } else {
       setProductSearch(value.trim());
@@ -370,6 +449,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   }
 
   function resetSale() {
+    saveCheckoutDraft(draftKey, null);
     submission.current = null;
     reservation.current = null;
     setActiveHold(null);
@@ -392,23 +472,13 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     setPaymentType(paymentTypes[0] ?? 'cash');
   }
 
-  function saleDraft(): HeldSaleDraft {
-    return {
-      customerId: Number(customerId) || 0,
-      walkIn: canEnterWalkIn && !customerId && (walkIn.name || walkIn.phone) ? walkIn : undefined,
-      warehouseId: Number(warehouseId),
-      items: cart,
-      date,
-      dueDate,
-      discountPercent,
-      paid: paidAmount,
-      paymentType,
-      creditSale,
-      delivery,
-      notes,
-      billing,
-      shipping
-    };
+  function persistCurrentDraft() {
+    saveCheckoutDraft(draftKey, {
+      form: draftForm,
+      paidInput: paid,
+      reservation: reservation.current,
+      submission: submission.current
+    });
   }
 
   async function holdCurrentSale() {
@@ -417,7 +487,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
       customers?.find((customer) => String(customer.id) === customerId)?.name ?? '';
     setHolding(true);
     try {
-      const held = await holdSale(storeId, mode, saleDraft(), customerName, total, {
+      const held = await holdSale(storeId, mode, draftForm, customerName, total, {
         durationMinutes:
           canEditHoldDuration && !reservation.current ? Number(reservationMinutes) : undefined,
         reservation: reservation.current?.cart
@@ -600,17 +670,10 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
       if (active) {
         const items = reservationItems(cart);
         if (active.items !== items) {
-          active.cart = await holdSale(
-            storeId,
-            mode,
-            saleDraft(),
-            active.cart.customerName,
-            total,
-            {
-              reservation: active.cart,
-              hold: false
-            }
-          );
+          active.cart = await holdSale(storeId, mode, draftForm, active.cart.customerName, total, {
+            reservation: active.cart,
+            hold: false
+          });
           active.items = items;
         }
         payload.reservation = { id: active.cart.id, version: active.cart.version };
@@ -619,6 +682,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
       if (submission.current?.payload !== serialized) {
         submission.current = { payload: serialized, key: crypto.randomUUID() };
       }
+      persistCurrentDraft();
       const result = await createSale(payload, submission.current.key, {
         sendPrice: canEditPrice,
         sendLineDiscount: canApplyLineDiscount

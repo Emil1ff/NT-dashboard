@@ -37,27 +37,6 @@ export interface BusinessModuleResult {
 }
 
 const sources: Record<string, BusinessModuleSource> = {
-  '/dashboard/accounting/cash-report': {
-    path: 'cashbox/report/data',
-    key: 'transactions',
-    filters: ['from_date', 'to_date'],
-    columns: [
-      'date',
-      'type',
-      'reference',
-      'party',
-      'payment_types',
-      'cash_inflow',
-      'non_cash_inflow',
-      'non_cash_receivable_collections',
-      'recognized_revenue',
-      'cogs',
-      'gross_profit',
-      'net_profit',
-      'receivable_increase',
-      'context'
-    ]
-  },
   '/dashboard/accounting/all-sales': {
     path: 'cashbox/all-sales',
     columns: ['date', 'reference', 'invoice_id', 'sale_type', 'sale_mode', 'total', 'payment_types']

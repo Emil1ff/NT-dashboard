@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { navigationKeyForPath } from './accessConfig';
 import { useAccess } from './AccessProvider';
 import { useI18n } from '@core/i18n/I18nProvider';
@@ -9,11 +9,14 @@ import { Icons } from '@shared/components/Icons';
 
 export function AccessRouteGuard({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const { canNavigate } = useAccess();
+  const { can, canNavigate } = useAccess();
   const { t } = useI18n();
   const key = navigationKeyForPath(pathname);
 
   if (!key || canNavigate(key)) return children;
+  if (pathname === '/dashboard/overview' && can('invoice_create_edit.create')) {
+    return <Navigate to='/dashboard/accounting/sales/create' replace />;
+  }
 
   return (
     <main className='grid min-h-72 flex-1 place-items-center p-6' role='alert'>

@@ -68,6 +68,7 @@ export function CheckoutSearchInput({
     onSearch(value);
   }
 
+  // page-convention: interaction-form for catalog search.
   return (
     <Popover
       open={open && !disabled}
