@@ -8,9 +8,6 @@ const root = document.getElementById('root');
 if (!root) throw new Error('Application root was not found');
 
 void warmAuthenticatedSession();
-void import('@services/api/overview/overviewApi')
-  .then(({ getOverview }) => getOverview())
-  .catch(() => undefined);
 
 createRoot(root).render(
   <React.StrictMode>

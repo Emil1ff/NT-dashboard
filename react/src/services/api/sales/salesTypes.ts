@@ -6,6 +6,7 @@ export interface SaleRecord {
   id: number;
   invoiceNumber: string;
   warehouse: string;
+  warehouseId: number;
   date: string;
   customerName: string;
   total: number;
@@ -47,7 +48,7 @@ export interface SaleAddress {
 
 export interface SaleLineInput {
   productStockId: number;
-  productInfoId: number;
+  productInfoId?: number;
   productId: number;
   productName: string;
   code: string;
@@ -68,13 +69,13 @@ export interface SaleOptions {
     warehouseId: number;
     name: string;
     code: string;
+    barcode: string;
     stock: number;
     price: number;
     imageUrl?: string;
     categoryId?: number;
   }>;
   customers: Array<{ id: number; name: string }>;
-  warehouses: Array<{ id: number; name: string }>;
   categories: Array<{ id: number; name: string }>;
 }
 

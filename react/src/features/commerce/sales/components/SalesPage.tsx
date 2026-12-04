@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
@@ -20,31 +20,96 @@ import { Button } from '@shared/components/ui/Button';
 import { useAccess } from '@core/access/AccessProvider';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { SaleDetailAction } from './SaleDetailAction';
-import { getSales } from '@services/api/sales/salesApi';
-import type { SaleRecord, SalesResponse } from '@services/api/sales/salesTypes';
+import { getSales, getSalesWarehouseNames } from '@services/api/sales/salesApi';
+import type { SaleRecord } from '@services/api/sales/salesTypes';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
-export function SalesPage({ data }: { data: SalesResponse }) {
+export function SalesPage() {
   const { t } = useI18n();
   const { can } = useAccess();
   const navigate = useNavigate();
-  const [items, setItems] = useState(data.items);
+  const canCreate = can('invoice_create_edit.create');
+  const canListWarehouses = can('warehouses.list');
+  const [items, setItems] = useState<SaleRecord[]>([]);
+  const [warehouseNames, setWarehouseNames] = useState<Map<number, string> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  async function refresh() {
-    const response = await getSales();
-    setItems(response.items);
-    toast.success(t('sales.refreshed'));
-  }
+  const load = useCallback(
+    async (announce = false) => {
+      setLoading(true);
+      setError('');
+      try {
+        const response = await getSales();
+        setItems(response.items);
+        if (announce) toast.success(t('sales.refreshed'));
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : String(reason));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [t]
+  );
+
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Load sales history while the cashier action is available.
+    void load();
+  }, [load]);
+
+  const needsWarehouseNames =
+    canListWarehouses &&
+    !warehouseNames &&
+    items.some((item) => !item.warehouse && item.warehouseId > 0);
+  useEffect(() => {
+    if (!needsWarehouseNames) return;
+    let active = true;
+    void getSalesWarehouseNames().then(
+      (names) => {
+        if (active) setWarehouseNames(names);
+      },
+      () => {
+        if (active) setWarehouseNames(new Map());
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [needsWarehouseNames]);
+
+  const rows = useMemo(
+    () =>
+      items.map((item) => ({
+        ...item,
+        warehouse: item.warehouse || warehouseNames?.get(item.warehouseId) || '—'
+      })),
+    [items, warehouseNames]
+  );
+  const openCashier = () => navigate('/dashboard/accounting/sales/create');
 
   return (
-    <PageContainer pageTitle={t('sales.title')} scrollMode='contained'>
+    <PageContainer
+      pageTitle={t('sales.title')}
+      scrollMode='contained'
+      pageHeaderAction={
+        canCreate && (loading || error) ? (
+          <Button onClick={openCashier}>
+            <Icons.add data-icon='inline-start' />
+            {t('sales.newSale')}
+          </Button>
+        ) : undefined
+      }
+    >
       <div className='flex min-h-0 flex-1 flex-col'>
         <DataListTable<SaleRecord, Omit<SalesTableActionsProps, 'table'>>
           ariaLabel={t('sales.title')}
+          loading={loading}
+          error={error}
+          onRetry={() => void load()}
           fillRows
           options={{
-            data: items,
+            data: rows,
             columns: getColumns(t),
             mode: 'client',
             shallow: true,
@@ -56,9 +121,9 @@ export function SalesPage({ data }: { data: SalesResponse }) {
           }}
           actionComponent={SalesTableActions}
           actionProps={{
-            canCreate: can('invoice_create_edit.create'),
-            onCreate: () => navigate('/dashboard/accounting/sales/create'),
-            onRefresh: refresh
+            canCreate,
+            onCreate: openCashier,
+            onRefresh: () => void load(true)
           }}
         />
       </div>

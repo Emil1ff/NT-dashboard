@@ -62,123 +62,97 @@ function flag(value: unknown): boolean {
   return value === true || value === 1 || value === '1' || value === 'true';
 }
 
-export interface SaleOptionAccess {
-  stocks: boolean;
-  customers: boolean;
-  warehouses: boolean;
-  categories: boolean;
-  products: boolean;
+function stockWarehouseId(item: PosRecord): number {
+  return id(item.warehouse_id ?? record(item.warehouse).id);
 }
 
-export async function getSaleOptions(access: SaleOptionAccess): Promise<SaleOptions> {
-  const [stocks, customers, warehouses, categoryRows, productRows] = await Promise.all([
-    access.stocks ? posCollection('api/v100/admin/product-stocks') : Promise.resolve([]),
-    access.customers ? posCollection('api/v100/admin/dropdown-customers') : Promise.resolve([]),
-    access.warehouses ? posCollection('api/v100/admin/warehouses') : Promise.resolve([]),
-    access.categories ? posCollection('api/v100/admin/categories') : Promise.resolve([]),
-    access.products ? posCollection('api/v100/admin/product-list') : Promise.resolve([])
-  ]);
-  const warehouseIds = new Map(
-    warehouses.flatMap((warehouse) => {
-      const warehouseId = id(warehouse.id);
-      const name = text(warehouse.name).trim().toLocaleLowerCase();
-      return warehouseId > 0 && name ? [[name, warehouseId] as const] : [];
-    })
+export async function getSaleCatalog(canListWarehouses: boolean) {
+  const stocks = (await posCollection('api/v100/admin/product-stocks')).filter(
+    (item) => number(item.quantity ?? item.stock) > 0
   );
-  const productMetadata = new Map(productRows.map((product) => [id(product.id), product]));
+  const needsWarehouse = !stocks.length || stocks.some((item) => !stockWarehouseId(item));
+  const warehouses =
+    canListWarehouses && needsWarehouse ? await posCollection('api/v100/admin/warehouses') : [];
+  const warehouseIds = new Map(
+    warehouses.map((warehouse) => [text(warehouse.name).trim().toLowerCase(), id(warehouse.id)])
+  );
+  const products: SaleOptions['products'] = stocks
+    .map((item) => {
+      const product = record(item.product);
+      const productInfo = record(item.product_info);
+      return {
+        id: id(item.product_stock_id ?? item.id),
+        productId: id(item.product_id ?? product.id),
+        infoId: id(item.product_info_id ?? productInfo.id) || undefined,
+        warehouseId:
+          stockWarehouseId(item) ||
+          warehouseIds.get(relationName(item.warehouse).trim().toLowerCase()) ||
+          0,
+        name: text(item.product_name) || relationName(item.product),
+        code: text(item.sku ?? productInfo.sku ?? product.sku ?? item.barcode ?? product.barcode),
+        barcode: text(item.barcode ?? productInfo.barcode ?? product.barcode),
+        stock: number(item.quantity ?? item.stock),
+        price: number(
+          item.price_for_sale ??
+            item.stock_customer_buying_price ??
+            item.customer_buying_price ??
+            item.price
+        ),
+        imageUrl: text(item.display_image_url ?? item.image_url ?? product.thumb_url) || undefined,
+        categoryId: id(item.category_id ?? product.category_id) || undefined
+      };
+    })
+    .filter((item) => item.id > 0 && item.productId > 0 && item.warehouseId > 0);
+  const stockedWarehouseId = products.reduce(
+    (lowest, product) => Math.min(lowest, product.warehouseId),
+    Infinity
+  );
   return {
-    products: stocks
-      .filter((item) => number(item.quantity ?? item.stock) > 0)
-      .map((item) => {
-        const product = record(item.product);
-        const productInfo = record(item.product_info);
-        const warehouse = record(item.warehouse);
-        const warehouseName = relationName(item.warehouse).trim();
-        const productId = id(item.product_id ?? product.id);
-        const metadata = productMetadata.get(productId) ?? {};
-        const metadataInfo = record(metadata.product_info);
-        const infoId = id(
-          item.product_info_id ?? productInfo.id ?? metadata.product_info_id ?? metadataInfo.id
-        );
-        const categoryId = id(item.category_id ?? product.category_id ?? metadata.category_id);
-        const imageUrl = text(
-          item.display_image_url ??
-            item.image_url ??
-            product.thumb_url ??
-            metadata.thumb_url ??
-            metadata.image
-        );
-        if (productId > 0 && infoId > 0) saleProductInfoIds.set(productId, infoId);
-        return {
-          id: id(item.product_stock_id ?? item.id),
-          productId,
-          ...(infoId > 0 ? { infoId } : {}),
-          warehouseId:
-            id(item.warehouse_id ?? warehouse.id) ||
-            warehouseIds.get(warehouseName.toLocaleLowerCase()) ||
-            0,
-          name: text(item.product_name) || relationName(item.product) || text(metadata.name),
-          code: text(
-            item.sku ??
-              item.barcode ??
-              product.sku ??
-              product.barcode ??
-              metadata.sku ??
-              metadata.barcode
-          ),
-          stock: number(item.quantity ?? item.stock),
-          price: number(
-            item.price_for_sale ??
-              item.stock_customer_buying_price ??
-              item.customer_buying_price ??
-              item.price
-          ),
-          ...(imageUrl ? { imageUrl } : {}),
-          ...(categoryId > 0 ? { categoryId } : {})
-        };
-      })
-      .filter((item) => item.id > 0 && item.productId > 0 && item.warehouseId > 0),
-    customers: customers
-      .map((item) => ({
-        id: id(item.id),
-        name:
-          text(item.full_name).trim() ||
-          `${text(item.first_name)} ${text(item.last_name)}`.trim() ||
-          `#${id(item.id)}`
-      }))
-      .filter((item) => item.id > 0),
-    warehouses: warehouses.map((item) => ({ id: id(item.id), name: text(item.name) })),
-    categories: categoryRows
-      .map((item) => ({ id: id(item.id), name: text(item.name) }))
-      .filter((item) => item.id > 0 && item.name)
+    products,
+    warehouseId: Number.isFinite(stockedWarehouseId) ? stockedWarehouseId : id(warehouses[0]?.id)
   };
 }
 
-const saleProductInfoIds = new Map<number, number>();
+export async function getSaleCustomers(): Promise<SaleOptions['customers']> {
+  return (await posCollection('api/v100/admin/dropdown-customers'))
+    .map((item) => ({
+      id: id(item.id),
+      name:
+        text(item.full_name).trim() ||
+        `${text(item.first_name)} ${text(item.last_name)}`.trim() ||
+        `#${id(item.id)}`
+    }))
+    .filter((item) => item.id > 0);
+}
 
-export async function getSaleProductInfoId(productId: number): Promise<number> {
-  const cached = saleProductInfoIds.get(productId);
-  if (cached) return cached;
-
-  const payload = record(await posRequest<unknown>(`api/v100/admin/products/${productId}`));
-  const infoId = id(payload.product_info_id ?? record(payload.product_info).id);
-  if (infoId <= 0) throw new Error('Product identity could not be resolved');
-  saleProductInfoIds.set(productId, infoId);
-  return infoId;
+export async function getSaleCategoryOptions(needProductMetadata: boolean) {
+  const [categoryRows, productRows] = await Promise.all([
+    posCollection('api/v100/admin/categories'),
+    needProductMetadata ? posCollection('api/v100/admin/product-list') : Promise.resolve([])
+  ]);
+  return {
+    categories: categoryRows
+      .map((item) => ({ id: id(item.id), name: text(item.name) }))
+      .filter((item) => item.id > 0 && item.name),
+    products: new Map(
+      productRows.map((product) => [
+        id(product.id),
+        {
+          categoryId: id(product.category_id) || undefined,
+          imageUrl: text(product.thumb_url ?? product.image) || undefined
+        }
+      ])
+    )
+  };
 }
 
 export async function getSales(): Promise<SalesResponse> {
   const invoices = await posCollection('api/v100/admin/invoice-list');
-  const warehouses = await posCollection('api/v100/admin/warehouses');
-  const names = new Map(warehouses.map((item) => [id(item.id), text(item.name)]));
   const items: SaleRecord[] = invoices.map((item) => ({
     id: id(item.id),
     invoiceNumber: text(item.invoice_number),
-    warehouse:
-      relationName(item.warehouse) ||
-      text(item.warehouse_name) ||
-      names.get(id(item.warehouse_id)) ||
-      '—',
+    warehouse: relationName(item.warehouse) || text(item.warehouse_name),
+    warehouseId: id(item.warehouse_id),
     date: text(item.date),
     customerName: text(item.customer_name),
     total: number(item.total),
@@ -191,18 +165,26 @@ export async function getSales(): Promise<SalesResponse> {
   return { success: true, items, total: items.length };
 }
 
+export async function getSalesWarehouseNames(): Promise<Map<number, string>> {
+  const warehouses = await posCollection('api/v100/admin/warehouses');
+  return new Map(warehouses.map((item) => [id(item.id), text(item.name)]));
+}
+
 export function getSaleDetail(invoiceId: number): Promise<PosRecord> {
   return posRequest<PosRecord>(`api/v100/admin/invoice-details/${invoiceId}`);
 }
 
-export async function createSale(values: SaleInput): Promise<SaleCreateResult> {
+export async function createSale(
+  values: SaleInput,
+  submissionKey: string
+): Promise<SaleCreateResult> {
   if (!values.customerId || !values.warehouseId || values.items.length === 0) {
     throw new Error('Select a POS customer, warehouse and stocked product');
   }
   const response = await posRequest<unknown>('api/v100/admin/invoice-create', {
     method: 'POST',
     body: JSON.stringify({
-      submission_key: crypto.randomUUID(),
+      submission_key: submissionKey,
       date: values.date,
       ...(values.dueDate ? { due_date: values.dueDate } : {}),
       warehouse_id: values.warehouseId,
@@ -220,6 +202,7 @@ export async function createSale(values: SaleInput): Promise<SaleCreateResult> {
       ...(values.deliveryStatus === 'delivered' ? { is_delivered: true } : {}),
       items: values.items.map((item) => ({
         product_stock_id: item.productStockId,
+        // The invoice API resolves an omitted identity from the authorized stock row.
         product_info_id: item.productInfoId,
         product_id: item.productId,
         name: item.productName,
@@ -249,7 +232,7 @@ function heldSale(value: unknown, includeDraft = false): HeldSale {
   const form = record(snapshot.form);
   const items = rows(form.items).map((item) => ({
     productStockId: id(item.product_stock_id ?? item.id),
-    productInfoId: id(item.product_info_id),
+    productInfoId: id(item.product_info_id) || undefined,
     productId: id(item.product_id),
     productName: text(item.name),
     code: text(item.sku),

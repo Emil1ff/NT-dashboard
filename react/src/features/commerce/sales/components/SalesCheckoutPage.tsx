@@ -3,7 +3,6 @@
 // page-convention: interaction-form -- POS search and cart controls submit through an explicit payment action.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAccess } from '@core/access/AccessProvider';
 import { useI18n } from '@core/i18n/I18nProvider';
@@ -46,8 +45,9 @@ import {
   createSale,
   deleteHeldSale,
   getHeldSales,
-  getSaleOptions,
-  getSaleProductInfoId,
+  getSaleCatalog,
+  getSaleCategoryOptions,
+  getSaleCustomers,
   getSaleStoreId,
   holdSale,
   restoreHeldSale
@@ -79,11 +79,15 @@ const emptyAddress: SaleAddress = {
 };
 
 export function SalesCheckoutPage() {
-  const navigate = useNavigate();
   const { can } = useAccess();
   const { locale, t } = useI18n();
   const searchRef = useRef<HTMLInputElement>(null);
+  const customerRequest = useRef(false);
+  const categoryRequest = useRef(false);
+  const submitting = useRef(false);
+  const submission = useRef<{ payload: string; key: string } | null>(null);
 
+  const canCreateSale = can('invoice_create_edit.create');
   const canManageItems = can('invoice_create_edit.fields.items.update');
   const canEditQuantity = can('invoice_create_edit.fields.quantity.update');
   const canEditPrice = can('invoice_create_edit.fields.selling_price.update');
@@ -102,7 +106,6 @@ export function SalesCheckoutPage() {
   const canViewWarehouses = can('warehouses.list');
   const canViewCategories = can('product_categories.view');
   const canViewProducts = can('products.view');
-  const canViewProductDetail = can('product_detail.view');
   const canEditBilling = can('invoice_create_edit.fields.billing_name.update');
   const canEditShipping = can('invoice_create_edit.fields.shipping_name.update');
   const canEditPaymentType = can('invoice_create_edit.fields.payment_type.update');
@@ -118,7 +121,15 @@ export function SalesCheckoutPage() {
     return can('invoice_create_edit.payment.bank.use');
   });
 
-  const [options, setOptions] = useState<SaleOptions | null>(null);
+  const [catalog, setCatalog] = useState<SaleProduct[]>([]);
+  const [customers, setCustomers] = useState<SaleOptions['customers'] | null>(null);
+  const [customerLoading, setCustomerLoading] = useState(false);
+  const [customerError, setCustomerError] = useState('');
+  const [categoryData, setCategoryData] = useState<Awaited<
+    ReturnType<typeof getSaleCategoryOptions>
+  > | null>(null);
+  const [categoryLoading, setCategoryLoading] = useState(false);
+  const [categoryError, setCategoryError] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [warehouseId, setWarehouseId] = useState('');
@@ -145,7 +156,7 @@ export function SalesCheckoutPage() {
   const [discountOpen, setDiscountOpen] = useState(false);
   const [editingLineId, setEditingLineId] = useState<number | null>(null);
   const [reservationMinutes, setReservationMinutes] = useState('15');
-  const [heldSales, setHeldSales] = useState<HeldSale[]>([]);
+  const [heldSales, setHeldSales] = useState<HeldSale[] | null>(null);
   const [heldOpen, setHeldOpen] = useState(false);
   const [heldLoading, setHeldLoading] = useState(false);
   const [holding, setHolding] = useState(false);
@@ -153,55 +164,97 @@ export function SalesCheckoutPage() {
   const [deletingId, setDeletingId] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const loadOptions = useCallback(async () => {
+  const loadCatalog = useCallback(async () => {
+    if (!canCreateSale || !canViewStocks) return;
     setLoading(true);
     setLoadError('');
     try {
-      const loaded = await getSaleOptions({
-        stocks: canViewStocks,
-        customers: canViewCustomers,
-        warehouses: canViewWarehouses,
-        categories: canViewCategories,
-        products: canViewProducts
-      });
-      setOptions(loaded);
-      const firstStockedWarehouse = loaded.products
-        .map((product) => product.warehouseId)
-        .filter((id, index, values) => id > 0 && values.indexOf(id) === index)
-        .toSorted((left, right) => left - right)[0];
-      setWarehouseId(
-        (current) => current || String(firstStockedWarehouse ?? loaded.warehouses[0]?.id ?? '')
-      );
+      const result = await getSaleCatalog(canViewWarehouses);
+      setCatalog(result.products);
+      setWarehouseId((current) => current || String(result.warehouseId || ''));
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : String(error));
     } finally {
       setLoading(false);
     }
-  }, [canViewCategories, canViewCustomers, canViewProducts, canViewStocks, canViewWarehouses]);
+  }, [canCreateSale, canViewStocks, canViewWarehouses]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- Hydrate the branch-scoped checkout catalog on entry.
-    void loadOptions();
-  }, [loadOptions]);
+    void loadCatalog();
+  }, [loadCatalog]);
+
+  async function loadCustomers() {
+    if (!canEditCustomer || !canViewCustomers || customers || customerRequest.current) return;
+    customerRequest.current = true;
+    setCustomerLoading(true);
+    setCustomerError('');
+    try {
+      setCustomers(await getSaleCustomers());
+    } catch (error) {
+      setCustomerError(error instanceof Error ? error.message : String(error));
+    } finally {
+      customerRequest.current = false;
+      setCustomerLoading(false);
+    }
+  }
+
+  async function loadCategories() {
+    if (!canViewCategories || categoryData || categoryRequest.current) return;
+    categoryRequest.current = true;
+    setCategoryLoading(true);
+    setCategoryError('');
+    try {
+      setCategoryData(
+        await getSaleCategoryOptions(
+          canViewProducts && catalog.some((product) => !product.categoryId)
+        )
+      );
+    } catch (error) {
+      setCategoryError(error instanceof Error ? error.message : String(error));
+    } finally {
+      categoryRequest.current = false;
+      setCategoryLoading(false);
+    }
+  }
+
+  const warehouseProducts = useMemo(
+    () =>
+      catalog
+        .filter((product) => String(product.warehouseId) === warehouseId)
+        .map((product) => {
+          const metadata = categoryData?.products.get(product.productId);
+          return metadata
+            ? {
+                ...product,
+                imageUrl: product.imageUrl ?? metadata.imageUrl,
+                categoryId: product.categoryId ?? metadata.categoryId
+              }
+            : product;
+        }),
+    [catalog, categoryData, warehouseId]
+  );
 
   const products = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase(locale);
-    return (options?.products ?? []).filter((product) => {
-      if (String(product.warehouseId) !== warehouseId) return false;
+    return warehouseProducts.filter((product) => {
       if (categoryId !== 'all' && String(product.categoryId) !== categoryId) return false;
       if (!normalized) return true;
-      return `${product.name} ${product.code}`.toLocaleLowerCase(locale).includes(normalized);
+      return `${product.name} ${product.code} ${product.barcode}`
+        .toLocaleLowerCase(locale)
+        .includes(normalized);
     });
-  }, [categoryId, locale, options?.products, query, warehouseId]);
+  }, [categoryId, locale, query, warehouseProducts]);
 
   const categoryOptions = useMemo(() => {
-    const available = new Set(
-      (options?.products ?? [])
-        .filter((product) => String(product.warehouseId) === warehouseId && product.categoryId)
-        .map((product) => product.categoryId)
-    );
-    return (options?.categories ?? []).filter((category) => available.has(category.id));
-  }, [options?.categories, options?.products, warehouseId]);
+    const available = new Set(warehouseProducts.map((product) => product.categoryId));
+    return (categoryData?.categories ?? []).filter((category) => available.has(category.id));
+  }, [categoryData, warehouseProducts]);
+
+  const quantities = useMemo(
+    () => new Map(cart.map((item) => [item.productStockId, item.quantity])),
+    [cart]
+  );
 
   const subtotal = cart.reduce(
     (sum, item) => sum + item.unitPrice * item.quantity * (1 - item.discountPercent / 100),
@@ -234,24 +287,8 @@ export function SalesCheckoutPage() {
     [canHoldSales, t, warehouseId]
   );
 
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- Refresh the selected warehouse's held-sale badge.
-    void refreshHeldSales();
-  }, [refreshHeldSales]);
-
-  async function addProduct(product: SaleProduct) {
-    if (!canManageItems) return;
-    let productInfoId = product.infoId;
-    if (!productInfoId && !canViewProductDetail) {
-      toast.error(t('common.noAccess'));
-      return;
-    }
-    try {
-      productInfoId ??= await getSaleProductInfoId(product.productId);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('sales.validation.product'));
-      return;
-    }
+  function addProduct(product: SaleProduct) {
+    if (!canManageItems || holding || submitting.current) return;
     setCart((current) => {
       const existing = current.find((item) => item.productStockId === product.id);
       if (existing) {
@@ -260,24 +297,27 @@ export function SalesCheckoutPage() {
           return current;
         }
         return current.map((item) =>
-          item.productStockId === product.id ? { ...item, quantity: item.quantity + 1 } : item
+          item.productStockId === product.id
+            ? { ...item, quantity: Math.min(product.stock, item.quantity + 1) }
+            : item
         );
       }
       return [
         ...current,
         {
           productStockId: product.id,
-          productInfoId,
+          productInfoId: product.infoId,
           productId: product.productId,
           productName: product.name,
           code: product.code,
-          quantity: 1,
+          quantity: Math.min(product.stock, 1),
           unitPrice: product.price,
           discountPercent: 0,
           stock: product.stock
         }
       ];
     });
+    if (!customerError) void loadCustomers();
   }
 
   function updateLine(id: number, patch: Partial<CartLine>) {
@@ -298,7 +338,12 @@ export function SalesCheckoutPage() {
   function handleSearchSubmit(event: React.FormEvent) {
     event.preventDefault();
     const normalized = query.trim().toLocaleLowerCase(locale);
-    const exact = products.find((product) => product.code.toLocaleLowerCase(locale) === normalized);
+    if (!normalized) return;
+    const exact = warehouseProducts.find(
+      (product) =>
+        product.barcode.toLocaleLowerCase(locale) === normalized ||
+        product.code.toLocaleLowerCase(locale) === normalized
+    );
     if (exact) {
       addProduct(exact);
       setQuery('');
@@ -307,7 +352,9 @@ export function SalesCheckoutPage() {
   }
 
   function resetSale() {
+    submission.current = null;
     setCart([]);
+    setQuery('');
     setCustomerId('');
     setDate(today);
     setDueDate('');
@@ -344,10 +391,10 @@ export function SalesCheckoutPage() {
     const storeId = getSaleStoreId();
     if (!canHoldSales || !storeId || !warehouseId || cart.length === 0) return;
     const customerName =
-      options?.customers.find((customer) => String(customer.id) === customerId)?.name ?? '';
+      customers?.find((customer) => String(customer.id) === customerId)?.name ?? '';
     setHolding(true);
     try {
-      await holdSale(
+      const held = await holdSale(
         storeId,
         saleDraft(),
         customerName,
@@ -355,7 +402,7 @@ export function SalesCheckoutPage() {
         canEditHoldDuration ? Number(reservationMinutes) : undefined
       );
       resetSale();
-      await refreshHeldSales();
+      setHeldSales((current) => current && [held, ...current]);
       toast.success(t('sales.checkout.heldSuccess'));
       searchRef.current?.focus();
     } catch (error) {
@@ -366,9 +413,7 @@ export function SalesCheckoutPage() {
   }
 
   function applyHeldDraft(draft: HeldSaleDraft) {
-    const availableProducts = new Map(
-      (options?.products ?? []).map((product) => [product.id, product])
-    );
+    const availableProducts = new Map(catalog.map((product) => [product.id, product]));
     setWarehouseId(String(draft.warehouseId));
     setCustomerId(draft.customerId ? String(draft.customerId) : '');
     setCart(
@@ -433,12 +478,14 @@ export function SalesCheckoutPage() {
   }
 
   function openPayment() {
-    if (!cart.length) return;
+    if (!cart.length || holding || submitting.current) return;
     if (!paid && !creditSale) setPaid(total.toFixed(2));
     setPaymentOpen(true);
+    if (!customerError) void loadCustomers();
   }
 
   async function completeSale() {
+    if (submitting.current) return;
     if (
       !canManageItems ||
       !canEditWarehouse ||
@@ -485,19 +532,38 @@ export function SalesCheckoutPage() {
       ...(canEditShipping ? { shipping } : {})
     };
 
+    const serialized = JSON.stringify(payload);
+    if (submission.current?.payload !== serialized) {
+      submission.current = { payload: serialized, key: crypto.randomUUID() };
+    }
+    submitting.current = true;
     setSaving(true);
     try {
-      await createSale(payload);
+      await createSale(payload, submission.current.key);
+      const soldQuantities = new Map(
+        payload.items.map((item) => [item.productStockId, item.quantity])
+      );
+      setCatalog((current) =>
+        current
+          .map((product) =>
+            soldQuantities.has(product.id)
+              ? { ...product, stock: product.stock - (soldQuantities.get(product.id) ?? 0) }
+              : product
+          )
+          .filter((product) => product.stock > 0)
+      );
+      resetSale();
+      setPaymentOpen(false);
       toast.success(t('sales.created'));
-      navigate('/dashboard/accounting/sales', { replace: true });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('common.error'));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   }
 
-  if (!can('invoice_create_edit.create')) {
+  if (!canCreateSale) {
     return (
       <PageContainer pageTitle={t('sales.checkout.title')} access={false}>
         {null}
@@ -508,297 +574,310 @@ export function SalesCheckoutPage() {
   return (
     <PageContainer scrollMode='contained'>
       <div className='flex min-h-0 flex-1 flex-col overflow-y-auto xl:overflow-hidden'>
-        {loading ? (
-          <div className='grid flex-1 place-items-center' role='status'>
-            <div className='flex items-center gap-3 text-sm text-muted-foreground'>
-              <Spinner className='size-5' />
-              {t('common.loading')}
-            </div>
-          </div>
-        ) : loadError ? (
-          <div className='grid flex-1 place-items-center'>
-            <div className='max-w-md space-y-4 text-center'>
-              <p role='alert' className='text-sm text-destructive'>
-                {loadError}
-              </p>
-              <Button variant='outline' onClick={() => void loadOptions()}>
-                <Icons.refresh data-icon='inline-start' />
-                {t('common.tryAgain')}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className='grid min-h-[48rem] flex-1 gap-3 xl:min-h-0 xl:grid-cols-[minmax(0,1.5fr)_minmax(27rem,1fr)]'>
-            <Card className='min-h-0 gap-0 py-0'>
-              <CardHeader className='border-b py-4'>
-                <div className='grid gap-3 md:grid-cols-[minmax(0,1fr)_20rem]'>
-                  <form onSubmit={handleSearchSubmit} className='relative'>
-                    <Icons.search className='absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
-                    <Input
-                      ref={searchRef}
-                      value={query}
-                      onChange={(event) => setQuery(event.target.value)}
-                      className='h-11 pr-11 pl-9'
-                      placeholder={t('sales.checkout.searchPlaceholder')}
-                      disabled={!canManageItems || !canSearchProducts}
-                      autoFocus
-                    />
-                    <Button
-                      type='submit'
-                      variant='ghost'
-                      size='icon-sm'
-                      className='absolute top-1/2 right-2 -translate-y-1/2 text-primary'
-                      aria-label={t('sales.checkout.barcodeSearch')}
-                      disabled={!canManageItems || !canSearchProducts}
-                    >
-                      <Icons.barcode />
-                    </Button>
-                  </form>
-                  <Select
-                    value={categoryId}
-                    onValueChange={(value) => value && setCategoryId(value)}
+        <div className='grid min-h-[48rem] flex-1 gap-3 xl:min-h-0 xl:grid-cols-[minmax(0,1.5fr)_minmax(27rem,1fr)]'>
+          <Card className='min-h-0 gap-0 py-0'>
+            <CardHeader className='border-b py-4'>
+              <div className='grid gap-3 md:grid-cols-[minmax(0,1fr)_20rem]'>
+                <form onSubmit={handleSearchSubmit} className='relative'>
+                  <Icons.search className='absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
+                  <Input
+                    ref={searchRef}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    className='h-11 pr-11 pl-9'
+                    placeholder={t('sales.checkout.searchPlaceholder')}
+                    disabled={!canManageItems || !canSearchProducts || !canViewStocks}
+                    autoFocus
+                  />
+                  <Button
+                    type='submit'
+                    variant='ghost'
+                    size='icon-sm'
+                    className='absolute top-1/2 right-2 -translate-y-1/2 text-primary'
+                    aria-label={t('sales.checkout.barcodeSearch')}
+                    disabled={!canManageItems || !canSearchProducts || !canViewStocks || loading}
                   >
-                    <SelectTrigger className='h-11 w-full'>
-                      <SelectValue>
-                        {categoryId === 'all'
-                          ? t('sales.checkout.allCategories')
-                          : (categoryOptions.find((category) => String(category.id) === categoryId)
-                              ?.name ?? t('sales.checkout.allCategories'))}
-                      </SelectValue>
+                    <Icons.barcode />
+                  </Button>
+                </form>
+                <Select
+                  value={categoryId}
+                  disabled={!canViewCategories || !catalog.length}
+                  onOpenChange={(open) => {
+                    if (open) void loadCategories();
+                  }}
+                  onValueChange={(value) => value && setCategoryId(value)}
+                >
+                  <SelectTrigger className='h-11 w-full'>
+                    <SelectValue>
+                      {categoryId === 'all'
+                        ? t('sales.checkout.allCategories')
+                        : (categoryOptions.find((category) => String(category.id) === categoryId)
+                            ?.name ?? t('sales.checkout.allCategories'))}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value='all'>{t('sales.checkout.allCategories')}</SelectItem>
+                      {categoryLoading ? (
+                        <SelectItem value='loading' disabled>
+                          {t('common.loading')}
+                        </SelectItem>
+                      ) : null}
+                      {categoryError ? (
+                        <SelectItem value='error' disabled>
+                          {categoryError}
+                        </SelectItem>
+                      ) : null}
+                      {categoryOptions.map((category) => (
+                        <SelectItem key={category.id} value={String(category.id)}>
+                          {category.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardHeader>
+            <CardContent className='min-h-0 flex-1 py-4'>
+              <ScrollArea className='h-full pr-3'>
+                {!canViewStocks ? (
+                  <p role='status' className='p-6 text-sm text-muted-foreground'>
+                    {t('common.noAccess')}
+                  </p>
+                ) : loading ? (
+                  <div
+                    role='status'
+                    className='flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground'
+                  >
+                    <Spinner className='size-4' />
+                    {t('common.loading')}
+                  </div>
+                ) : loadError ? (
+                  <div className='space-y-3 p-6'>
+                    <p role='alert' className='text-sm text-destructive'>
+                      {loadError}
+                    </p>
+                    <Button variant='outline' onClick={() => void loadCatalog()}>
+                      {t('common.tryAgain')}
+                    </Button>
+                  </div>
+                ) : products.length ? (
+                  <div className='grid gap-3 sm:grid-cols-2 2xl:grid-cols-3 3xl:grid-cols-4'>
+                    {products.map((product) => (
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        quantity={quantities.get(product.id) ?? 0}
+                        onAdd={() => addProduct(product)}
+                        disabled={!canManageItems || holding || saving}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyProducts />
+                )}
+              </ScrollArea>
+            </CardContent>
+          </Card>
+
+          <Card className='min-h-0 gap-0 py-0'>
+            <CardHeader className='border-b py-3'>
+              <div className='flex items-center justify-between gap-3'>
+                <CardTitle>{t('sales.checkout.orderTitle')}</CardTitle>
+                {canHoldSales ? (
+                  <Button
+                    variant='outline'
+                    size='icon-lg'
+                    className='relative'
+                    aria-label={t('sales.checkout.heldSales')}
+                    disabled={!warehouseId}
+                    onClick={() => {
+                      setHeldOpen(true);
+                      void refreshHeldSales(true);
+                    }}
+                  >
+                    <Icons.purchases />
+                    {heldSales ? (
+                      <span className='absolute -top-1.5 -right-1.5 min-w-5 rounded-full bg-primary px-1 text-center text-[0.65rem] leading-5 text-primary-foreground'>
+                        {heldSales.length}
+                      </span>
+                    ) : null}
+                  </Button>
+                ) : null}
+              </div>
+              <div className='mt-2 flex items-center justify-between gap-3 border-t border-dashed pt-3 text-xs text-muted-foreground'>
+                <span>
+                  {t('sales.checkout.cartSummary', {
+                    products: cart.length,
+                    quantity: itemCount
+                  })}
+                </span>
+                {canHoldSales && cart.length ? (
+                  <Button
+                    variant='secondary'
+                    size='sm'
+                    disabled={holding}
+                    onClick={() => void holdCurrentSale()}
+                  >
+                    {holding ? <Spinner /> : <Icons.pause data-icon='inline-start' />}
+                    {t('sales.checkout.holdSale')}
+                  </Button>
+                ) : null}
+              </div>
+            </CardHeader>
+
+            {canHoldSales && canEditHoldDuration && cart.length ? (
+              <div className='border-b px-4 py-3'>
+                <div className='flex items-center gap-3'>
+                  <FieldLabel className='shrink-0'>{t('sales.checkout.reserveMinutes')}</FieldLabel>
+                  <Select
+                    value={reservationMinutes}
+                    onValueChange={(value) => value && setReservationMinutes(value)}
+                  >
+                    <SelectTrigger className='w-24'>
+                      <SelectValue>{reservationMinutes}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
-                        <SelectItem value='all'>{t('sales.checkout.allCategories')}</SelectItem>
-                        {categoryOptions.map((category) => (
-                          <SelectItem key={category.id} value={String(category.id)}>
-                            {category.name}
+                        {[15, 30, 60, 120].map((minutes) => (
+                          <SelectItem key={minutes} value={String(minutes)}>
+                            {minutes}
                           </SelectItem>
                         ))}
                       </SelectGroup>
                     </SelectContent>
                   </Select>
                 </div>
-              </CardHeader>
-              <CardContent className='min-h-0 flex-1 py-4'>
-                <ScrollArea className='h-full pr-3'>
-                  {products.length ? (
-                    <div className='grid gap-3 sm:grid-cols-2 2xl:grid-cols-3 3xl:grid-cols-4'>
-                      {products.map((product) => (
-                        <ProductCard
-                          key={product.id}
-                          product={product}
-                          quantity={
-                            cart.find((item) => item.productStockId === product.id)?.quantity ?? 0
-                          }
-                          onAdd={() => void addProduct(product)}
-                          disabled={!canManageItems}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyProducts />
-                  )}
-                </ScrollArea>
-              </CardContent>
-            </Card>
+                <p className='mt-1 text-[0.7rem] text-muted-foreground'>
+                  {t('sales.checkout.reserveHint')}
+                </p>
+              </div>
+            ) : null}
 
-            <Card className='min-h-0 gap-0 py-0'>
-              <CardHeader className='border-b py-3'>
-                <div className='flex items-center justify-between gap-3'>
-                  <CardTitle>{t('sales.checkout.orderTitle')}</CardTitle>
-                  {canHoldSales ? (
-                    <Button
-                      variant='outline'
-                      size='icon-lg'
-                      className='relative'
-                      aria-label={t('sales.checkout.heldSales')}
-                      onClick={() => {
-                        setHeldOpen(true);
-                        void refreshHeldSales(true);
-                      }}
-                    >
-                      <Icons.purchases />
-                      <span className='absolute -top-1.5 -right-1.5 min-w-5 rounded-full bg-primary px-1 text-center text-[0.65rem] leading-5 text-primary-foreground'>
-                        {heldSales.length}
-                      </span>
-                    </Button>
-                  ) : null}
-                </div>
-                <div className='mt-2 flex items-center justify-between gap-3 border-t border-dashed pt-3 text-xs text-muted-foreground'>
-                  <span>
-                    {t('sales.checkout.cartSummary', {
-                      products: cart.length,
-                      quantity: itemCount
-                    })}
-                  </span>
-                  {canHoldSales && cart.length ? (
-                    <Button
-                      variant='secondary'
-                      size='sm'
-                      disabled={holding}
-                      onClick={() => void holdCurrentSale()}
-                    >
-                      {holding ? <Spinner /> : <Icons.pause data-icon='inline-start' />}
-                      {t('sales.checkout.holdSale')}
-                    </Button>
-                  ) : null}
-                </div>
-              </CardHeader>
-
-              {canHoldSales && canEditHoldDuration && cart.length ? (
-                <div className='border-b px-4 py-3'>
-                  <div className='flex items-center gap-3'>
-                    <FieldLabel className='shrink-0'>
-                      {t('sales.checkout.reserveMinutes')}
-                    </FieldLabel>
-                    <Select
-                      value={reservationMinutes}
-                      onValueChange={(value) => value && setReservationMinutes(value)}
-                    >
-                      <SelectTrigger className='w-24'>
-                        <SelectValue>{reservationMinutes}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {[15, 30, 60, 120].map((minutes) => (
-                            <SelectItem key={minutes} value={String(minutes)}>
-                              {minutes}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
+            <CardContent className='flex min-h-0 flex-1 flex-col gap-3 py-3'>
+              <div className='rounded-xl border px-3 py-2 text-xs text-muted-foreground'>
+                {date}
+              </div>
+              <div className='grid grid-cols-[minmax(0,1fr)_5.5rem_4.5rem_5.5rem] gap-2 border-b px-2 pb-2 text-[0.7rem] text-muted-foreground'>
+                <span>{t('sales.product')}</span>
+                <span>{t('sales.price')}</span>
+                <span>{t('sales.quantity')}</span>
+                <span className='text-right'>{t('sales.total')}</span>
+              </div>
+              <ScrollArea className='min-h-40 flex-1 pr-2'>
+                {cart.length ? (
+                  <div className='space-y-1'>
+                    {cart.map((item) => (
+                      <ReceiptRow
+                        key={item.productStockId}
+                        item={item}
+                        canEditQuantity={canEditQuantity}
+                        onChange={(patch) => updateLine(item.productStockId, patch)}
+                        onEdit={() => setEditingLineId(item.productStockId)}
+                      />
+                    ))}
                   </div>
-                  <p className='mt-1 text-[0.7rem] text-muted-foreground'>
-                    {t('sales.checkout.reserveHint')}
-                  </p>
+                ) : (
+                  <EmptyCart />
+                )}
+              </ScrollArea>
+
+              <button
+                type='button'
+                className='flex w-full items-center justify-between border-y border-dashed px-1 py-3 text-left text-xs text-muted-foreground transition-colors hover:text-foreground'
+                onClick={() => setInvoiceOpen(true)}
+              >
+                {t('sales.checkout.additionalInfo')}
+                <Icons.chevronRight className='size-4' />
+              </button>
+
+              {discountPercent > 0 ? (
+                <div className='flex items-center justify-between text-xs text-muted-foreground'>
+                  <span>{t('sales.discount')}</span>
+                  <span>-{formatCurrency(locale, discountAmount)}</span>
                 </div>
               ) : null}
+              <div className='flex items-center justify-between rounded-xl border bg-muted/30 px-3 py-3'>
+                <span className='font-semibold'>{t('sales.total')}</span>
+                <span className='text-xl font-semibold text-primary tabular-nums'>
+                  {formatCurrency(locale, total)}
+                </span>
+              </div>
+            </CardContent>
 
-              <CardContent className='flex min-h-0 flex-1 flex-col gap-3 py-3'>
-                <div className='rounded-xl border px-3 py-2 text-xs text-muted-foreground'>
-                  {date}
-                </div>
-                <div className='grid grid-cols-[minmax(0,1fr)_5.5rem_4.5rem_5.5rem] gap-2 border-b px-2 pb-2 text-[0.7rem] text-muted-foreground'>
-                  <span>{t('sales.product')}</span>
-                  <span>{t('sales.price')}</span>
-                  <span>{t('sales.quantity')}</span>
-                  <span className='text-right'>{t('sales.total')}</span>
-                </div>
-                <ScrollArea className='min-h-40 flex-1 pr-2'>
-                  {cart.length ? (
-                    <div className='space-y-1'>
-                      {cart.map((item) => (
-                        <ReceiptRow
-                          key={item.productStockId}
-                          item={item}
-                          canEditQuantity={canEditQuantity}
-                          onChange={(patch) => updateLine(item.productStockId, patch)}
-                          onEdit={() => setEditingLineId(item.productStockId)}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyCart />
-                  )}
-                </ScrollArea>
-
-                <button
-                  type='button'
-                  className='flex w-full items-center justify-between border-y border-dashed px-1 py-3 text-left text-xs text-muted-foreground transition-colors hover:text-foreground'
-                  onClick={() => setInvoiceOpen(true)}
-                >
-                  {t('sales.checkout.additionalInfo')}
-                  <Icons.chevronRight className='size-4' />
-                </button>
-
-                {discountPercent > 0 ? (
-                  <div className='flex items-center justify-between text-xs text-muted-foreground'>
-                    <span>{t('sales.discount')}</span>
-                    <span>-{formatCurrency(locale, discountAmount)}</span>
-                  </div>
-                ) : null}
-                <div className='flex items-center justify-between rounded-xl border bg-muted/30 px-3 py-3'>
-                  <span className='font-semibold'>{t('sales.total')}</span>
-                  <span className='text-xl font-semibold text-primary tabular-nums'>
-                    {formatCurrency(locale, total)}
-                  </span>
-                </div>
-              </CardContent>
-
-              <CardFooter className='gap-0 p-0'>
-                <Button
-                  size='lg'
-                  className='h-12 flex-1 rounded-none border-0'
-                  disabled={cart.length === 0 || paymentTypes.length === 0}
-                  onClick={openPayment}
-                >
-                  <Icons.billing data-icon='inline-start' />
-                  {t('sales.checkout.payment')}
-                  <Icons.chevronDown data-icon='inline-end' />
-                </Button>
-                {canApplyGlobalDiscount ? (
-                  <Popover open={discountOpen} onOpenChange={setDiscountOpen}>
-                    <PopoverTrigger
-                      render={
-                        <Button
-                          size='lg'
-                          className='h-12 rounded-none border-l border-primary-foreground/20 px-4'
-                          aria-label={t('sales.checkout.moreActions')}
-                        />
-                      }
-                    >
-                      <Icons.dots />
-                    </PopoverTrigger>
-                    <PopoverContent align='end' side='top' className='w-80 gap-4 p-4'>
-                      <PopoverHeader>
-                        <PopoverTitle>{t('sales.checkout.discountTitle')}</PopoverTitle>
-                      </PopoverHeader>
-                      <LabeledInput
-                        label={t('sales.discountPercent')}
-                        type='number'
-                        min={0}
-                        max={100}
-                        step='0.01'
-                        value={discountDraft}
-                        onChange={setDiscountDraft}
+            <CardFooter className='gap-0 p-0'>
+              <Button
+                size='lg'
+                className='h-12 flex-1 rounded-none border-0'
+                disabled={cart.length === 0 || paymentTypes.length === 0 || holding || saving}
+                onClick={openPayment}
+              >
+                <Icons.billing data-icon='inline-start' />
+                {t('sales.checkout.payment')}
+                <Icons.chevronDown data-icon='inline-end' />
+              </Button>
+              {canApplyGlobalDiscount ? (
+                <Popover open={discountOpen} onOpenChange={setDiscountOpen}>
+                  <PopoverTrigger
+                    render={
+                      <Button
+                        size='lg'
+                        className='h-12 rounded-none border-l border-primary-foreground/20 px-4'
+                        aria-label={t('sales.checkout.moreActions')}
                       />
-                      <p className='text-xs text-muted-foreground'>
-                        {t('sales.checkout.discountHint')}
-                      </p>
-                      <div className='space-y-2 rounded-lg bg-muted/50 p-3 text-xs'>
-                        <SummaryRow
-                          label={t('sales.discount')}
-                          value={`- ${formatCurrency(locale, subtotal * (Math.min(100, Math.max(0, Number(discountDraft) || 0)) / 100))}`}
-                        />
-                        <SummaryRow
-                          label={t('sales.checkout.newTotal')}
-                          value={formatCurrency(
-                            locale,
-                            subtotal *
-                              (1 - Math.min(100, Math.max(0, Number(discountDraft) || 0)) / 100)
-                          )}
-                        />
-                      </div>
-                      <div className='grid grid-cols-2 gap-2'>
-                        <Button variant='outline' onClick={() => setDiscountOpen(false)}>
-                          {t('common.cancel')}
-                        </Button>
-                        <Button onClick={applyDiscount}>{t('common.apply')}</Button>
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                ) : null}
-              </CardFooter>
-            </Card>
-          </div>
-        )}
+                    }
+                  >
+                    <Icons.dots />
+                  </PopoverTrigger>
+                  <PopoverContent align='end' side='top' className='w-80 gap-4 p-4'>
+                    <PopoverHeader>
+                      <PopoverTitle>{t('sales.checkout.discountTitle')}</PopoverTitle>
+                    </PopoverHeader>
+                    <LabeledInput
+                      label={t('sales.discountPercent')}
+                      type='number'
+                      min={0}
+                      max={100}
+                      step='0.01'
+                      value={discountDraft}
+                      onChange={setDiscountDraft}
+                    />
+                    <p className='text-xs text-muted-foreground'>
+                      {t('sales.checkout.discountHint')}
+                    </p>
+                    <div className='space-y-2 rounded-lg bg-muted/50 p-3 text-xs'>
+                      <SummaryRow
+                        label={t('sales.discount')}
+                        value={`- ${formatCurrency(locale, subtotal * (Math.min(100, Math.max(0, Number(discountDraft) || 0)) / 100))}`}
+                      />
+                      <SummaryRow
+                        label={t('sales.checkout.newTotal')}
+                        value={formatCurrency(
+                          locale,
+                          subtotal *
+                            (1 - Math.min(100, Math.max(0, Number(discountDraft) || 0)) / 100)
+                        )}
+                      />
+                    </div>
+                    <div className='grid grid-cols-2 gap-2'>
+                      <Button variant='outline' onClick={() => setDiscountOpen(false)}>
+                        {t('common.cancel')}
+                      </Button>
+                      <Button onClick={applyDiscount}>{t('common.apply')}</Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              ) : null}
+            </CardFooter>
+          </Card>
+        </div>
       </div>
 
       <HeldSalesDialog
         open={heldOpen}
         onOpenChange={setHeldOpen}
-        sales={heldSales}
+        sales={heldSales ?? []}
         loading={heldLoading}
         restoringId={restoringId}
         deletingId={deletingId}
@@ -851,9 +930,15 @@ export function SalesCheckoutPage() {
 
       <PaymentDialog
         open={paymentOpen}
-        onOpenChange={setPaymentOpen}
+        onOpenChange={(open) => {
+          if (!submitting.current) setPaymentOpen(open);
+        }}
         customerId={customerId}
-        customers={options?.customers ?? []}
+        customers={customers ?? []}
+        customerLoading={customerLoading}
+        customerError={customerError}
+        onRetryCustomers={() => void loadCustomers()}
+        returnFocus={searchRef}
         paymentTypes={paymentTypes}
         paymentType={paymentType}
         paid={paid}
@@ -863,7 +948,7 @@ export function SalesCheckoutPage() {
         debt={debt}
         change={change}
         saving={saving}
-        canEditCustomer={canEditCustomer}
+        canEditCustomer={canEditCustomer && canViewCustomers}
         canEditPaymentType={canEditPaymentType}
         canEditPaid={canEditPaid}
         canCreateCreditSale={canCreateCreditSale}
@@ -1351,6 +1436,10 @@ function PaymentDialog({
   onOpenChange,
   customerId,
   customers,
+  customerLoading,
+  customerError,
+  onRetryCustomers,
+  returnFocus,
   paymentTypes,
   paymentType,
   paid,
@@ -1376,6 +1465,10 @@ function PaymentDialog({
   onOpenChange: (open: boolean) => void;
   customerId: string;
   customers: SaleOptions['customers'];
+  customerLoading: boolean;
+  customerError: string;
+  onRetryCustomers: () => void;
+  returnFocus: React.RefObject<HTMLInputElement | null>;
   paymentTypes: SalePaymentType[];
   paymentType: SalePaymentType;
   paid: string;
@@ -1400,7 +1493,10 @@ function PaymentDialog({
   const { locale, t } = useI18n();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-2xl'>
+      <DialogContent
+        finalFocus={returnFocus}
+        className='grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-2xl'
+      >
         <DialogHeader className='border-b px-6 py-5 pr-12'>
           <DialogTitle>{t('sales.checkout.payment')}</DialogTitle>
           <DialogDescription>{t('sales.checkout.paymentDescription')}</DialogDescription>
@@ -1411,13 +1507,15 @@ function PaymentDialog({
               <FieldLabel>{t('sales.customer')}</FieldLabel>
               <Select
                 value={customerId}
-                disabled={!canEditCustomer}
+                disabled={!canEditCustomer || saving || customerLoading || !!customerError}
                 onValueChange={(value) => value && onCustomerChange(value)}
               >
                 <SelectTrigger className='w-full'>
                   <SelectValue placeholder={t('sales.checkout.selectCustomer')}>
-                    {customers.find((customer) => String(customer.id) === customerId)?.name ??
-                      t('sales.checkout.selectCustomer')}
+                    {customerLoading
+                      ? t('common.loading')
+                      : (customers.find((customer) => String(customer.id) === customerId)?.name ??
+                        t('sales.checkout.selectCustomer'))}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -1430,6 +1528,16 @@ function PaymentDialog({
                   </SelectGroup>
                 </SelectContent>
               </Select>
+              {customerError ? (
+                <div className='flex flex-wrap items-center gap-2'>
+                  <p role='alert' className='text-sm text-destructive'>
+                    {customerError}
+                  </p>
+                  <Button variant='outline' size='sm' onClick={onRetryCustomers}>
+                    {t('common.tryAgain')}
+                  </Button>
+                </div>
+              ) : null}
             </Field>
             <div className='grid grid-cols-3 gap-2'>
               {paymentTypes.map((type) => (
@@ -1438,7 +1546,7 @@ function PaymentDialog({
                   type='button'
                   data-active={paymentType === type}
                   className='rounded-xl border px-3 py-4 text-sm font-medium transition-colors hover:bg-muted/50 data-[active=true]:border-primary data-[active=true]:bg-primary/10 data-[active=true]:text-primary'
-                  disabled={!canEditPaymentType}
+                  disabled={saving || !canEditPaymentType}
                   onClick={() => onPaymentTypeChange(type)}
                 >
                   {t(`sales.payment.${type}`)}
@@ -1451,7 +1559,7 @@ function PaymentDialog({
               min={0}
               step='0.01'
               value={paid}
-              disabled={!canEditPaid}
+              disabled={saving || !canEditPaid}
               onChange={onPaidChange}
             />
             {canCreateCreditSale ? (
@@ -1462,7 +1570,11 @@ function PaymentDialog({
                     {t('sales.creditSaleDescription')}
                   </p>
                 </div>
-                <Switch checked={creditSale} onCheckedChange={onCreditSaleChange} />
+                <Switch
+                  checked={creditSale}
+                  disabled={saving}
+                  onCheckedChange={onCreditSaleChange}
+                />
               </div>
             ) : null}
             {creditSale && canEditDueDate ? (
@@ -1471,6 +1583,7 @@ function PaymentDialog({
                 type='date'
                 min={today}
                 value={dueDate}
+                disabled={saving}
                 onChange={onDueDateChange}
               />
             ) : null}
@@ -1486,7 +1599,13 @@ function PaymentDialog({
             {t('common.cancel')}
           </Button>
           <Button
-            disabled={saving || !customerId || paymentTypes.length === 0}
+            disabled={
+              saving ||
+              customerLoading ||
+              !!customerError ||
+              !customerId ||
+              paymentTypes.length === 0
+            }
             onClick={onComplete}
           >
             {saving ? <Spinner /> : <Icons.check data-icon='inline-start' />}

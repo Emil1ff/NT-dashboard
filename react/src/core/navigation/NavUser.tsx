@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
@@ -37,6 +37,7 @@ interface NavUserProps {
 export function NavUser({ user, variant = 'sidebar' }: NavUserProps) {
   const dispatch = useAppDispatch();
   const router = useRouter();
+  const inCashier = usePathname() === '/dashboard/accounting/sales/create';
   const { locale, setLocale, t, tp } = useI18n();
   const { isMobile } = useSidebar();
   const authStatus = useAppSelector(selectAuthStatus);
@@ -47,10 +48,10 @@ export function NavUser({ user, variant = 'sidebar' }: NavUserProps) {
   const notificationCount = unreadCount();
 
   useEffect(() => {
-    if (!isHeader) return;
+    if (!isHeader || inCashier) return;
     const timeout = window.setTimeout(loadNotifications, 2000);
     return () => window.clearTimeout(timeout);
-  }, [isHeader, loadNotifications]);
+  }, [inCashier, isHeader, loadNotifications]);
 
   const initials = user.name
     .split(' ')
@@ -77,7 +78,11 @@ export function NavUser({ user, variant = 'sidebar' }: NavUserProps) {
   }
 
   const menu = (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (open && inCashier) loadNotifications();
+      }}
+    >
       <DropdownMenuTrigger
         aria-label={`${user.name}, ${t('auth.signedIn')}`}
         render={
