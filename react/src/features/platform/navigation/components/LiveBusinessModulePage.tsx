@@ -173,7 +173,7 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
   useEffect(() => {
     if (!source?.dependency) return;
     const controller = new AbortController();
-    loadBusinessModuleOptions(route)
+    loadBusinessModuleOptions(route, controller.signal)
       .then((values) => {
         if (controller.signal.aborted) return;
         setOptions(values);
@@ -190,18 +190,21 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
   useEffect(() => {
     if (!source) return;
     const controller = new AbortController();
-    loadBusinessModule(route, {
-      page,
-      perPage,
-      secondaryPage,
-      secondaryPerPage,
-      refresh,
-      filters: {
-        from_date: requestFromDate || undefined,
-        to_date: requestToDate || undefined,
-        warehouse: requestWarehouse || undefined
-      }
-    })
+    loadBusinessModule(
+      route,
+      {
+        page,
+        perPage,
+        secondaryPage,
+        secondaryPerPage,
+        filters: {
+          from_date: requestFromDate || undefined,
+          to_date: requestToDate || undefined,
+          warehouse: requestWarehouse || undefined
+        }
+      },
+      controller.signal
+    )
       .then((result) => {
         if (controller.signal.aborted) return;
         setItems(result.items);
@@ -230,7 +233,6 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
     perPage,
     secondaryPage,
     secondaryPerPage,
-    refresh,
     requestFromDate,
     requestToDate,
     requestWarehouse,

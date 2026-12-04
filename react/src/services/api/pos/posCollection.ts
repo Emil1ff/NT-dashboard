@@ -12,6 +12,7 @@ export interface PosPageOptions {
   page?: number;
   perPage?: number;
   query?: ApiQuery;
+  signal?: AbortSignal;
 }
 
 export interface PosPage {
@@ -28,6 +29,7 @@ export async function posPage(path: string, options: PosPageOptions = {}): Promi
   const requestedPerPage = Math.max(1, options.perPage ?? 20);
   const payload = collectionPage(
     await apiGet<unknown>(path, {
+      signal: options.signal,
       query: {
         ...options.query,
         page: requestedPage,
@@ -55,6 +57,10 @@ export async function posPage(path: string, options: PosPageOptions = {}): Promi
  * Read a single, bounded page for select options and other small lookups.
  * Paginated screens must use posPage so their current page and total stay explicit.
  */
-export async function posCollection(path: string, query: ApiQuery = {}): Promise<PosRecord[]> {
-  return (await posPage(path, { page: 1, perPage: 100, query })).items;
+export async function posCollection(
+  path: string,
+  query: ApiQuery = {},
+  signal?: AbortSignal
+): Promise<PosRecord[]> {
+  return (await posPage(path, { page: 1, perPage: 100, query, signal })).items;
 }

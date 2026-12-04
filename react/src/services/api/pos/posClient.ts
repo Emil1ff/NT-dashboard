@@ -129,7 +129,13 @@ export async function posRequest<T>(
   };
 
   const method = (requestOptions.method ?? 'GET').toUpperCase();
-  if (method !== 'GET' || requestOptions.body || requestOptions.signal) return execute();
+  if (method !== 'GET' || requestOptions.body) return execute();
+  if (requestOptions.signal) {
+    // A superseded effect can cancel a scheduled read before it reaches the network.
+    await Promise.resolve();
+    requestOptions.signal.throwIfAborted();
+    return execute();
+  }
 
   const requestKey = [
     url.toString(),

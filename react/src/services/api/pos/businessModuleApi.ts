@@ -24,7 +24,6 @@ export interface BusinessModuleQuery {
   perPage: number;
   secondaryPage: number;
   secondaryPerPage: number;
-  refresh?: number;
   filters?: Record<string, string | number | boolean | undefined>;
 }
 
@@ -197,7 +196,8 @@ function secondaryRows(path: string, value: unknown): PosRecord[] {
 
 export async function loadBusinessModule(
   route: string,
-  query: BusinessModuleQuery
+  query: BusinessModuleQuery,
+  signal?: AbortSignal
 ): Promise<BusinessModuleResult> {
   const source = getBusinessModuleSource(route);
   if (!source) throw new Error(`Dashboard API source is not registered: ${route}`);
@@ -209,16 +209,15 @@ export async function loadBusinessModule(
           backorder_per_page: query.perPage,
           ledger_page: query.secondaryPage,
           ledger_per_page: query.secondaryPerPage,
-          refresh: query.refresh,
           ...query.filters
         }
       : {
           page: query.page,
           per_page: query.perPage,
-          refresh: query.refresh,
           ...query.filters
         };
   const payload = await posRequest<unknown>(`api/v100/admin/${source.path}`, {
+    signal,
     query: parameters,
     preserveEnvelope: true
   });
@@ -250,9 +249,14 @@ export async function loadBusinessModule(
   };
 }
 
-export function loadBusinessModuleOptions(route: string): Promise<PosRecord[]> {
+export function loadBusinessModuleOptions(
+  route: string,
+  signal?: AbortSignal
+): Promise<PosRecord[]> {
   const dependency = getBusinessModuleSource(route)?.dependency;
-  return dependency ? posCollection(`api/v100/admin/${dependency}`) : Promise.resolve([]);
+  return dependency
+    ? posCollection(`api/v100/admin/${dependency}`, {}, signal)
+    : Promise.resolve([]);
 }
 
 export function saveBusinessModuleResource(
