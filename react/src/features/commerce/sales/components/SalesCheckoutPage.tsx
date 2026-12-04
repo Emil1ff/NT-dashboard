@@ -1912,7 +1912,7 @@ function PaymentDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         finalFocus={returnFocus}
-        className='grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-2xl'
+        className='grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-[min(48rem,calc(100vw-2rem))]'
       >
         <DialogHeader className='border-b px-6 py-5 pr-12'>
           <DialogTitle>
@@ -1926,8 +1926,8 @@ function PaymentDialog({
             )}
           </DialogDescription>
         </DialogHeader>
-        <ScrollArea className='max-h-[65dvh]'>
-          <div className='space-y-5 p-6 pr-8'>
+        <ScrollArea className='max-h-[65dvh] sm:max-h-[72dvh]'>
+          <div className='space-y-5 p-6 pr-8 sm:py-7'>
             {ordered ? (
               customerFields
             ) : canEditCustomer || canEnterWalkIn ? (
