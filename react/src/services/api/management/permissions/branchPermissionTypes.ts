@@ -55,6 +55,7 @@ export interface PermissionDependency {
   kind: 'parent' | 'prerequisite' | 'destination';
   automatic: boolean;
   satisfied: boolean;
+  alternative?: Pick<PermissionDependency, 'type' | 'id' | 'label' | 'satisfied'>;
 }
 
 export interface PermissionItems {

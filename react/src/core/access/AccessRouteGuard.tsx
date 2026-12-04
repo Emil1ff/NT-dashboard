@@ -9,12 +9,12 @@ import { Icons } from '@shared/components/Icons';
 
 export function AccessRouteGuard({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const { can, canNavigate } = useAccess();
+  const { canNavigate } = useAccess();
   const { t } = useI18n();
   const key = navigationKeyForPath(pathname);
 
   if (!key || canNavigate(key)) return children;
-  if (pathname === '/dashboard/overview' && can('invoice_create_edit.create')) {
+  if (key === 'dashboard' && canNavigate('invoices.create')) {
     return <Navigate to='/dashboard/accounting/sales/create' replace />;
   }
 

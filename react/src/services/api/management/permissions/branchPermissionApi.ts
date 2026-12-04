@@ -133,7 +133,15 @@ function permissionItem(item: PosRecord, option: boolean): PermissionItem {
             ? 'destination'
             : 'prerequisite',
       automatic: boolean(dependency.automatic),
-      satisfied: boolean(dependency.satisfied)
+      satisfied: boolean(dependency.satisfied),
+      alternative: dependency.alternative
+        ? {
+            type: 'actions',
+            id: id(record(dependency.alternative).id),
+            label: text(record(dependency.alternative).label),
+            satisfied: boolean(record(dependency.alternative).satisfied)
+          }
+        : undefined
     }))
   };
 }

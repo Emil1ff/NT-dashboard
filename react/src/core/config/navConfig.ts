@@ -150,6 +150,7 @@ export const navGroups = [
         url: '#',
         icon: 'accounting',
         items: [
+          { title: 'Yeni satış', url: '/dashboard/accounting/sales/create' },
           { title: 'Satış', url: '/dashboard/accounting/sales' },
           { title: 'Sifarişli satış', url: '/dashboard/accounting/order-sales' },
           { title: 'Bütün satışlar', url: '/dashboard/accounting/all-sales' },

@@ -41,7 +41,7 @@ export const navigationAccessByPath = {
   '/dashboard/production/trace-packages': 'production.trace',
   '/dashboard/accounting': 'accounting',
   '/dashboard/accounting/sales': 'invoices',
-  '/dashboard/accounting/sales/create': 'invoices',
+  '/dashboard/accounting/sales/create': 'invoices.create',
   '/dashboard/accounting/order-sales': 'invoices.backorder',
   '/dashboard/accounting/order-sales/create': 'invoices.backorder.create',
   '/dashboard/accounting/order-sales/drafts': 'invoices.backorder.list',

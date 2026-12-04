@@ -1302,7 +1302,7 @@ function PermissionEditor({
         setPermissionSearch(missing.label);
         onNavigateDependency(missing);
         toast.warning(
-          `“${item.label}” icazəsini açmaq üçün əvvəl “${missing.label}” icazəsini açın.`
+          `“${item.label}” icazəsini açmaq üçün əvvəl “${dependencyLabel(missing)}” icazəsini açın.`
         );
         return;
       }
@@ -1323,12 +1323,14 @@ function PermissionEditor({
         .find(
           (dependency) =>
             !dependencySatisfied(dependency, decisions) &&
-            !candidateKeys.has(`${dependency.type}:${dependency.id}`)
+            !candidateKeys.has(`${dependency.type}:${dependency.id}`) &&
+            (!dependency.alternative ||
+              !candidateKeys.has(`${dependency.alternative.type}:${dependency.alternative.id}`))
         );
       if (missing) {
         setPermissionSearch(missing.label);
         onNavigateDependency(missing);
-        toast.warning(`Kütləvi seçim üçün əvvəl “${missing.label}” icazəsini açın.`);
+        toast.warning(`Kütləvi seçim üçün əvvəl “${dependencyLabel(missing)}” icazəsini açın.`);
         return;
       }
     }
@@ -1586,7 +1588,7 @@ function PermissionRow({
                   <span className='min-w-0'>
                     <span className='font-medium'>{dependencyKindLabel(dependency)}</span>{' '}
                     <span>
-                      {dependency.moduleName} → {dependency.label}
+                      {dependency.moduleName} → {dependencyLabel(dependency)}
                     </span>{' '}
                     <span className='opacity-75'>
                       {satisfied ? '· açıqdır' : '· açmaq üçün keç'}
@@ -1614,10 +1616,20 @@ function dependencySatisfied(
   dependency: PermissionDependency,
   decisions: PermissionChanges
 ): boolean {
-  const current = decisions[dependency.type][String(dependency.id)];
-  if (current === 'allow') return true;
-  if (current === 'deny') return false;
-  return dependency.satisfied;
+  const includesGrant = (option: Pick<PermissionDependency, 'type' | 'id' | 'satisfied'>) => {
+    const current = decisions[option.type][String(option.id)];
+    return current === 'allow' || (current !== 'deny' && option.satisfied);
+  };
+  return (
+    includesGrant(dependency) ||
+    (dependency.alternative !== undefined && includesGrant(dependency.alternative))
+  );
+}
+
+function dependencyLabel(dependency: PermissionDependency): string {
+  return dependency.alternative
+    ? `${dependency.label} / ${dependency.alternative.label}`
+    : dependency.label;
 }
 
 function resolvePossiblePermissions(
