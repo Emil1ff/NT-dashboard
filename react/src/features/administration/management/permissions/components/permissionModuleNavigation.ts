@@ -100,8 +100,7 @@ const MODULE_KEYS_BY_ROUTE: Readonly<Record<string, readonly string[]>> = {
     'expense_categories',
     'expense_category_create_edit'
   ],
-  '/dashboard/accounting/expenses': ['expenses', 'expense_detail'],
-  '/dashboard/accounting/add-expense': ['expense_create_edit'],
+  '/dashboard/accounting/expenses': ['expenses', 'expense_detail', 'expense_create_edit'],
 
   '/dashboard/reports/expenses': ['reports', 'expense_reports'],
   '/dashboard/reports/sales': ['sales_reports'],

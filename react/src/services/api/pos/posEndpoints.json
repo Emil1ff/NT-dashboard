@@ -1060,6 +1060,11 @@
         "handler":  "Api\\v100\\Admin\\ExpensesController@deleteFile"
     },
     {
+        "method":  "GET",
+        "path":  "/api/v100/admin/expenses/create-options",
+        "handler":  "Api\\v100\\Admin\\ExpensesController@createOptions"
+    },
+    {
         "method":  "POST",
         "path":  "/api/v100/admin/expenses/import",
         "handler":  "Api\\v100\\Admin\\CatalogImportController@expenses"

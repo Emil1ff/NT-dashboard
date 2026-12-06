@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { navigationKeyForPath } from './accessConfig';
+import { navigationKeysForPath } from './accessConfig';
 import { useAccess } from './AccessProvider';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { Icons } from '@shared/components/Icons';
@@ -11,10 +11,10 @@ export function AccessRouteGuard({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { canNavigate } = useAccess();
   const { t } = useI18n();
-  const key = navigationKeyForPath(pathname);
+  const keys = navigationKeysForPath(pathname);
 
-  if (!key || canNavigate(key)) return children;
-  if (key === 'dashboard' && canNavigate('invoices.create')) {
+  if (keys.length === 0 || keys.some(canNavigate)) return children;
+  if (keys.includes('dashboard') && canNavigate('invoices.create')) {
     return <Navigate to='/dashboard/accounting/sales/create' replace />;
   }
 

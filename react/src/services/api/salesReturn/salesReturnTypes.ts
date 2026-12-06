@@ -7,7 +7,9 @@ export interface SalesReturnRecord {
   invoiceNumber: string;
   customerName: string;
   date: string;
-  totalProducts: number;
+  totalProducts?: number;
+  canAccept?: boolean;
+  canReject?: boolean;
   returnWarehouse?: string;
   status?: SalesReturnStatus;
   deliveryStatus?: SalesReturnDeliveryStatus;
@@ -16,4 +18,5 @@ export interface SalesReturnRecord {
 export interface SalesReturnResponse {
   success: true;
   items: SalesReturnRecord[];
+  lastPage: number;
 }

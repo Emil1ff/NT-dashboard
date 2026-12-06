@@ -49,5 +49,5 @@ export interface WarehouseDeleteResponse {
 
 export interface UpdateWarehouseRequest {
   id: number;
-  values: WarehouseInput;
+  values: Omit<WarehouseInput, 'barcode'> & { barcode?: string };
 }

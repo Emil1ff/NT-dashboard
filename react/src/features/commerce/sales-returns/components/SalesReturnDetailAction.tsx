@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { useAccess } from '@core/access/AccessProvider';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { ApiRecordDetailDialog } from '@shared/components/ApiRecordDetailDialog';
 import { Icons } from '@shared/components/Icons';
@@ -13,7 +15,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger
 } from '@shared/components/ui/DropdownMenu';
-import { getSalesReturnDetail } from '@services/api/salesReturn/salesReturnApi';
+import { getSalesReturnDetail, respondToSalesReturn } from '@services/api/salesReturn/salesReturnApi';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@shared/components/ui/Dialog';
 import type {
   SalesReturnPageKind,
   SalesReturnRecord
@@ -21,16 +24,26 @@ import type {
 
 export function SalesReturnDetailAction({
   item,
-  kind
+  kind,
+  onChanged
 }: {
   item: SalesReturnRecord;
   kind: SalesReturnPageKind;
+  onChanged?: () => void;
 }) {
   const { t } = useI18n();
+  const { can } = useAccess();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<unknown>(item);
+  const [decision, setDecision] = useState<'accept' | 'reject'>();
+  const [saving, setSaving] = useState(false);
+  const [decisionError, setDecisionError] = useState('');
+  const busy = useRef(false);
+  const canView = can(kind === 'requests' ? 'sales_return_request_detail.view' : 'sales_return_detail.view');
+  const canAccept = kind === 'requests' && item.canAccept && can('sales_return_requests.accept');
+  const canReject = kind === 'requests' && item.canReject && can('sales_return_requests.reject');
 
   async function showDetail() {
     setOpen(true);
@@ -45,6 +58,26 @@ export function SalesReturnDetailAction({
     }
   }
 
+  async function respond() {
+    if (!decision || busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    setDecisionError('');
+    try {
+      await respondToSalesReturn(item.id, decision);
+      setDecision(undefined);
+      onChanged?.();
+      toast.success(t('returnFlow.responded'));
+    } catch (reason) {
+      setDecisionError(reason instanceof Error ? reason.message : t('common.error'));
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+
+  if (!canView && !canAccept && !canReject) return null;
+
   return (
     <>
       <DropdownMenu modal={false}>
@@ -56,10 +89,12 @@ export function SalesReturnDetailAction({
           <DropdownMenuGroup>
             <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
           </DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => void showDetail()}>
+          {canView && <DropdownMenuItem onClick={() => void showDetail()}>
             <Icons.eye className='mr-2 size-4' />
             {t('customer.actions.view')}
-          </DropdownMenuItem>
+          </DropdownMenuItem>}
+          {canAccept && <DropdownMenuItem onClick={() => setDecision('accept')}>{t('returnFlow.accept')}</DropdownMenuItem>}
+          {canReject && <DropdownMenuItem onClick={() => setDecision('reject')}>{t('returnFlow.reject')}</DropdownMenuItem>}
         </DropdownMenuContent>
       </DropdownMenu>
       <ApiRecordDetailDialog
@@ -70,6 +105,19 @@ export function SalesReturnDetailAction({
         loading={loading}
         error={error}
       />
+      {decision && <Dialog open onOpenChange={(next) => { if (!next && !busy.current) { setDecision(undefined); setDecisionError(''); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t(`returnFlow.${decision}`)}</DialogTitle>
+            <DialogDescription>{item.invoiceNumber || `#${item.id}`}</DialogDescription>
+          </DialogHeader>
+          {decisionError && <p role='alert' className='text-destructive'>{decisionError}</p>}
+          <DialogFooter>
+            <Button variant='outline' disabled={saving} onClick={() => { setDecision(undefined); setDecisionError(''); }}>{t('common.cancel')}</Button>
+            <Button disabled={saving} onClick={() => void respond()}>{t(`returnFlow.${decision}`)}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>}
     </>
   );
 }

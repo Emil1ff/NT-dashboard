@@ -102,7 +102,8 @@ export async function getSaleCatalog(
       name: text(item.name),
       code: text(item.code),
       barcode: text(item.barcode),
-      stock: number(item.stock),
+      stock: item.stock == null ? null : number(item.stock),
+      inStock: item.in_stock === undefined ? number(item.stock) > 0 : flag(item.in_stock),
       price: number(item.price),
       imageUrl: text(item.image_url) || undefined,
       categoryId: id(item.category_id) || undefined
@@ -115,16 +116,21 @@ export async function getSaleCatalog(
     date: text(response.date),
     shiftRequired: flag(response.shift_required),
     shiftOpen: flag(response.shift_open),
+    closeableShiftId: id(response.shift_id) || undefined,
+    shiftOpening: {
+      locked: flag(record(response.shift_opening).locked),
+      amount: text(record(response.shift_opening).amount)
+    },
     hasMore: flag(response.has_more),
     categories: saleOptions(response.categories),
     suppliers: saleOptions(response.suppliers)
   };
 }
 
-export function openCheckoutShift(storeId: number, openingAmount?: number) {
+export function openCheckoutShift(storeId: number, openingAmount?: number, openingNote?: string) {
   return posRequest('api/v100/admin/cashier-shifts', {
     method: 'POST',
-    body: JSON.stringify({ store_id: storeId, opening_amount: openingAmount })
+    body: JSON.stringify({ store_id: storeId, opening_amount: openingAmount, opening_note: openingNote })
   });
 }
 
@@ -254,7 +260,9 @@ function heldSale(value: unknown, includeDraft = false): HeldSale {
   const snapshot = record(cart.snapshot);
   const form = record(snapshot.form);
   const availableStock = new Map(
-    rows(cart.lines).map((line) => [id(line.product_stock_id), number(line.available_for_cart)])
+    rows(cart.lines)
+      .filter((line) => line.available_for_cart != null)
+      .map((line) => [id(line.product_stock_id), number(line.available_for_cart)])
   );
   const items = rows(form.items).map((item) => ({
     productStockId: id(item.product_stock_id ?? item.id),
@@ -267,7 +275,7 @@ function heldSale(value: unknown, includeDraft = false): HeldSale {
     discountPercent: text(item.discount_type) === 'percent' ? number(item.discount) : 0,
     stock:
       availableStock.get(id(item.product_stock_id ?? item.id)) ??
-      number(item.stock ?? item.stock_quantity),
+      ((item.stock ?? item.stock_quantity) == null ? null : number(item.stock ?? item.stock_quantity)),
     orderFromSupplier: flag(item.order_from_supplier),
     supplierId: id(item.purchase_supplier_id) || undefined,
     expectedDate: text(item.purchase_expected_delivery_date)

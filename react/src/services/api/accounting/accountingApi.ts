@@ -1,6 +1,4 @@
-import { posCollection } from '@services/api/pos/posCollection';
 import { posRequest } from '@services/api/pos/posClient';
-import type { PosRecord } from '@services/api/pos/posPayload';
 
 export interface ExpenseMutation {
   category: number;
@@ -21,8 +19,14 @@ export interface CashOperationMutation {
   notes: string;
 }
 
-export function getExpenseCategories(): Promise<PosRecord[]> {
-  return posCollection('api/v100/admin/expenses-categories');
+interface ExpenseCreateOptions {
+  categories: { id: number; name: string }[];
+  missing_fields: string[];
+  can_edit_notes: boolean;
+}
+
+export function getExpenseCreateOptions(signal?: AbortSignal): Promise<ExpenseCreateOptions> {
+  return posRequest('api/v100/admin/expenses/create-options', { signal });
 }
 
 export function createExpense(values: ExpenseMutation, submissionKey: string): Promise<unknown> {
@@ -40,7 +44,7 @@ export function createExpense(values: ExpenseMutation, submissionKey: string): P
           amount: values.amount
         }
       ],
-      notes: values.notes,
+      notes: values.notes || undefined,
       submission_key: submissionKey
     })
   });

@@ -1,7 +1,7 @@
 'use client';
 
 import type { NavItem, NavGroup } from '@shared/types/appTypes';
-import { navigationKeyForPath } from '@core/access/accessConfig';
+import { navigationKeysForPath } from '@core/access/accessConfig';
 import { useAccess } from '@core/access/AccessProvider';
 
 export function useFilteredNavItems(items: NavItem[]) {
@@ -23,8 +23,7 @@ function filterItems(
   return items.flatMap<NavItem>((item) => {
     const children: NavItem[] = item.items ? filterItems(item.items, canNavigate) : [];
     const isStructuralGroup = item.url === '#';
-    const key = navigationKeyForPath(item.url);
-    const allowed = key ? canNavigate(key) : false;
+    const allowed = navigationKeysForPath(item.url).some(canNavigate);
 
     // A structural group has no destination of its own. Keeping it after every
     // child was filtered leaves a dead, clickable-looking sidebar row.

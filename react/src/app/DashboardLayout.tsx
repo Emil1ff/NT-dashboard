@@ -1,4 +1,6 @@
 import { Outlet } from 'react-router-dom';
+import { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
 import KBar from '@core/navigation/command/KBar';
 import AppSidebar from '@core/layout/AppSidebar';
@@ -19,6 +21,7 @@ function sidebarStartsOpen(): boolean {
 
 export function DashboardLayout() {
   const { t } = useI18n();
+  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
 
   return (
     <PosBranchGate>
@@ -46,7 +49,7 @@ export function DashboardLayout() {
                 <Header />
                 <InfobarProvider defaultOpen={false} className='min-h-0 overflow-hidden'>
                   <AccessRouteGuard>
-                    <Outlet />
+                    <QueryClientProvider client={queryClient}><Outlet /></QueryClientProvider>
                   </AccessRouteGuard>
                   <InfoSidebar side='right' />
                 </InfobarProvider>

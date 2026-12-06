@@ -160,12 +160,13 @@ export const navGroups = [
             title: 'Kassa əməliyyatları',
             url: '/dashboard/accounting/cash-transactions'
           },
+          { title: 'Kassa növbələri', url: '/dashboard/accounting/cashier-shifts' },
+          { title: 'Kassa növbəsi ayarları', url: '/dashboard/accounting/cashier-shifts/settings' },
           {
             title: 'Xərc Kateqoriyası',
             url: '/dashboard/accounting/expense-categories'
           },
-          { title: 'Xərclər', url: '/dashboard/accounting/expenses' },
-          { title: 'Xərc Əlavə Et', url: '/dashboard/accounting/add-expense' }
+          { title: 'Xərclər', url: '/dashboard/accounting/expenses' }
         ]
       },
       {

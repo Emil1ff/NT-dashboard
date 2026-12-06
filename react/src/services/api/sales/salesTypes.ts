@@ -83,7 +83,8 @@ export interface SaleOptions {
     name: string;
     code: string;
     barcode: string;
-    stock: number;
+    stock: number | null;
+    inStock: boolean;
     price: number;
     imageUrl?: string;
     categoryId?: number;
@@ -96,7 +97,7 @@ export interface HeldSaleDraft {
   customerId: number;
   walkIn?: SaleInput['walkIn'];
   warehouseId: number;
-  items: Array<SaleLineInput & { stock: number }>;
+  items: Array<SaleLineInput & { stock: number | null }>;
   date: string;
   dueDate: string;
   discountPercent: number;

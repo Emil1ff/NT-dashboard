@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { parseAsInteger, parseAsString, useQueryState } from 'nuqs';
 import PageContainer from '@core/layout/PageContainer';
+import { useAccess } from '@core/access/AccessProvider';
+import { businessResourcePermissions } from '@core/access/accessConfig';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
@@ -20,7 +22,7 @@ import {
   saveBusinessModuleResource,
   type BusinessModuleMetric
 } from '@services/api/pos/businessModuleApi';
-import { ExpenseCreator } from './ExpenseCreator';
+import { ExpenseCreateDialog } from './ExpenseCreateDialog';
 import { CashOperationCreator } from './CashOperationCreator';
 import { useAppForm } from '@shared/lib/form';
 import {
@@ -45,6 +47,16 @@ function label(key: string): string {
 }
 
 const hiddenColumnKeys = new Set(['payload', 'metadata', 'meta', 'action', 'reload']);
+const liabilityTypes = [
+  ['customer_liabilities', 'customer_liabilities'],
+  ['gift_card', 'gift_card_liability'],
+  ['customer_card', 'bonus_liability'],
+  ['customer_wallet', 'wallet_payables'],
+  ['supplier_liability', 'supplier_liabilities'],
+  ['expense_liability', 'expense_liabilities'],
+  ['coupon_liability', 'coupon_liabilities'],
+  ['sale_backorder', 'backorder_liabilities']
+] as const;
 
 function tableColumnKeys(configured: readonly string[], values: PosRecord[]): string[] {
   return Array.from(
@@ -57,8 +69,8 @@ interface LiveTableActions {
   title: string;
   edit: string;
   remove: string;
-  onEdit: (item: PosRecord) => void;
-  onRemove: (item: PosRecord) => void;
+  onEdit?: (item: PosRecord) => void;
+  onRemove?: (item: PosRecord) => void;
 }
 
 function buildTableColumns(keys: string[], actions?: LiveTableActions) {
@@ -85,22 +97,26 @@ function buildTableColumns(keys: string[], actions?: LiveTableActions) {
       enableSorting: false,
       cell: ({ row }) => (
         <div className='flex justify-end gap-2'>
-          <Button
-            size='sm'
-            variant='outline'
-            disabled={actions.saving}
-            onClick={() => actions.onEdit(row.original)}
-          >
-            {actions.edit}
-          </Button>
-          <Button
-            size='sm'
-            variant='outline'
-            disabled={actions.saving}
-            onClick={() => actions.onRemove(row.original)}
-          >
-            {actions.remove}
-          </Button>
+          {actions.onEdit && (
+            <Button
+              size='sm'
+              variant='outline'
+              disabled={actions.saving}
+              onClick={() => actions.onEdit?.(row.original)}
+            >
+              {actions.edit}
+            </Button>
+          )}
+          {actions.onRemove && (
+            <Button
+              size='sm'
+              variant='outline'
+              disabled={actions.saving}
+              onClick={() => actions.onRemove?.(row.original)}
+            >
+              {actions.remove}
+            </Button>
+          )}
         </div>
       ),
       meta: { label: actions.title }
@@ -116,17 +132,27 @@ function secondaryTitle(path: string): string {
 
 export function LiveBusinessModulePage({ route, title }: { route: string; title: string }) {
   const { t } = useI18n();
+  const { can, canNavigate } = useAccess();
   const source = getBusinessModuleSource(route);
+  const isExpenses = route === '/dashboard/accounting/expenses';
+  const canList = Boolean(source) && (!isExpenses || canNavigate('expenses'));
+  const canCreateExpense = isExpenses && canNavigate('expenses.create');
+  const permissions =
+    businessResourcePermissions[source?.path as keyof typeof businessResourcePermissions];
+  const canCreate = Boolean(permissions && can(permissions.create));
+  const canUpdate = Boolean(permissions && can(permissions.update));
+  const canDelete = Boolean(permissions && can(permissions.delete));
   const [items, setItems] = useState<PosRecord[]>([]);
   const [metrics, setMetrics] = useState<BusinessModuleMetric[]>([]);
   const [secondaryItems, setSecondaryItems] = useState<PosRecord[]>([]);
   const [page, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
   const [perPage] = useQueryState('perPage', parseAsInteger.withDefault(10));
-  const [secondaryPage] = useQueryState('secondaryPage', parseAsInteger.withDefault(1));
+  const [secondaryPage, setSecondaryPage] = useQueryState('secondaryPage', parseAsInteger.withDefault(1));
   const [secondaryPerPage] = useQueryState('secondaryPerPage', parseAsInteger.withDefault(10));
   const [fromDate, setFromDate] = useQueryState('from_date', parseAsString.withDefault(''));
   const [toDate, setToDate] = useQueryState('to_date', parseAsString.withDefault(''));
   const [warehouse, setWarehouse] = useQueryState('warehouse', parseAsString.withDefault(''));
+  const [liabilityType, setLiabilityType] = useQueryState('liability_type', parseAsString.withDefault(''));
   const [pages, setPages] = useState(1);
   const [secondaryPages, setSecondaryPages] = useState(1);
   const [error, setError] = useState('');
@@ -142,6 +168,10 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
   const requestFromDate = source?.filters?.includes('from_date') ? fromDate : '';
   const requestToDate = source?.filters?.includes('to_date') ? toDate : '';
   const requestWarehouse = source?.filters?.includes('warehouse') ? warehouse : '';
+  const canFilterLiabilities = source?.path === 'cashbox/payables' && can('cashbox_payables.fields.liability_type_filter.view');
+  const requestLiabilityType = canFilterLiabilities && liabilityTypes.some(([type]) => type === liabilityType)
+    ? liabilityType
+    : '';
   const requestKey = JSON.stringify({
     route,
     page,
@@ -151,10 +181,11 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
     refresh,
     requestFromDate,
     requestToDate,
-    requestWarehouse
+    requestWarehouse,
+    requestLiabilityType
   });
   const responseIsCurrent = responseKey === requestKey;
-  const loading = Boolean(source) && !responseIsCurrent;
+  const loading = canList && !responseIsCurrent;
   const currentItems = responseIsCurrent ? items : [];
   const currentMetrics = responseIsCurrent ? metrics : [];
   const currentSecondaryItems = responseIsCurrent ? secondaryItems : [];
@@ -171,7 +202,9 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
   });
 
   useEffect(() => {
-    if (!source?.dependency) return;
+    if (!source?.dependency || !(source.filters?.includes('warehouse') || canCreate || canUpdate)) {
+      return;
+    }
     const controller = new AbortController();
     loadBusinessModuleOptions(route, controller.signal)
       .then((values) => {
@@ -185,10 +218,10 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
         setOptionsRoute(route);
       });
     return () => controller.abort();
-  }, [route, source?.dependency]);
+  }, [route, source, canCreate, canUpdate]);
 
   useEffect(() => {
-    if (!source) return;
+    if (!canList) return;
     const controller = new AbortController();
     loadBusinessModule(
       route,
@@ -200,7 +233,8 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
         filters: {
           from_date: requestFromDate || undefined,
           to_date: requestToDate || undefined,
-          warehouse: requestWarehouse || undefined
+          warehouse: requestWarehouse || undefined,
+          liability_type: requestLiabilityType || undefined
         }
       },
       controller.signal
@@ -228,7 +262,7 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
     return () => controller.abort();
   }, [
     route,
-    source,
+    canList,
     page,
     perPage,
     secondaryPage,
@@ -236,16 +270,18 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
     requestFromDate,
     requestToDate,
     requestWarehouse,
+    requestLiabilityType,
     requestKey
   ]);
 
-  const columnKeys = tableColumnKeys(source?.columns ?? [], currentItems);
+  const columnKeys = tableColumnKeys(requestLiabilityType ? [] : source?.columns ?? [], currentItems);
   const secondaryColumnKeys = tableColumnKeys(
     source?.secondaryColumns ?? [],
     currentSecondaryItems
   );
 
   function openForm(item: PosRecord | null) {
+    if (item ? !canUpdate : !canCreate) return;
     setEditing(item);
     const values = Object.fromEntries(
       (fields ?? []).map((key) => [
@@ -259,7 +295,7 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
   }
 
   async function saveResource(value: LiveResourceValues) {
-    if (!source || !fields) return;
+    if (!source || !fields || (editing ? !canUpdate : !canCreate)) return;
     setSaving(true);
     try {
       await saveBusinessModuleResource(
@@ -278,7 +314,7 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
   }
 
   async function remove(item: PosRecord) {
-    if (!source || !window.confirm(t('customer.actions.delete'))) return;
+    if (!source || !canDelete || !window.confirm(t('customer.actions.delete'))) return;
     setSaving(true);
     try {
       await deleteBusinessModuleResource(route, item.id as string | number);
@@ -293,14 +329,14 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
 
   const tableColumns = buildTableColumns(
     columnKeys,
-    fields
+    fields && (canUpdate || canDelete)
       ? {
           saving,
           title: t('customer.actions.title'),
           edit: t('management.action.edit'),
           remove: t('customer.actions.delete'),
-          onEdit: openForm,
-          onRemove: (item) => void remove(item)
+          onEdit: canUpdate ? openForm : undefined,
+          onRemove: canDelete ? (item) => void remove(item) : undefined
         }
       : undefined
   );
@@ -310,20 +346,42 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
     <PageContainer pageTitle={title} scrollMode='contained'>
       <Card className='min-h-0 flex-1'>
         <CardContent className='flex h-full flex-col gap-4 p-4'>
-          <div className='flex justify-end gap-2'>
-            {fields ? (
-              <Button onClick={() => openForm(null)}>{t('management.action.create')}</Button>
-            ) : null}
-            <Button
-              variant='outline'
-              disabled={!source || loading}
-              onClick={() => {
-                setRefresh((value) => value + 1);
-              }}
-            >
-              {t('management.action.refresh')}
-            </Button>
-          </div>
+          {(canList || canCreate || canCreateExpense) && (
+            <div className='flex justify-end gap-2'>
+              {canCreateExpense && (
+                <ExpenseCreateDialog onCreated={() => setRefresh((value) => value + 1)} />
+              )}
+              {fields && canCreate && (
+                <Button onClick={() => openForm(null)}>{t('management.action.create')}</Button>
+              )}
+              {canFilterLiabilities && (
+                <select
+                  className='h-9 rounded-md border bg-background px-3'
+                  aria-label={t('cashbox.liabilityType')}
+                  value={requestLiabilityType}
+                  onChange={(event) => {
+                    void setPage(1);
+                    void setSecondaryPage(1);
+                    void setLiabilityType(event.target.value || null);
+                  }}
+                >
+                  <option value=''>{t('cashbox.liability.total_payables')}</option>
+                  {liabilityTypes.filter(([, key]) => metrics.some((metric) => metric.label === key)).map(([type, key]) => (
+                    <option value={type} key={type}>{t(`cashbox.liability.${key}`)}</option>
+                  ))}
+                </select>
+              )}
+              {canList && (
+                <Button
+                  variant='outline'
+                  disabled={loading}
+                  onClick={() => setRefresh((value) => value + 1)}
+                >
+                  {t('management.action.refresh')}
+                </Button>
+              )}
+            </div>
+          )}
           {source?.filters?.length ? (
             <div
               className='grid gap-3 rounded-md border bg-muted/20 p-4 sm:grid-cols-2 lg:grid-cols-4'
@@ -393,7 +451,7 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
               </div>
             </div>
           ) : null}
-          {showForm && fields ? (
+          {showForm && fields && (editing ? canUpdate : canCreate) ? (
             <form
               onSubmit={(event) => {
                 event.preventDefault();
@@ -456,33 +514,37 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
               </div>
             </form>
           ) : null}
-          {route === '/dashboard/accounting/add-expense' ? (
-            <ExpenseCreator onCreated={() => setRefresh((value) => value + 1)} />
-          ) : null}
-          {route === '/dashboard/accounting/cash-transactions' ? (
+          {route === '/dashboard/accounting/cash-transactions' && can('cash_operation_create.create') ? (
             <CashOperationCreator onCreated={() => setRefresh((value) => value + 1)} />
           ) : null}
-          {currentError ? (
+          {(canList || !source) && currentError ? (
             <p role='alert' className='text-sm text-destructive'>
               {currentError}
             </p>
           ) : null}
           {loading ? <p className='text-sm text-muted-foreground'>{t('branch.loading')}</p> : null}
-          {!loading && currentMetrics.length > 0 ? (
+          {canList && !loading && currentMetrics.length > 0 ? (
             <dl className='grid shrink-0 gap-3 sm:grid-cols-2 xl:grid-cols-4'>
-              {currentMetrics.map((metric) => (
-                <div key={metric.label} className='rounded-lg border bg-muted/25 p-3'>
-                  <dt className='text-xs font-medium text-muted-foreground'>
-                    {label(metric.label)}
-                  </dt>
-                  <dd className='mt-1 text-lg font-semibold tabular-nums'>
-                    {display(metric.value)}
-                  </dd>
-                </div>
-              ))}
+              {currentMetrics.map((metric) => {
+                const liabilityKey = metric.label === 'total_payables'
+                  ? 'total_payables'
+                  : liabilityTypes.find(([, key]) => key === metric.label)?.[1];
+                return (
+                  <div key={metric.label} className='rounded-lg border bg-muted/25 p-3'>
+                    <dt className='text-xs font-medium text-muted-foreground'>
+                      {source?.path === 'cashbox/payables' && liabilityKey
+                        ? t(`cashbox.liability.${liabilityKey}`)
+                        : label(metric.label)}
+                    </dt>
+                    <dd className='mt-1 text-lg font-semibold tabular-nums'>
+                      {display(metric.value)}
+                    </dd>
+                  </div>
+                );
+              })}
             </dl>
           ) : null}
-          {!loading && source ? (
+          {!loading && canList ? (
             <div className='flex min-h-0 flex-[2] flex-col'>
               <DataListTable<PosRecord>
                 ariaLabel={title}

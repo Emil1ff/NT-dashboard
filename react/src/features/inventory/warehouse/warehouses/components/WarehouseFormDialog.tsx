@@ -73,15 +73,28 @@ export function WarehouseFormDialog() {
   const [loadError, setLoadError] = useState('');
   const form = useAppForm({
     defaultValues: emptyValues(),
-    validators: { onSubmit: createWarehouseSchema(t) },
+    validators: { onSubmit: createWarehouseSchema(t, detailWarehouse?.barcode) },
     onSubmit: async ({ value }) => {
-      const input: WarehouseInput = { ...value, priority: Number(value.priority) };
+      const input: WarehouseInput = {
+        ...value,
+        barcode: value.barcode.trim(),
+        priority: Number(value.priority)
+      };
       try {
         if (warehouse && detailWarehouse?.id !== warehouse.id) {
           throw new Error(t('warehouse.updateError'));
         }
         if (warehouse) {
-          await dispatch(updateWarehouse({ id: warehouse.id, values: input })).unwrap();
+          await dispatch(
+            updateWarehouse({
+              id: warehouse.id,
+              values: {
+                ...input,
+                barcode:
+                  input.barcode === detailWarehouse?.barcode.trim() ? undefined : input.barcode
+              }
+            })
+          ).unwrap();
         } else {
           await dispatch(createWarehouse(input)).unwrap();
         }

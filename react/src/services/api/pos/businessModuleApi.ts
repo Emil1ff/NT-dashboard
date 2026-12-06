@@ -80,10 +80,6 @@ const sources: Record<string, BusinessModuleSource> = {
       'note'
     ]
   },
-  '/dashboard/accounting/add-expense': {
-    path: 'expenses',
-    columns: ['id', 'title', 'date', 'category', 'notes', 'total', 'expenseBy']
-  },
   '/dashboard/accounting/order-sales': {
     path: 'ordered-sale-drafts',
     key: 'data',
@@ -185,6 +181,7 @@ export async function loadBusinessModule(
       ? {
           cards_page: query.page,
           cards_per_page: query.perPage,
+          backorder_page: query.page,
           backorder_per_page: query.perPage,
           ledger_page: query.secondaryPage,
           ledger_per_page: query.secondaryPerPage,
@@ -205,8 +202,9 @@ export async function loadBusinessModule(
     typeof outer.status === 'boolean' || typeof outer.success === 'boolean' ? outer.data : payload;
   const parent = source.key ? record(body)[source.key] : body;
   const result = source.nested ? record(parent)[source.nested] : parent;
-  const groupedPage = source.pageKey
-    ? record(record(record(body).pages)[source.pageKey]).last_page
+  const group = record(body).liability_type === 'sale_backorder' ? 'backorders' : source.pageKey;
+  const groupedPage = group
+    ? record(record(record(body).pages)[group]).last_page
     : undefined;
   const ledgerPages = record(record(record(body).pages).ledger).last_page;
   const hasMore = outer.has_more ?? record(body).has_more;

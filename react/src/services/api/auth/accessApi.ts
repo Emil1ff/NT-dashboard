@@ -9,6 +9,7 @@ import { getPosSessionFingerprint } from '@services/api/pos/posClient';
 
 export interface SessionAccess {
   branch_id: number | null;
+  refresh_at?: number;
   super_admin?: true;
   seller?: true;
   warehouse_user?: true;
@@ -20,9 +21,16 @@ let pendingSessionAccess: Promise<SessionAccess> | null = null;
 let pendingSessionKey: string | null = null;
 let cachedSessionAccess: { sessionKey: string; value: SessionAccess } | null = null;
 
+export function isSessionAccessFresh(access: SessionAccess): boolean {
+  return access.refresh_at === undefined || access.refresh_at * 1000 > Date.now();
+}
+
 export function getSessionAccess(force = false): Promise<SessionAccess> {
   const sessionKey = getPosSessionFingerprint();
-  if (!force && cachedSessionAccess?.sessionKey === sessionKey) {
+  if (
+    !force && cachedSessionAccess?.sessionKey === sessionKey &&
+    isSessionAccessFresh(cachedSessionAccess.value)
+  ) {
     return Promise.resolve(cachedSessionAccess.value);
   }
   if (!force && pendingSessionAccess && pendingSessionKey === sessionKey)

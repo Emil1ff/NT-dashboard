@@ -1,11 +1,15 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { parseAsInteger, useQueryState } from 'nuqs';
 import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import type { TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useAccess } from '@core/access/AccessProvider';
 import PageContainer from '@core/layout/PageContainer';
+import { usePosBranch } from '@core/layout/PosBranchGate';
 import { Icons } from '@shared/components/Icons';
 import {
   DataTableActionGroup,
@@ -16,13 +20,17 @@ import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableCol
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
+import { Input } from '@shared/components/ui/Input';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { SalesReturnDetailAction } from '../../components/SalesReturnDetailAction';
+import {
+  SalesReturnCreateDialog,
+  SalesReturnCreateTrigger
+} from '../../components/SalesReturnCreateDialog';
 import { getSalesReturns } from '@services/api/salesReturn/salesReturnApi';
 import type {
   SalesReturnPageKind,
-  SalesReturnRecord,
-  SalesReturnResponse
+  SalesReturnRecord
 } from '@services/api/salesReturn/salesReturnTypes';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
@@ -32,46 +40,105 @@ const pageCopy: Record<SalesReturnPageKind, { title: TranslationKey; fileName: s
   requests: { title: 'salesReturns.requests.title', fileName: 'sales-return-requests' }
 };
 
-export function SalesReturnsListPage({ data }: { data: SalesReturnResponse }) {
-  const kind = 'list' as const;
+// page-convention: interaction-form for filtering the return list.
+export function SalesReturnsListPage({ kind = 'list' }: { kind?: SalesReturnPageKind }) {
   const { t } = useI18n();
-  const [items, setItems] = useState(data.items);
+  const { can, canNavigate } = useAccess();
+  const { selectedBranch } = usePosBranch();
+  const [page, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
+  const [pageSize] = useQueryState('perPage', parseAsInteger.withDefault(10));
+  const [filter, setFilter] = useState('');
+  const [search, setSearch] = useState('');
+  const canList = canNavigate(kind === 'requests' ? 'sale_return.approve' : 'sale_return.view');
+  const canCreate =
+    kind === 'list' && canNavigate('sale_return.create') && can('sales_return_create_edit.create');
+  const canSearch =
+    canList && can(kind === 'requests' ? 'sales_return_requests.search' : 'sales_returns.search');
+  const invoiceSearch = canSearch ? search : '';
+  const returns = useQuery({
+    queryKey: ['sales-returns', selectedBranch.id, kind, page, pageSize, invoiceSearch],
+    queryFn: ({ signal }) =>
+      getSalesReturns(kind, Math.max(1, page), pageSize, invoiceSearch, signal),
+    enabled: canList
+  });
 
   async function refresh() {
-    const response = await getSalesReturns(kind);
-    setItems(response.items);
-    toast.success(t('salesReturns.refreshed'));
+    const response = await returns.refetch();
+    if (response.isSuccess) toast.success(t('salesReturns.refreshed'));
   }
 
-  return (
-    <PageContainer pageTitle={t(pageCopy[kind].title)} scrollMode='contained'>
-      <div className='flex min-h-0 flex-1 flex-col'>
-        <DataListTable<SalesReturnRecord, Omit<SalesReturnTableActionsProps, 'table'>>
-          key={kind}
-          ariaLabel={t(pageCopy[kind].title)}
-          fillRows
-          options={{
-            data: items,
-            columns: getColumns(t, kind),
-            mode: 'client',
-            shallow: true,
-            debounceMs: 300,
-            initialState: {
-              pagination: { pageIndex: 0, pageSize: 10 },
-              columnPinning: { start: [], end: ['actions'] }
-            }
-          }}
-          actionComponent={SalesReturnTableActions}
-          actionProps={{ kind, onRefresh: refresh }}
-        />
-      </div>
+  const toolbarReady = canList && !returns.isPending && !returns.isError;
+  const pageContent = (
+    <PageContainer
+      access={canList || canCreate}
+      pageTitle={t(canList ? pageCopy[kind].title : 'navigation.Satış Qaytarma')}
+      scrollMode='contained'
+      pageHeaderAction={
+        (canSearch || (canCreate && !toolbarReady)) && (
+          <div className='flex flex-wrap items-center gap-2'>
+            {canSearch && (
+              <form
+                className='flex gap-2'
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setSearch(filter.trim());
+                  void setPage(1);
+                }}
+              >
+                <Input
+                  aria-label={t('salesReturns.invoiceNumber')}
+                  placeholder={t('salesReturns.invoiceNumber')}
+                  inputMode='numeric'
+                  pattern='[0-9]*'
+                  value={filter}
+                  onChange={(event) => setFilter(event.target.value)}
+                />
+                <Button type='submit' variant='outline'>
+                  {t('returnFlow.search')}
+                </Button>
+              </form>
+            )}
+            {canCreate && !toolbarReady && <SalesReturnCreateTrigger />}
+          </div>
+        )
+      }
+    >
+      {canList && (
+        <div className='flex min-h-0 flex-1 flex-col'>
+          <DataListTable<SalesReturnRecord, Omit<SalesReturnTableActionsProps, 'table'>>
+            key={kind}
+            ariaLabel={t(pageCopy[kind].title)}
+            fillRows
+            loading={returns.isPending}
+            error={returns.error?.message}
+            onRetry={() => void returns.refetch()}
+            options={{
+              data: returns.data?.items ?? [],
+              columns: getColumns(t, kind, () => void returns.refetch()),
+              mode: 'server',
+              pageCount: returns.data?.lastPage ?? 1,
+              shallow: true,
+              debounceMs: 300,
+              initialState: {
+                pagination: { pageIndex: 0, pageSize },
+                columnPinning: { start: [], end: ['actions'] }
+              }
+            }}
+            actionComponent={SalesReturnTableActions}
+            actionProps={{ kind, showCreate: canCreate, onRefresh: refresh }}
+          />
+        </div>
+      )}
     </PageContainer>
   );
+
+  return canCreate ? <SalesReturnCreateDialog>{pageContent}</SalesReturnCreateDialog> : pageContent;
 }
 
 function getColumns(
   t: Translate,
-  kind: SalesReturnPageKind
+  kind: SalesReturnPageKind,
+  onChanged: () => void
 ): ColumnDef<DataTableFeatures, SalesReturnRecord>[] {
   const columns: ColumnDef<DataTableFeatures, SalesReturnRecord>[] = [
     {
@@ -89,7 +156,7 @@ function getColumns(
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label={t('salesReturns.invoiceNumber')} />
       ),
-      enableColumnFilter: true,
+      enableColumnFilter: false,
       meta: {
         label: t('salesReturns.invoiceNumber'),
         placeholder: t('salesReturns.search'),
@@ -132,7 +199,7 @@ function getColumns(
         <DataTableColumnHeader column={column} label={t('salesReturns.totalProducts')} />
       ),
       meta: { label: t('salesReturns.totalProducts') },
-      cell: ({ cell }) => <span className='tabular-nums'>{cell.getValue<number>()}</span>
+      cell: ({ row }) => <span className='tabular-nums'>{row.original.totalProducts ?? '—'}</span>
     }
   );
 
@@ -162,7 +229,9 @@ function getColumns(
     header: t('product.action.actions'),
     enableHiding: false,
     enableSorting: false,
-    cell: ({ row }) => <SalesReturnRowActions item={row.original} kind={kind} />
+    cell: ({ row }) => (
+      <SalesReturnDetailAction item={row.original} kind={kind} onChanged={onChanged} />
+    )
   });
 
   return columns;
@@ -199,24 +268,25 @@ function DeliveryStatusBadge({ status }: { status: SalesReturnRecord['deliverySt
   );
 }
 
-function SalesReturnRowActions({
-  item,
-  kind
-}: {
-  item: SalesReturnRecord;
-  kind: SalesReturnPageKind;
-}) {
-  return <SalesReturnDetailAction item={item} kind={kind} />;
-}
-
 interface SalesReturnTableActionsProps {
   table: ReactTable<DataTableFeatures, SalesReturnRecord, unknown>;
   kind: SalesReturnPageKind;
+  showCreate: boolean;
   onRefresh: () => void;
 }
 
-function SalesReturnTableActions({ table, kind, onRefresh }: SalesReturnTableActionsProps) {
+function SalesReturnTableActions({
+  table,
+  kind,
+  showCreate,
+  onRefresh
+}: SalesReturnTableActionsProps) {
   const { locale, t } = useI18n();
+  const { can } = useAccess();
+  const module = kind === 'requests' ? 'sales_return_requests' : 'sales_returns';
+  const formats = (['csv', 'excel', 'pdf', 'print'] as const).filter((format) =>
+    can(`${module}.${format}`)
+  );
   const exportColumns: DataTableExportColumn<SalesReturnRecord>[] = [
     { label: 'ID', getValue: (item) => item.id },
     { label: t('salesReturns.invoiceNumber'), getValue: (item) => item.invoiceNumber },
@@ -230,7 +300,7 @@ function SalesReturnTableActions({ table, kind, onRefresh }: SalesReturnTableAct
         ]
       : []),
     { label: t('salesReturns.date'), getValue: (item) => item.date },
-    { label: t('salesReturns.totalProducts'), getValue: (item) => item.totalProducts },
+    { label: t('salesReturns.totalProducts'), getValue: (item) => item.totalProducts ?? '' },
     ...(kind === 'requests'
       ? [
           {
@@ -247,20 +317,24 @@ function SalesReturnTableActions({ table, kind, onRefresh }: SalesReturnTableAct
 
   return (
     <DataTableActionGroup>
+      {showCreate && <SalesReturnCreateTrigger />}
       <DataTableExportButtons<SalesReturnRecord>
         table={table}
         columns={exportColumns}
         fileName={pageCopy[kind].fileName}
         title={t(pageCopy[kind].title)}
         locale={locale}
+        formats={formats}
         labels={{ csv: 'CSV', excel: 'Excel', pdf: 'PDF', print: t('customer.toolbar.print') }}
         popupBlockedMessage={t('customer.export.popupBlocked')}
         pdfHintMessage={t('customer.export.pdfHint')}
       />
-      <Button variant='outline' onClick={onRefresh}>
-        <Icons.refresh data-icon='inline-start' />
-        {t('customer.toolbar.refresh')}
-      </Button>
+      {can(`${module}.reload`) && (
+        <Button variant='outline' onClick={onRefresh}>
+          <Icons.refresh data-icon='inline-start' />
+          {t('customer.toolbar.refresh')}
+        </Button>
+      )}
     </DataTableActionGroup>
   );
 }

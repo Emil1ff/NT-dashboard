@@ -66,10 +66,11 @@ import type {
 } from '@services/api/sales/salesTypes';
 
 import { CheckoutSearchInput, TouchKeypad } from './CheckoutTouchKeys';
+import { CloseCashierShiftDialog } from './CloseCashierShiftDialog';
 import { readCheckoutDraft, saveCheckoutDraft } from '../checkoutDraftStorage';
 
 type SaleProduct = SaleOptions['products'][number];
-type CartLine = SaleLineInput & { stock: number };
+type CartLine = SaleLineInput & { stock: number | null };
 
 function localDate(offset = 0) {
   const date = new Date();
@@ -77,8 +78,9 @@ function localDate(offset = 0) {
   return date.toLocaleDateString('sv-SE');
 }
 
-function requiredQuantity(item: { orderFromSupplier?: boolean; quantity: number; stock: number }) {
-  return item.orderFromSupplier ? item.quantity : Math.max(0, item.quantity - item.stock);
+function requiredQuantity(item: { orderFromSupplier?: boolean; quantity: number; stock: number | null }) {
+  if (item.orderFromSupplier) return item.quantity;
+  return item.stock === null ? 0 : Math.max(0, item.quantity - item.stock);
 }
 
 function reservationItems(items: CartLine[]) {
@@ -141,6 +143,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     can('invoice_backorder_create.fields.purchase_expected_delivery_date.update');
   const canOpenShift = can('cashier_shifts.open');
   const canSetOpeningAmount = can('cashier_shifts.fields.opening_amount.update');
+  const canSetOpeningNote = can('cashier_shifts.fields.opening_note.update');
   const canCreateCreditSale = !ordered && can('invoice_create_edit.credit_sale.create');
   const canSearchProducts = can(`${module}.fields.product_picker_search.update`);
   const canHoldSales = canManageItems && canEditQuantity && can(`${module}.cart.visibility.toggle`);
@@ -164,8 +167,12 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const [storeId, setStoreId] = useState(0);
   const [shiftRequired, setShiftRequired] = useState(false);
   const [shiftOpen, setShiftOpen] = useState(false);
+  const [closeableShiftId, setCloseableShiftId] = useState<number>();
+  const [closingShiftId, setClosingShiftId] = useState<number>();
   const [shiftDialog, setShiftDialog] = useState(false);
   const [openingAmount, setOpeningAmount] = useState('');
+  const [openingNote, setOpeningNote] = useState('');
+  const [shiftOpening, setShiftOpening] = useState({ locked: false, amount: '' });
   const [openingShift, setOpeningShift] = useState(false);
   const [walkIn, setWalkIn] = useState({ name: '', phone: '' });
   const [loading, setLoading] = useState(true);
@@ -240,6 +247,8 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
         setStoreId(result.storeId);
         setShiftRequired(result.shiftRequired);
         setShiftOpen(result.shiftOpen);
+        setCloseableShiftId(result.closeableShiftId);
+        setShiftOpening(result.shiftOpening);
         setCatalogHasMore(result.hasMore);
         if (!productSearch && categoryId === 'all' && catalogPage === 1) {
           setCategories(result.categories);
@@ -269,10 +278,14 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     try {
       await openCheckoutShift(
         storeId,
-        canSetOpeningAmount && openingAmount ? Number(openingAmount) : undefined
+        canSetOpeningAmount && !shiftOpening.locked && openingAmount ? Number(openingAmount.replace(',', '.')) : undefined,
+        canSetOpeningNote ? openingNote : undefined
       );
       setShiftOpen(true);
       setShiftDialog(false);
+      setOpeningAmount('');
+      setOpeningNote('');
+      setCatalogRevision((revision) => revision + 1);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('common.error'));
     } finally {
@@ -386,18 +399,20 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   );
 
   function addProduct(product: SaleProduct) {
-    if (!canManageItems || holding || submitting.current || shiftBlocked) return;
+    if (!canManageItems || holding || submitting.current || shiftBlocked || (!ordered && !product.inStock)) return;
     const line = cart.find((item) => item.productStockId === product.id);
-    if (line && (!canEditQuantity || (!ordered && line.quantity >= line.stock))) return;
+    if (line && (!canEditQuantity || (!ordered && line.stock !== null && line.quantity >= line.stock))) return;
     setCart((current) => {
       const existing = current.find((item) => item.productStockId === product.id);
       if (existing) {
-        if (!canEditQuantity || (!ordered && existing.quantity >= existing.stock)) return current;
+        if (!canEditQuantity || (!ordered && existing.stock !== null && existing.quantity >= existing.stock)) return current;
         return current.map((item) =>
           item.productStockId === product.id
             ? {
                 ...item,
-                quantity: ordered ? item.quantity + 1 : Math.min(item.stock, item.quantity + 1)
+                quantity: ordered || item.stock === null
+                  ? item.quantity + 1
+                  : Math.min(item.stock, item.quantity + 1)
               }
             : item
         );
@@ -410,10 +425,10 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
           productId: product.productId,
           productName: product.name,
           code: product.code,
-          quantity: ordered ? 1 : Math.min(product.stock, 1),
+          quantity: ordered || product.stock === null ? 1 : Math.min(product.stock, 1),
           unitPrice: product.price,
           discountPercent: 0,
-          stock: product.stock
+          stock: product.stock ?? (product.inStock ? null : 0)
         }
       ];
     });
@@ -509,9 +524,10 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     setCustomerId(draft.customerId ? String(draft.customerId) : '');
     setWalkIn(draft.walkIn ?? { name: '', phone: '' });
     setCart(
-      ordered
-        ? draft.items
-        : draft.items.map((item) => ({ ...item, stock: Math.max(item.stock, item.quantity) }))
+      draft.items.map((item) => ({
+        ...item,
+        stock: ordered || item.stock === null ? item.stock : Math.max(item.stock, item.quantity)
+      }))
     );
     setDate(draft.date || today);
     setDueDate(draft.dueDate);
@@ -642,7 +658,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
       storeId: canSendStore ? storeId : undefined,
       warehouseId: canEditWarehouse ? Number(warehouseId) : undefined,
       items: cart.map((item) =>
-        ordered && requiredQuantity(item) <= 0
+        ordered && item.stock !== null && requiredQuantity(item) <= 0
           ? { ...item, supplierId: undefined, expectedDate: undefined }
           : item
       ),
@@ -690,21 +706,16 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
       const soldQuantities = new Map(
         cart.map((item) => [item.productStockId, item.quantity - requiredQuantity(item)])
       );
-      setCatalog((current) =>
-        current
-          .map((product) => ({
-            ...product,
-            stock:
-              result.stockAvailability.get(product.id) ??
-              (active
-                ? product.stock
-                : Math.max(0, product.stock - (soldQuantities.get(product.id) ?? 0)))
-          }))
-          .filter((product) => ordered || product.stock > 0)
-      );
+      setCatalog((current) => current.map((product) => {
+        const stock = result.stockAvailability.get(product.id) ??
+          (active || product.stock === null
+            ? product.stock
+            : Math.max(0, product.stock - (soldQuantities.get(product.id) ?? 0)));
+        return { ...product, stock, inStock: stock === null ? product.inStock : stock > 0 };
+      }).filter((product) => ordered || product.inStock));
       resetSale();
       setPaymentOpen(false);
-      if (active && result.stockAvailability.size < cart.length) {
+      if ((active || cart.some((item) => item.stock === null)) && result.stockAvailability.size < cart.length) {
         setCatalogRevision((current) => current + 1);
       }
       toast.success(t(ordered ? 'sales.checkout.orderCreated' : 'sales.created'));
@@ -858,6 +869,10 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
                 <CardTitle>
                   {t(ordered ? 'sales.checkout.orderTitle' : 'sales.checkout.receiptTitle')}
                 </CardTitle>
+                {closeableShiftId ? (
+                  <Button variant='outline' disabled={cart.length > 0 || saving || holding || loading}
+                    onClick={() => setClosingShiftId(closeableShiftId)}>{t('cashierShift.close')}</Button>
+                ) : null}
                 {canHoldSales ? (
                   <Button
                     variant='outline'
@@ -1062,13 +1077,26 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
         </div>
       </div>
 
+      {closingShiftId !== undefined && <CloseCashierShiftDialog id={closingShiftId}
+        canWriteNote={can('cashier_shifts.fields.closing_note.update')}
+        onClose={() => setClosingShiftId(undefined)}
+        onSaved={() => {
+          setClosingShiftId(undefined);
+          setCloseableShiftId(undefined);
+          setShiftOpen(false);
+          setCatalogRevision((revision) => revision + 1);
+          toast.success(t('cashierShift.saved'));
+        }} />}
       <Dialog open={shiftDialog} onOpenChange={(open) => !openingShift && setShiftDialog(open)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('sales.checkout.openShift')}</DialogTitle>
             <DialogDescription>{t('sales.checkout.shiftRequired')}</DialogDescription>
           </DialogHeader>
-          {canSetOpeningAmount ? (
+          {shiftOpening.locked && <p className='text-sm text-muted-foreground'>
+            {t('cashierShift.fixedOpening')} {shiftOpening.amount ? formatCurrency(locale, Number(shiftOpening.amount)) : ''}
+          </p>}
+          {canSetOpeningAmount && !shiftOpening.locked ? (
             <div className='space-y-3'>
               <LabeledInput
                 label={t('sales.checkout.openingAmount')}
@@ -1084,10 +1112,12 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
               />
             </div>
           ) : null}
+          {canSetOpeningNote && <LabeledInput label={t('cashierShift.note')} value={openingNote}
+            onChange={(value) => setOpeningNote(value.slice(0, 1000))} disabled={openingShift} />}
           <DialogFooter>
             <Button
               className='h-11'
-              disabled={openingShift || (openingAmount !== '' && !(Number(openingAmount) >= 0))}
+              disabled={openingShift || (!shiftOpening.locked && openingAmount !== '' && !(Number(openingAmount.replace(',', '.')) >= 0))}
               onClick={() => void startShift()}
             >
               {openingShift ? <Spinner /> : null}
@@ -1241,9 +1271,11 @@ function ProductCard({
             <p className='font-semibold text-primary tabular-nums'>
               {formatCurrency(locale, product.price)}
             </p>
-            <p className='text-[0.7rem] text-muted-foreground'>
-              {product.stock} {t('sales.checkout.inStock')}
-            </p>
+            {product.stock !== null ? (
+              <p className='text-[0.7rem] text-muted-foreground'>
+                {product.stock} {t('sales.checkout.inStock')}
+              </p>
+            ) : null}
           </div>
           <span className='flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-transform group-hover:scale-105'>
             <Icons.add className='size-4' />
@@ -1353,7 +1385,7 @@ function CartLineDialog({
     values.unitPrice,
     values.discountPercent
   ].map((value) => (value.trim() ? Number(value) : Number.NaN));
-  const quantityLimit = ordered ? 99999999999 : item.stock;
+  const quantityLimit = ordered ? 99999999999 : (item.stock ?? 99999999999);
   const quantityValid = quantity >= 0.0001 && quantity <= quantityLimit;
   const priceValid = Number.isFinite(unitPrice) && unitPrice >= 0;
   const discountValid = discountPercent >= 0 && discountPercent <= 100;
@@ -1532,11 +1564,13 @@ function CartLineDialog({
               </div>
             ) : null}
           </div>
-          {shortage > 0 ? (
+          {shortage > 0 || (ordered && item.stock === null && canSourceOrder) ? (
             <div className='space-y-3 rounded-xl border p-3'>
-              <p className='text-sm font-semibold'>
-                {t('sales.checkout.orderQuantity', { quantity: shortage })}
-              </p>
+              {shortage > 0 ? (
+                <p className='text-sm font-semibold'>
+                  {t('sales.checkout.orderQuantity', { quantity: shortage })}
+                </p>
+              ) : null}
               {canSourceOrder ? (
                 <div className='grid gap-3 sm:grid-cols-2'>
                   <Field>

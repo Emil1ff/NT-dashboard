@@ -3,7 +3,7 @@ import type { TranslationKey } from '@core/i18n/i18n';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
-export function createWarehouseSchema(t: Translate) {
+export function createWarehouseSchema(t: Translate, savedBarcode?: string) {
   const required = z.string().trim().min(1, t('customer.validation.required'));
 
   return z.object({
@@ -14,7 +14,13 @@ export function createWarehouseSchema(t: Translate) {
     addressLine1: z.string().trim(),
     addressLine2: z.string().trim(),
     stores: z.string().trim(),
-    barcode: required.regex(/^\d{6,13}$/, t('warehouse.validation.barcode')),
+    barcode: z
+      .string()
+      .trim()
+      .refine(
+        (value) => value === savedBarcode?.trim() || /^\d{6,13}$/.test(value),
+        t('warehouse.validation.barcode')
+      ),
     priority: required.regex(/^\d+$/, t('warehouse.validation.priority')),
     isMain: z.boolean(),
     status: z.enum(['active', 'inactive'])

@@ -57,6 +57,26 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     void load(false);
   }, [load]);
 
+  useEffect(() => {
+    if (loading || !access?.refresh_at) return;
+
+    const lifetime = new AbortController();
+    async function refresh() {
+      if (lifetime.signal.aborted) return;
+      try {
+        const next = await getSessionAccess(true);
+        if (!lifetime.signal.aborted) setAccess(next);
+      } catch {
+        if (!lifetime.signal.aborted) window.setTimeout(refresh, 15_000);
+      }
+    }
+    const timer = window.setTimeout(refresh, Math.max(1_000, access.refresh_at * 1_000 - Date.now()));
+    return () => {
+      lifetime.abort();
+      window.clearTimeout(timer);
+    };
+  }, [access, loading]);
+
   const value = useMemo<AccessContextValue | null>(
     () =>
       access

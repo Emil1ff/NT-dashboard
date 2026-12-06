@@ -58,7 +58,7 @@ async function resolveStoreIds(value: string): Promise<number[]> {
   });
 }
 
-async function warehouseBody(values: WarehouseInput) {
+async function warehouseBody(values: UpdateWarehouseRequest['values']) {
   return {
     name: values.name,
     email: values.email || null,

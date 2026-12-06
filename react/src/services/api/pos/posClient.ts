@@ -34,15 +34,23 @@ export function isPosConfigured(): boolean {
 
 export function setPosSession(token: string, branchId?: number | string): void {
   writeSessionValue(tokenKey, token);
-  if (branchId !== undefined) writeSessionValue(branchKey, String(branchId));
+  if (branchId !== undefined) setPosBranch(branchId);
 }
 
 export function setPosBranch(branchId: number | string): void {
-  writeSessionValue(branchKey, String(branchId));
+  const value = String(branchId);
+  sessionStorage.setItem(branchKey, value);
+  localStorage.setItem(branchKey, value);
 }
 
 export function getPosBranch(): string | null {
-  return readSessionValue(branchKey) || defaultBranchId || null;
+  if (typeof window === 'undefined') return defaultBranchId || null;
+  const current = sessionStorage.getItem(branchKey);
+  if (current !== null) return current;
+
+  const preferred = localStorage.getItem(branchKey) || defaultBranchId || null;
+  if (preferred !== null) sessionStorage.setItem(branchKey, preferred);
+  return preferred;
 }
 
 export function getPosSessionFingerprint(): string {
@@ -94,7 +102,7 @@ export async function posRequest<T>(
   headers.set('Accept', 'application/json');
   headers.set('Api-Key', apiKey);
   const token = readSessionValue(tokenKey);
-  const branch = readSessionValue(branchKey) || defaultBranchId;
+  const branch = getPosBranch();
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (branch) {
     headers.set('X-Branch-Id', branch);
@@ -172,7 +180,7 @@ export async function posRawRequest(
   if (!headers.has('Accept')) headers.set('Accept', '*/*');
   headers.set('Api-Key', apiKey);
   const token = readSessionValue(tokenKey);
-  const branch = readSessionValue(branchKey) || defaultBranchId;
+  const branch = getPosBranch();
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (branch) {
     headers.set('X-Branch-Id', branch);

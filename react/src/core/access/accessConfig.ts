@@ -22,7 +22,7 @@ export const navigationAccessByPath = {
   '/dashboard/catalog/measurement-units': 'measurement_units',
   '/dashboard/catalog/attributes': 'attributes',
   '/dashboard/sales-returns': 'sale_return',
-  '/dashboard/sales-returns/list': 'sale_return.view',
+  '/dashboard/sales-returns/list': ['sale_return.view', 'sale_return.create'],
   '/dashboard/sales-returns/requests': 'sale_return.approve',
   '/dashboard/purchases': 'purchases',
   '/dashboard/purchases/list': 'purchases.list',
@@ -50,9 +50,10 @@ export const navigationAccessByPath = {
   '/dashboard/accounting/payables': 'cashbox.payables',
   '/dashboard/accounting/cash-transactions': 'cash_operations',
   '/dashboard/accounting/cash-report': 'cashbox.report',
+  '/dashboard/accounting/cashier-shifts': 'cashier_shifts',
+  '/dashboard/accounting/cashier-shifts/settings': 'cashier_shifts.settings',
   '/dashboard/accounting/expense-categories': 'expense_categories',
-  '/dashboard/accounting/expenses': 'expenses',
-  '/dashboard/accounting/add-expense': 'expenses.create',
+  '/dashboard/accounting/expenses': ['expenses', 'expenses.create'],
   '/dashboard/reports': 'reports',
   '/dashboard/reports/expenses': 'reports.expenses',
   '/dashboard/reports/sales': 'reports.sales',
@@ -78,14 +79,37 @@ export const navigationAccessByPath = {
   '/dashboard/settings/other': 'settings'
 } as const;
 
-export type NavigationAccessKey =
-  (typeof navigationAccessByPath)[keyof typeof navigationAccessByPath];
+export const navigationAccessKeys = Array.from(new Set(Object.values(navigationAccessByPath).flat()));
 
-export const navigationAccessKeys = Array.from(
-  new Set(Object.values(navigationAccessByPath))
-) as NavigationAccessKey[];
+export type NavigationAccessKey = (typeof navigationAccessKeys)[number];
+
+export const businessResourcePermissions = {
+  'expenses-categories': {
+    create: 'expense_category_create_edit.create',
+    update: 'expense_category_create_edit.update',
+    delete: 'expense_categories.delete'
+  },
+  countries: {
+    create: 'country_create_edit.create',
+    update: 'country_create_edit.update',
+    delete: 'countries.delete'
+  },
+  states: {
+    create: 'state_create_edit.create',
+    update: 'state_create_edit.update',
+    delete: 'states.delete'
+  },
+  cities: {
+    create: 'city_create_edit.create',
+    update: 'city_create_edit.update',
+    delete: 'cities.delete'
+  }
+} as const;
 
 export const requestedPermissionKeys = [
+  ...Object.values(businessResourcePermissions).flatMap((actions) => Object.values(actions)),
+  'cash_operation_create.create',
+  'cashbox_payables.fields.liability_type_filter.view',
   'dashboard.view',
   'roles.delete',
   'role_create_edit.create',
@@ -196,7 +220,27 @@ export const requestedPermissionKeys = [
   'invoice_backorder_create.fields.backorder_fulfillment_type.update',
   'invoice_backorder_create.fields.purchase_expected_delivery_date.update',
   'cashier_shifts.open',
+  'cashier_shifts.fields.closing_note.update',
+  'sales_return_create_edit.create',
+  'sales_return_create_list.search',
+  'sales_returns.search',
+  'sales_returns.csv',
+  'sales_returns.excel',
+  'sales_returns.pdf',
+  'sales_returns.print',
+  'sales_returns.reload',
+  'sales_return_requests.search',
+  'sales_return_requests.csv',
+  'sales_return_requests.excel',
+  'sales_return_requests.pdf',
+  'sales_return_requests.print',
+  'sales_return_requests.reload',
+  'sales_return_detail.view',
+  'sales_return_request_detail.view',
+  'sales_return_requests.accept',
+  'sales_return_requests.reject',
   'cashier_shifts.fields.opening_amount.update',
+  'cashier_shifts.fields.opening_note.update',
   'product_stocks.view',
   'products.view',
   'product_categories.view',
@@ -250,11 +294,11 @@ export const requestedPermissionKeys = [
 
 export type RequestedPermissionKey = (typeof requestedPermissionKeys)[number];
 
-export function navigationKeyForPath(pathname: string): NavigationAccessKey | undefined {
+export function navigationKeysForPath(pathname: string): readonly NavigationAccessKey[] {
   const normalized = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
   const exact = navigationAccessByPath[normalized as keyof typeof navigationAccessByPath];
-  if (exact) return exact;
+  if (exact) return typeof exact === 'string' ? [exact] : exact;
 
-  if (/^\/dashboard\/product\/\d+$/.test(normalized)) return 'products';
-  return undefined;
+  if (/^\/dashboard\/product\/\d+$/.test(normalized)) return ['products'];
+  return [];
 }

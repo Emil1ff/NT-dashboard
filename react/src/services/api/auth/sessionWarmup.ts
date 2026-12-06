@@ -1,7 +1,7 @@
 import { apiPost } from '@services/api/core/apiClient';
 import { navigationAccessKeys, requestedPermissionKeys } from '@core/access/accessConfig';
 import { getPosSessionFingerprint, hasPosSession } from '@services/api/pos/posClient';
-import type { SessionAccess } from './accessApi';
+import { isSessionAccessFresh, type SessionAccess } from './accessApi';
 import type { PosBranch } from './authApi';
 import type { UserProfile } from './authTypes';
 
@@ -17,7 +17,9 @@ let pending: { key: string; request: Promise<SessionBootstrap> } | null = null;
 export function getSessionBootstrap(force = false): Promise<SessionBootstrap> {
   if (!hasPosSession()) return Promise.reject(new Error('No POS session'));
   const key = getPosSessionFingerprint();
-  if (!force && cached?.key === key) return Promise.resolve(cached.value);
+  if (!force && cached?.key === key && isSessionAccessFresh(cached.value.access)) {
+    return Promise.resolve(cached.value);
+  }
   if (!force && pending?.key === key) return pending.request;
 
   const request = apiPost<SessionBootstrap>('api/v100/admin/session/bootstrap', {

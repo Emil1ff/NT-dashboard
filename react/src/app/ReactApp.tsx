@@ -56,8 +56,9 @@ const redirects: Record<string, string> = {
   marketing: '/dashboard/marketing/coupons',
   production: '/dashboard/production/orders',
   purchases: '/dashboard/purchases/list',
+  'sales-returns/create': '/dashboard/sales-returns/list',
+  'accounting/add-expense': '/dashboard/accounting/expenses',
   settings: '/dashboard/settings/general',
-  'sales-returns': '/dashboard/sales-returns/list',
   warehouse: '/dashboard/warehouse/warehouses'
 };
 
