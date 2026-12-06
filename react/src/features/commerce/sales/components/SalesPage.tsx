@@ -27,7 +27,7 @@ type Translate = (key: TranslationKey, values?: Record<string, string | number>)
 
 export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const { t } = useI18n();
-  const { can } = useAccess();
+  const { can, canNavigate } = useAccess();
   const navigate = useNavigate();
   const ordered = mode === 'ordered';
   const canCreate = can(ordered ? 'invoice_backorder_create.create' : 'invoice_create_edit.create');
@@ -35,6 +35,8 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const title = t(ordered ? 'sales.checkout.orderTitle' : 'sales.title');
   const createLabel = t(ordered ? 'sales.checkout.newOrder' : 'sales.newSale');
   const canListWarehouses = can('warehouses.list');
+  const canViewInvoice = can('invoice_detail.view');
+  const canOpenApprovals = !ordered && canNavigate('invoices.price_approvals');
   const [items, setItems] = useState<SaleRecord[]>([]);
   const [warehouseNames, setWarehouseNames] = useState<Map<number, string> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -105,6 +107,14 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
       scrollMode='contained'
       pageHeaderAction={
         <div className='flex flex-wrap gap-2'>
+          {canOpenApprovals && (
+            <Button
+              variant='outline'
+              onClick={() => navigate('/dashboard/accounting/price-approvals')}
+            >
+              {t('sales.approval.title')}
+            </Button>
+          )}
           {ordered && canList ? (
             <Button
               variant='outline'
@@ -132,7 +142,7 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
             fillRows
             options={{
               data: rows,
-              columns: getColumns(t),
+              columns: getColumns(t, canViewInvoice, () => void load()),
               mode: 'client',
               shallow: true,
               debounceMs: 300,
@@ -176,7 +186,11 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
   );
 }
 
-function getColumns(t: Translate): ColumnDef<DataTableFeatures, SaleRecord>[] {
+function getColumns(
+  t: Translate,
+  canViewInvoice: boolean,
+  onChanged: () => void
+): ColumnDef<DataTableFeatures, SaleRecord>[] {
   return [
     {
       accessorKey: 'id',
@@ -237,7 +251,10 @@ function getColumns(t: Translate): ColumnDef<DataTableFeatures, SaleRecord>[] {
       header: t('customer.actions.title'),
       enableHiding: false,
       enableSorting: false,
-      cell: ({ row }) => <SaleRowActions item={row.original} />
+      cell: ({ row }) =>
+        (canViewInvoice || row.original.canEdit) && (
+          <SaleDetailAction item={row.original} onChanged={onChanged} />
+        )
     }
   ];
 }
@@ -280,15 +297,16 @@ function StatusBadge({ status }: { status: SaleRecord['status'] }) {
 
 function DeliveryBadge({ status }: { status: SaleRecord['deliveryStatus'] }) {
   const { t } = useI18n();
+  if (!status) return <span className='text-muted-foreground'>—</span>;
   return (
-    <Badge variant={status === 'delivered' ? 'default' : 'secondary'}>
+    <Badge
+      variant={
+        status === 'delivered' ? 'default' : status === 'canceled' ? 'destructive' : 'secondary'
+      }
+    >
       {t(`sales.delivery.${status}`)}
     </Badge>
   );
-}
-
-function SaleRowActions({ item }: { item: SaleRecord }) {
-  return <SaleDetailAction item={item} />;
 }
 
 interface SalesTableActionsProps {

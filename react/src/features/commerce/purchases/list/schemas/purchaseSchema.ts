@@ -18,7 +18,10 @@ export function createPurchaseSchema(t: Translate) {
     postalCode: z.string(),
     shortAddress: z.string(),
     note: z.string(),
-    purchaseType: z.enum(['full', 'partial'])
+    purchaseType: z.enum(['full', 'partial']),
+    purchaseFlow: z.enum(['direct', 'order']),
+    paidAmount: z.string(),
+    paymentMethod: z.enum(['cash', 'bank', 'online'])
   });
 }
 

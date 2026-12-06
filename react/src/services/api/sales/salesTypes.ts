@@ -1,7 +1,46 @@
 export type SalePaymentType = 'cash' | 'card' | 'bank';
 export type SaleStatus = 'completed' | 'draft';
 export type SaleDeliveryStatus = 'delivered' | 'pending';
+export type InvoiceDeliveryStatus = SaleDeliveryStatus | 'processing' | 'canceled';
 export type SaleMode = 'normal' | 'ordered';
+export type SalePriceApprovalStatus = 'pending' | 'approved' | 'rejected' | 'consumed' | 'expired';
+
+export interface SalePriceApproval {
+  id: number;
+  status: SalePriceApprovalStatus;
+  decision_note?: string;
+  expires_at: string;
+}
+
+export interface SalePriceReview extends SalePriceApproval {
+  created_at: string;
+  requested_by?: { id: number; name: string };
+  decided_by?: { id: number; name: string };
+  decided_at?: string;
+  remaining_loss?: number;
+  invoice_id?: number;
+  consumed_at?: string;
+  warehouse?: { id: number; name: string };
+  reason?: string;
+  fingerprint?: string;
+  can_approve?: true;
+  can_reject?: true;
+  lines: {
+    product_name: string;
+    quantity: number;
+    effective_unit_price: number;
+    cost_price?: number;
+    profit?: number;
+  }[];
+  totals?: { total_loss?: number; total_profit?: number };
+}
+export interface InvoicePaymentRow {
+  id: number;
+  date?: string;
+  payment_type?: string;
+  amount?: number | string;
+  notes?: string;
+}
 export interface SaleOption {
   id: number;
   name: string;
@@ -9,6 +48,7 @@ export interface SaleOption {
 
 export interface SaleRecord {
   id: number;
+  canEdit?: boolean;
   invoiceNumber: string;
   warehouse: string;
   warehouseId: number;
@@ -19,7 +59,7 @@ export interface SaleRecord {
   debt: number;
   paymentType?: SalePaymentType;
   status: SaleStatus;
-  deliveryStatus: SaleDeliveryStatus;
+  deliveryStatus?: InvoiceDeliveryStatus;
 }
 
 export interface SaleInput {

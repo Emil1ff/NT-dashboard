@@ -42,6 +42,7 @@ export const navigationAccessByPath = {
   '/dashboard/accounting': 'accounting',
   '/dashboard/accounting/sales': 'invoices',
   '/dashboard/accounting/sales/create': 'invoices.create',
+  '/dashboard/accounting/price-approvals': 'invoices.price_approvals',
   '/dashboard/accounting/order-sales': 'invoices.backorder',
   '/dashboard/accounting/order-sales/create': 'invoices.backorder.create',
   '/dashboard/accounting/order-sales/drafts': 'invoices.backorder.list',
@@ -79,7 +80,9 @@ export const navigationAccessByPath = {
   '/dashboard/settings/other': 'settings'
 } as const;
 
-export const navigationAccessKeys = Array.from(new Set(Object.values(navigationAccessByPath).flat()));
+export const navigationAccessKeys = Array.from(
+  new Set(Object.values(navigationAccessByPath).flat())
+);
 
 export type NavigationAccessKey = (typeof navigationAccessKeys)[number];
 
@@ -106,10 +109,35 @@ export const businessResourcePermissions = {
   }
 } as const;
 
+export const purchaseTablePermissionModules = {
+  list: 'purchases',
+  orders: 'purchase_orders',
+  receipts: 'purchase_receives',
+  returns: 'purchase_returns'
+} as const;
+export const purchaseExportFormats = ['csv', 'excel', 'pdf', 'print'] as const;
+
 export const requestedPermissionKeys = [
   ...Object.values(businessResourcePermissions).flatMap((actions) => Object.values(actions)),
+  ...Object.values(purchaseTablePermissionModules).flatMap((module) =>
+    [...purchaseExportFormats, 'reload' as const].map((action) => `${module}.${action}` as const)
+  ),
   'cash_operation_create.create',
   'cashbox_payables.fields.liability_type_filter.view',
+  'purchases.fields.purchase_number.view',
+  'purchase_orders.fields.purchase_number.view',
+  'purchase_create_edit.create',
+  'purchases.import',
+  'purchase_receive_detail.view',
+  'purchase_return_detail.view',
+  'invoice_detail.view',
+  'invoice_detail.payment.view',
+  'invoice_detail.payment.delete',
+  'invoice_create_edit.price_approval.request',
+  'invoice_create_edit.price_approval.view',
+  'invoice_create_edit.price_approval.approve',
+  'invoice_create_edit.price_approval.reject',
+  'invoice_create_edit.price_approval.report',
   'dashboard.view',
   'roles.delete',
   'role_create_edit.create',

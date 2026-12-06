@@ -146,6 +146,12 @@ export const navGroups = [
         ]
       },
       {
+        title: 'Satış qiyməti təsdiqi',
+        url: '/dashboard/accounting/price-approvals',
+        icon: 'check',
+        items: []
+      },
+      {
         title: 'Mühasibatlıq',
         url: '#',
         icon: 'accounting',

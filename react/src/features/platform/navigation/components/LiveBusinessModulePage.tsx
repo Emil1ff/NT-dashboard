@@ -24,6 +24,11 @@ import {
 } from '@services/api/pos/businessModuleApi';
 import { ExpenseCreateDialog } from './ExpenseCreateDialog';
 import { CashOperationCreator } from './CashOperationCreator';
+import {
+  canOpenFinancePayment,
+  FinancePaymentAction,
+  type FinancePaymentKind
+} from './FinancePaymentAction';
 import { useAppForm } from '@shared/lib/form';
 import {
   emptyLiveResource,
@@ -46,7 +51,14 @@ function label(key: string): string {
   return key.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-const hiddenColumnKeys = new Set(['payload', 'metadata', 'meta', 'action', 'reload']);
+const hiddenColumnKeys = new Set([
+  'payload',
+  'metadata',
+  'meta',
+  'action',
+  'reload',
+  'payment_invoice_id'
+]);
 const liabilityTypes = [
   ['customer_liabilities', 'customer_liabilities'],
   ['gift_card', 'gift_card_liability'],
@@ -71,6 +83,7 @@ interface LiveTableActions {
   remove: string;
   onEdit?: (item: PosRecord) => void;
   onRemove?: (item: PosRecord) => void;
+  payment?: { kind: FinancePaymentKind; onSaved: () => void };
 }
 
 function buildTableColumns(keys: string[], actions?: LiveTableActions) {
@@ -97,6 +110,13 @@ function buildTableColumns(keys: string[], actions?: LiveTableActions) {
       enableSorting: false,
       cell: ({ row }) => (
         <div className='flex justify-end gap-2'>
+          {actions.payment && (
+            <FinancePaymentAction
+              kind={actions.payment.kind}
+              row={row.original}
+              onSaved={actions.payment.onSaved}
+            />
+          )}
           {actions.onEdit && (
             <Button
               size='sm'
@@ -137,6 +157,7 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
   const isExpenses = route === '/dashboard/accounting/expenses';
   const canList = Boolean(source) && (!isExpenses || canNavigate('expenses'));
   const canCreateExpense = isExpenses && canNavigate('expenses.create');
+  const canCreateCash = source?.path === 'cash-operations' && can('cash_operation_create.create');
   const permissions =
     businessResourcePermissions[source?.path as keyof typeof businessResourcePermissions];
   const canCreate = Boolean(permissions && can(permissions.create));
@@ -147,12 +168,18 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
   const [secondaryItems, setSecondaryItems] = useState<PosRecord[]>([]);
   const [page, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
   const [perPage] = useQueryState('perPage', parseAsInteger.withDefault(10));
-  const [secondaryPage, setSecondaryPage] = useQueryState('secondaryPage', parseAsInteger.withDefault(1));
+  const [secondaryPage, setSecondaryPage] = useQueryState(
+    'secondaryPage',
+    parseAsInteger.withDefault(1)
+  );
   const [secondaryPerPage] = useQueryState('secondaryPerPage', parseAsInteger.withDefault(10));
   const [fromDate, setFromDate] = useQueryState('from_date', parseAsString.withDefault(''));
   const [toDate, setToDate] = useQueryState('to_date', parseAsString.withDefault(''));
   const [warehouse, setWarehouse] = useQueryState('warehouse', parseAsString.withDefault(''));
-  const [liabilityType, setLiabilityType] = useQueryState('liability_type', parseAsString.withDefault(''));
+  const [liabilityType, setLiabilityType] = useQueryState(
+    'liability_type',
+    parseAsString.withDefault('')
+  );
   const [pages, setPages] = useState(1);
   const [secondaryPages, setSecondaryPages] = useState(1);
   const [error, setError] = useState('');
@@ -168,10 +195,13 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
   const requestFromDate = source?.filters?.includes('from_date') ? fromDate : '';
   const requestToDate = source?.filters?.includes('to_date') ? toDate : '';
   const requestWarehouse = source?.filters?.includes('warehouse') ? warehouse : '';
-  const canFilterLiabilities = source?.path === 'cashbox/payables' && can('cashbox_payables.fields.liability_type_filter.view');
-  const requestLiabilityType = canFilterLiabilities && liabilityTypes.some(([type]) => type === liabilityType)
-    ? liabilityType
-    : '';
+  const canFilterLiabilities =
+    source?.path === 'cashbox/payables' &&
+    can('cashbox_payables.fields.liability_type_filter.view');
+  const requestLiabilityType =
+    canFilterLiabilities && liabilityTypes.some(([type]) => type === liabilityType)
+      ? liabilityType
+      : '';
   const requestKey = JSON.stringify({
     route,
     page,
@@ -274,7 +304,10 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
     requestKey
   ]);
 
-  const columnKeys = tableColumnKeys(requestLiabilityType ? [] : source?.columns ?? [], currentItems);
+  const columnKeys = tableColumnKeys(
+    requestLiabilityType ? [] : (source?.columns ?? []),
+    currentItems
+  );
   const secondaryColumnKeys = tableColumnKeys(
     source?.secondaryColumns ?? [],
     currentSecondaryItems
@@ -327,14 +360,27 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
     }
   }
 
+  const financeKind =
+    source?.path === 'cashbox/receivables'
+      ? 'receivable'
+      : requestLiabilityType === 'expense_liability' ||
+          requestLiabilityType === 'supplier_liability'
+        ? requestLiabilityType
+        : undefined;
+  const financeAction: LiveTableActions['payment'] =
+    financeKind && currentItems.some((item) => canOpenFinancePayment(financeKind, item))
+      ? { kind: financeKind, onSaved: () => setRefresh((value) => value + 1) }
+      : undefined;
+
   const tableColumns = buildTableColumns(
     columnKeys,
-    fields && (canUpdate || canDelete)
+    financeAction || (fields && (canUpdate || canDelete))
       ? {
           saving,
           title: t('customer.actions.title'),
           edit: t('management.action.edit'),
           remove: t('customer.actions.delete'),
+          payment: financeAction,
           onEdit: canUpdate ? openForm : undefined,
           onRemove: canDelete ? (item) => void remove(item) : undefined
         }
@@ -346,10 +392,13 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
     <PageContainer pageTitle={title} scrollMode='contained'>
       <Card className='min-h-0 flex-1'>
         <CardContent className='flex h-full flex-col gap-4 p-4'>
-          {(canList || canCreate || canCreateExpense) && (
+          {(canList || canCreate || canCreateExpense || canCreateCash) && (
             <div className='flex justify-end gap-2'>
               {canCreateExpense && (
                 <ExpenseCreateDialog onCreated={() => setRefresh((value) => value + 1)} />
+              )}
+              {canCreateCash && (
+                <CashOperationCreator onCreated={() => setRefresh((value) => value + 1)} />
               )}
               {fields && canCreate && (
                 <Button onClick={() => openForm(null)}>{t('management.action.create')}</Button>
@@ -366,9 +415,13 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
                   }}
                 >
                   <option value=''>{t('cashbox.liability.total_payables')}</option>
-                  {liabilityTypes.filter(([, key]) => metrics.some((metric) => metric.label === key)).map(([type, key]) => (
-                    <option value={type} key={type}>{t(`cashbox.liability.${key}`)}</option>
-                  ))}
+                  {liabilityTypes
+                    .filter(([, key]) => metrics.some((metric) => metric.label === key))
+                    .map(([type, key]) => (
+                      <option value={type} key={type}>
+                        {t(`cashbox.liability.${key}`)}
+                      </option>
+                    ))}
                 </select>
               )}
               {canList && (
@@ -514,9 +567,6 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
               </div>
             </form>
           ) : null}
-          {route === '/dashboard/accounting/cash-transactions' && can('cash_operation_create.create') ? (
-            <CashOperationCreator onCreated={() => setRefresh((value) => value + 1)} />
-          ) : null}
           {(canList || !source) && currentError ? (
             <p role='alert' className='text-sm text-destructive'>
               {currentError}
@@ -526,9 +576,10 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
           {canList && !loading && currentMetrics.length > 0 ? (
             <dl className='grid shrink-0 gap-3 sm:grid-cols-2 xl:grid-cols-4'>
               {currentMetrics.map((metric) => {
-                const liabilityKey = metric.label === 'total_payables'
-                  ? 'total_payables'
-                  : liabilityTypes.find(([, key]) => key === metric.label)?.[1];
+                const liabilityKey =
+                  metric.label === 'total_payables'
+                    ? 'total_payables'
+                    : liabilityTypes.find(([, key]) => key === metric.label)?.[1];
                 return (
                   <div key={metric.label} className='rounded-lg border bg-muted/25 p-3'>
                     <dt className='text-xs font-medium text-muted-foreground'>
@@ -556,7 +607,10 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
                   pageCount: pages,
                   shallow: true,
                   getRowId: (item, index) => String(item.id ?? index),
-                  initialState: { pagination: { pageIndex: 0, pageSize: 10 } }
+                  initialState: {
+                    pagination: { pageIndex: 0, pageSize: 10 },
+                    columnPinning: { start: [], end: ['actions'] }
+                  }
                 }}
               />
             </div>

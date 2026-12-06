@@ -820,6 +820,11 @@
         "handler":  "Api\\v100\\Admin\\CashOperationController@store"
     },
     {
+        "method":  "POST",
+        "path":  "/api/v100/admin/cash-operations/settlements",
+        "handler":  "Api\\v100\\Admin\\CashOperationController@settle"
+    },
+    {
         "method":  "GET",
         "path":  "/api/v100/admin/cash-operations/{cashOperation}",
         "handler":  "Api\\v100\\Admin\\CashOperationController@show"
@@ -828,6 +833,11 @@
         "method":  "GET",
         "path":  "/api/v100/admin/cash-operations/balances",
         "handler":  "Api\\v100\\Admin\\CashOperationController@balances"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cash-operations/create-options",
+        "handler":  "Api\\v100\\Admin\\CashOperationController@createOptions"
     },
     {
         "method":  "GET",
@@ -1213,6 +1223,31 @@
         "method":  "POST",
         "path":  "/api/v100/admin/invoices/make-payment/{id}",
         "handler":  "Api\\v100\\Admin\\InvoiceController@makePaymentPost"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoices/{invoice}/editor",
+        "handler":  "Api\\v100\\Admin\\InvoiceEditorController@show"
+    },
+    {
+        "method":  "PATCH",
+        "path":  "/api/v100/admin/invoices/{invoice}/editor",
+        "handler":  "Api\\v100\\Admin\\InvoiceEditorController@update"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoices/{invoice}/editor/customers",
+        "handler":  "Api\\v100\\Admin\\InvoiceEditorController@customers"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoices/{invoice}/editor/products",
+        "handler":  "Api\\v100\\Admin\\InvoiceEditorController@products"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoices/{invoice}/payment-options",
+        "handler":  "Api\\v100\\Admin\\InvoiceController@makePaymentOptions"
     },
     {
         "method":  "GET",
@@ -1778,6 +1813,51 @@
         "method":  "POST",
         "path":  "/api/v100/admin/purchases/{purchase}/confirm",
         "handler":  "Api\\v100\\Admin\\PurchaseController@confirmPurchase"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/create-options",
+        "handler":  "Api\\v100\\Admin\\PurchaseController@createOptions"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/product-options",
+        "handler":  "Api\\v100\\Admin\\PurchaseController@productOptions"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/orders",
+        "handler":  "Api\\v100\\Admin\\PurchaseController@index"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/{purchase}/editor",
+        "handler":  "Api\\v100\\Admin\\PurchaseEditorController@show"
+    },
+    {
+        "method":  "PATCH",
+        "path":  "/api/v100/admin/purchases/{purchase}/editor",
+        "handler":  "Api\\v100\\Admin\\PurchaseEditorController@update"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/{purchase}/editor/choices",
+        "handler":  "Api\\v100\\Admin\\PurchaseEditorController@choices"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/{purchase}/editor/products",
+        "handler":  "Api\\v100\\Admin\\PurchaseEditorController@products"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/{purchase}/receive-options",
+        "handler":  "Api\\v100\\Admin\\PurchaseReceiveController@receiveOptions"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/purchases/{purchase}/return-options",
+        "handler":  "Api\\v100\\Admin\\PurchaseReturnController@returnOptions"
     },
     {
         "method":  "POST",

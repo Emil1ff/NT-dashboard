@@ -1,5 +1,7 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 import { useI18n } from '@core/i18n/I18nProvider';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
@@ -20,6 +22,7 @@ interface ApiRecordDetailDialogProps {
   record: unknown;
   loading?: boolean;
   error?: string;
+  actions?: ReactNode;
 }
 
 function label(key: string): string {
@@ -122,7 +125,8 @@ export function ApiRecordDetailDialog({
   description,
   record,
   loading = false,
-  error = ''
+  error = '',
+  actions
 }: ApiRecordDetailDialogProps) {
   const { t } = useI18n();
   const entries = isRecord(record) ? Object.entries(record) : [];
@@ -168,6 +172,7 @@ export function ApiRecordDetailDialog({
           ) : null}
         </div>
         <DialogFooter className='mx-0 mb-0 border-t px-6 py-4'>
+          {!loading && !error && actions}
           <Button variant='outline' onClick={() => onOpenChange(false)}>
             {t('common.close')}
           </Button>

@@ -1,11 +1,16 @@
 'use client';
 
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { parseAsInteger, useQueryState } from 'nuqs';
 import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import { formatCurrency, type TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
 import PageContainer from '@core/layout/PageContainer';
+import { usePosBranch } from '@core/layout/PosBranchGate';
+import { useAccess } from '@core/access/AccessProvider';
+import { purchaseExportFormats, purchaseTablePermissionModules } from '@core/access/accessConfig';
 import { Icons } from '@shared/components/Icons';
 import {
   DataTableActionGroup,
@@ -16,8 +21,10 @@ import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableCol
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
+import { Input } from '@shared/components/ui/Input';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { PurchaseDetailAction } from '../../components/PurchaseDetailAction';
+import { PurchaseReceiveApprovalDialog } from '../../components/PurchaseReceiveApprovalDialog';
 import {
   createPurchase,
   getPurchaseOptions,
@@ -27,8 +34,7 @@ import type {
   PurchaseInput,
   PurchaseOptions,
   PurchasePageKind,
-  PurchaseRecord,
-  PurchaseResponse
+  PurchaseRecord
 } from '@services/api/purchase/purchaseTypes';
 import { PurchaseFormDialog } from './PurchaseFormDialog';
 import { PurchaseImportDialog } from './PurchaseImportDialog';
@@ -42,10 +48,26 @@ const pageCopy: Record<PurchasePageKind, { title: TranslationKey; fileName: stri
   returns: { title: 'purchase.returns.title', fileName: 'purchase-returns' }
 };
 
-export function PurchasesListPage({ data }: { data: PurchaseResponse }) {
-  const kind = 'list' as const;
+// page-convention: interaction-form for the server-side purchase number search.
+export function PurchasesListPage({ kind = 'list' }: { kind?: PurchasePageKind }) {
   const { t } = useI18n();
-  const [items, setItems] = useState(data.items);
+  const { can } = useAccess();
+  const { selectedBranch } = usePosBranch();
+  const [page, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
+  const [pageSize] = useQueryState('perPage', parseAsInteger.withDefault(10));
+  const [input, setInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [approvalOpen, setApprovalOpen] = useState(false);
+  const canSearch =
+    (kind === 'list' && can('purchases.fields.purchase_number.view')) ||
+    (kind === 'orders' && can('purchase_orders.fields.purchase_number.view'));
+  const canCreate = (kind === 'list' || kind === 'orders') && can('purchase_create_edit.create');
+  const canImport = (kind === 'list' || kind === 'orders') && can('purchases.import');
+  const canReview = kind === 'receipts' && can('purchase_receive_detail.view');
+  const purchases = useQuery({
+    queryKey: ['purchases', selectedBranch.id, kind, page, pageSize, canSearch ? search : ''],
+    queryFn: ({ signal }) => getPurchases(kind, page, pageSize, canSearch ? search : '', signal)
+  });
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [purchaseOptions, setPurchaseOptions] = useState<PurchaseOptions | null>(null);
@@ -71,39 +93,82 @@ export function PurchasesListPage({ data }: { data: PurchaseResponse }) {
   }
 
   async function refresh() {
-    const response = await getPurchases(kind);
-    setItems(response.items);
-    toast.success(t('purchase.refreshed'));
+    const response = await purchases.refetch();
+    if (response.isSuccess) toast.success(t('purchase.refreshed'));
   }
 
-  async function save(values: PurchaseInput) {
-    const response = await createPurchase(values);
-    setItems(response.items);
+  function reloadCurrentPage() {
+    void purchases.refetch().then((response) => {
+      if (response.isSuccess && response.data.lastPage < page) void setPage(response.data.lastPage);
+    });
+  }
+
+  async function save(values: PurchaseInput, submissionKey: string) {
+    await createPurchase(values, submissionKey);
+    reloadCurrentPage();
     setFormOpen(false);
     toast.success(t('purchase.created'));
   }
 
   return (
-    <PageContainer pageTitle={t(pageCopy[kind].title)} scrollMode='contained'>
+    <PageContainer
+      pageTitle={t(pageCopy[kind].title)}
+      scrollMode='contained'
+      pageHeaderAction={
+        <div className='flex flex-wrap items-center gap-2'>
+          {canSearch && (
+            <form
+              className='flex gap-2'
+              onSubmit={(event) => {
+                event.preventDefault();
+                setSearch(input.trim());
+                void setPage(1);
+              }}
+            >
+              <Input
+                aria-label={t('purchase.search')}
+                placeholder={t('purchase.search')}
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+              />
+              <Button type='submit' variant='outline'>
+                {t('returnFlow.search')}
+              </Button>
+            </form>
+          )}
+          {canReview && (
+            <Button variant='outline' onClick={() => setApprovalOpen(true)}>
+              {t('purchase.flow.approvals')}
+            </Button>
+          )}
+        </div>
+      }
+    >
       <div className='flex min-h-0 flex-1 flex-col'>
         <DataListTable<PurchaseRecord, Omit<PurchaseTableActionsProps, 'table'>>
           key={kind}
           ariaLabel={t(pageCopy[kind].title)}
           fillRows
+          loading={purchases.isPending}
+          error={purchases.error?.message}
+          onRetry={() => void purchases.refetch()}
           options={{
-            data: items,
-            columns: getColumns(t, kind),
-            mode: 'client',
+            data: purchases.data?.items ?? [],
+            columns: getColumns(t, kind, reloadCurrentPage),
+            mode: 'server',
+            pageCount: purchases.data?.lastPage ?? 1,
             shallow: true,
             debounceMs: 300,
             initialState: {
-              pagination: { pageIndex: 0, pageSize: 10 },
+              pagination: { pageIndex: 0, pageSize },
               columnPinning: { start: [], end: ['actions'] }
             }
           }}
           actionComponent={PurchaseTableActions}
           actionProps={{
             kind,
+            canCreate,
+            canImport,
             onCreate: openForm,
             onImport: () => setImportOpen(true),
             onRefresh: refresh
@@ -111,7 +176,7 @@ export function PurchasesListPage({ data }: { data: PurchaseResponse }) {
         />
       </div>
 
-      {kind === 'list' && formOpen ? (
+      {canCreate && formOpen ? (
         <PurchaseFormDialog
           open={formOpen}
           onOpenChange={setFormOpen}
@@ -122,13 +187,19 @@ export function PurchasesListPage({ data }: { data: PurchaseResponse }) {
           onRetryOptions={() => void loadPurchaseOptions()}
         />
       ) : null}
-      {kind === 'list' && importOpen ? (
+      {canImport && importOpen ? (
         <PurchaseImportDialog
           open={importOpen}
           onOpenChange={setImportOpen}
-          onImported={(response) => setItems(response.items)}
+          onImported={reloadCurrentPage}
         />
       ) : null}
+      {canReview && approvalOpen && (
+        <PurchaseReceiveApprovalDialog
+          onClose={() => setApprovalOpen(false)}
+          onApproved={reloadCurrentPage}
+        />
+      )}
     </PageContainer>
   );
 }
@@ -142,7 +213,8 @@ function sortableColumn(
   return {
     accessorKey,
     header: ({ column }) => <DataTableColumnHeader column={column} label={t(label)} />,
-    enableColumnFilter: options?.filter,
+    enableSorting: false,
+    enableColumnFilter: false,
     meta: {
       label: t(label),
       ...(options?.filter
@@ -155,7 +227,8 @@ function sortableColumn(
 
 function getColumns(
   t: Translate,
-  kind: PurchasePageKind
+  kind: PurchasePageKind,
+  onChanged: () => void
 ): ColumnDef<DataTableFeatures, PurchaseRecord>[] {
   const columns: ColumnDef<DataTableFeatures, PurchaseRecord>[] = [
     {
@@ -226,7 +299,9 @@ function getColumns(
     header: t('product.action.actions'),
     enableHiding: false,
     enableSorting: false,
-    cell: ({ row }) => <PurchaseRowActions item={row.original} kind={kind} />
+    cell: ({ row }) => (
+      <PurchaseDetailAction item={row.original} kind={kind} onChanged={onChanged} />
+    )
   });
 
   return columns;
@@ -275,13 +350,11 @@ function PurchaseStatusBadge({ status }: { status?: PurchaseRecord['purchaseStat
   );
 }
 
-function PurchaseRowActions({ item, kind }: { item: PurchaseRecord; kind: PurchasePageKind }) {
-  return <PurchaseDetailAction item={item} kind={kind} />;
-}
-
 interface PurchaseTableActionsProps {
   table: ReactTable<DataTableFeatures, PurchaseRecord, unknown>;
   kind: PurchasePageKind;
+  canCreate: boolean;
+  canImport: boolean;
   onCreate: () => void;
   onImport: () => void;
   onRefresh: () => void;
@@ -290,11 +363,16 @@ interface PurchaseTableActionsProps {
 function PurchaseTableActions({
   table,
   kind,
+  canCreate,
+  canImport,
   onCreate,
   onImport,
   onRefresh
 }: PurchaseTableActionsProps) {
   const { locale, t } = useI18n();
+  const { can } = useAccess();
+  const module = purchaseTablePermissionModules[kind];
+  const formats = purchaseExportFormats.filter((format) => can(`${module}.${format}`));
   const exportColumns: DataTableExportColumn<PurchaseRecord>[] = [
     { label: 'ID', getValue: (item) => item.id },
     { label: t('purchase.field.number'), getValue: (item) => item.purchaseNumber },
@@ -306,18 +384,18 @@ function PurchaseTableActions({
 
   return (
     <DataTableActionGroup>
-      {kind === 'list' ? (
-        <>
-          <Button onClick={onCreate}>
-            <Icons.add data-icon='inline-start' />
-            {t('warehouse.add')}
-          </Button>
-          <Button variant='outline' onClick={onImport}>
-            <Icons.upload data-icon='inline-start' />
-            {t('purchase.import.action')}
-          </Button>
-        </>
-      ) : null}
+      {canCreate && (
+        <Button onClick={onCreate}>
+          <Icons.add data-icon='inline-start' />
+          {t('warehouse.add')}
+        </Button>
+      )}
+      {canImport && (
+        <Button variant='outline' onClick={onImport}>
+          <Icons.upload data-icon='inline-start' />
+          {t('purchase.import.action')}
+        </Button>
+      )}
       <DataTableExportButtons<PurchaseRecord>
         table={table}
         columns={exportColumns}
@@ -327,11 +405,14 @@ function PurchaseTableActions({
         labels={{ csv: 'CSV', excel: 'Excel', pdf: 'PDF', print: t('customer.toolbar.print') }}
         popupBlockedMessage={t('customer.export.popupBlocked')}
         pdfHintMessage={t('customer.export.pdfHint')}
+        formats={formats}
       />
-      <Button variant='outline' onClick={onRefresh}>
-        <Icons.refresh data-icon='inline-start' />
-        {t('customer.toolbar.refresh')}
-      </Button>
+      {can(`${module}.reload`) && (
+        <Button variant='outline' onClick={onRefresh}>
+          <Icons.refresh data-icon='inline-start' />
+          {t('customer.toolbar.refresh')}
+        </Button>
+      )}
     </DataTableActionGroup>
   );
 }

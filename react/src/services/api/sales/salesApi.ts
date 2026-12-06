@@ -1,15 +1,25 @@
 import type {
   HeldSale,
   HeldSaleDraft,
+  InvoiceDeliveryStatus,
+  InvoicePaymentRow,
   SaleAddress,
   SaleCreateResult,
   SaleInput,
   SaleMode,
   SaleOptions,
+  SalePriceApproval,
+  SalePriceReview,
   SaleRecord,
   SalesResponse
 } from './salesTypes';
 import { posRequest } from '@services/api/pos/posClient';
+import type {
+  DocumentChoice,
+  DocumentEditorData,
+  DocumentEditorPatch,
+  DocumentProductChoice
+} from '@services/api/core/documentEditorTypes';
 import { posCollection, posPage } from '@services/api/pos/posCollection';
 import {
   id,
@@ -33,6 +43,12 @@ function salePaymentType(value: unknown): SaleRecord['paymentType'] {
   )
     return 'card';
   return undefined;
+}
+
+export function isInvoiceDeliveryStatus(value: unknown): value is InvoiceDeliveryStatus {
+  return (
+    value === 'pending' || value === 'processing' || value === 'delivered' || value === 'canceled'
+  );
 }
 
 function saleAddress(value: unknown): SaleAddress {
@@ -130,7 +146,11 @@ export async function getSaleCatalog(
 export function openCheckoutShift(storeId: number, openingAmount?: number, openingNote?: string) {
   return posRequest('api/v100/admin/cashier-shifts', {
     method: 'POST',
-    body: JSON.stringify({ store_id: storeId, opening_amount: openingAmount, opening_note: openingNote })
+    body: JSON.stringify({
+      store_id: storeId,
+      opening_amount: openingAmount,
+      opening_note: openingNote
+    })
   });
 }
 
@@ -153,6 +173,7 @@ export async function getSales(mode: SaleMode, page: number): Promise<SalesRespo
   );
   const items: SaleRecord[] = invoices.items.map((item) => ({
     id: id(item.id),
+    canEdit: item.can_edit === true,
     invoiceNumber: text(item.invoice_number),
     warehouse: relationName(item.warehouse) || text(item.warehouse_name),
     warehouseId: id(item.warehouse_id),
@@ -163,7 +184,7 @@ export async function getSales(mode: SaleMode, page: number): Promise<SalesRespo
     debt: number(item.due),
     paymentType: salePaymentType(item.payment_type),
     status: item.status === 'pending' ? 'draft' : 'completed',
-    deliveryStatus: item.delivery_status === 'delivered' ? 'delivered' : 'pending'
+    deliveryStatus: isInvoiceDeliveryStatus(item.delivery_status) ? item.delivery_status : undefined
   }));
   return {
     success: true,
@@ -183,6 +204,51 @@ export function getSaleDetail(invoiceId: number): Promise<PosRecord> {
   return posRequest<PosRecord>(`api/v100/admin/invoice-details/${invoiceId}`);
 }
 
+export function getInvoiceEditor(invoiceId: number, signal?: AbortSignal) {
+  return posRequest<DocumentEditorData>(`api/v100/admin/invoices/${invoiceId}/editor`, { signal });
+}
+
+export async function lookupInvoiceEditorCustomers(
+  invoiceId: number,
+  search: string,
+  signal?: AbortSignal
+) {
+  const result = await posRequest<{ choices: DocumentChoice[] }>(
+    `api/v100/admin/invoices/${invoiceId}/editor/customers`,
+    { query: { search }, signal }
+  );
+  return result.choices;
+}
+
+export function updateInvoiceEditor(invoiceId: number, patch: DocumentEditorPatch) {
+  return posRequest(`api/v100/admin/invoices/${invoiceId}/editor`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch)
+  });
+}
+
+export async function lookupInvoiceEditorProducts(id: number, search: string, signal: AbortSignal) {
+  const response = await posRequest<{ products: DocumentProductChoice[] }>(
+    `api/v100/admin/invoices/${id}/editor/products`,
+    { query: { search }, signal }
+  );
+  return response.products;
+}
+
+export function getInvoicePayments(invoiceId: number, signal?: AbortSignal) {
+  return posRequest<InvoicePaymentRow[]>(`api/v100/admin/invoices/payments/${invoiceId}`, {
+    signal
+  });
+}
+
+export function deleteInvoicePayment(paymentId: number) {
+  return posRequest(`api/v100/admin/invoices/payments/${paymentId}/delete`, { method: 'DELETE' });
+}
+
+export function changeSaleDelivery(invoiceId: number, status: InvoiceDeliveryStatus) {
+  return posRequest(`api/v100/admin/invoices/delivered/${invoiceId}/${status}`, { method: 'POST' });
+}
+
 function supplierLine(item: SaleInput['items'][number]) {
   return {
     order_from_supplier: item.orderFromSupplier || undefined,
@@ -191,53 +257,130 @@ function supplierLine(item: SaleInput['items'][number]) {
   };
 }
 
-export async function createSale(
+type SaleSubmissionOptions = { sendPrice: boolean; sendLineDiscount: boolean };
+
+function saleSubmissionBody(values: SaleInput, options: SaleSubmissionOptions) {
+  const ordered = values.mode === 'ordered';
+  return {
+    pos_cart_id: values.reservation?.id,
+    pos_cart_version: values.reservation?.version,
+    normal_sale: !ordered,
+    date: values.date,
+    due_date: values.dueDate,
+    store_id: values.storeId,
+    warehouse_id: values.warehouseId,
+    customer_id: values.customerId,
+    walkin_customer: values.walkIn
+      ? { full_name: values.walkIn.name, phone: values.walkIn.phone }
+      : undefined,
+    payment_type: values.paymentType === 'card' ? 'online' : values.paymentType,
+    total_paid: values.paid,
+    received_amount: values.received,
+    credit_sale: values.creditSale || undefined,
+    discount: values.discountPercent,
+    discount_type: values.discountPercent ? 'percent' : undefined,
+    notes: values.notes || undefined,
+    billing: values.billing ? addressBody(values.billing) : undefined,
+    shipping: values.shipping ? addressBody(values.shipping) : undefined,
+    is_delivered: values.deliveryStatus ? values.deliveryStatus === 'delivered' : undefined,
+    backorder_fulfillment_type:
+      ordered && values.items.some((item) => item.supplierId) ? 'purchase_order' : undefined,
+    items: values.items.map((item) => ({
+      product_stock_id: item.productStockId,
+      product_info_id: item.productInfoId,
+      product_id: item.productId,
+      name: item.productName,
+      quantity: item.quantity,
+      price: options.sendPrice ? item.unitPrice : undefined,
+      ...(options.sendLineDiscount && item.discountPercent > 0
+        ? { discount: item.discountPercent, discount_type: 'percent' }
+        : {}),
+      ...(ordered ? supplierLine(item) : {})
+    }))
+  };
+}
+
+export async function requestSalePriceApproval(
   values: SaleInput,
   submissionKey: string,
-  options: { sendPrice: boolean; sendLineDiscount: boolean }
-): Promise<SaleCreateResult> {
-  const ordered = values.mode === 'ordered';
-  const response = await posRequest<unknown>(
-    ordered ? 'api/v100/admin/invoices/backorder' : 'api/v100/admin/invoices/checkout',
+  options: SaleSubmissionOptions,
+  reason: string
+) {
+  const response = await posRequest<{ approval: SalePriceApproval }>(
+    'api/v100/admin/invoices/price-approval/request',
     {
       method: 'POST',
       body: JSON.stringify({
+        ...saleSubmissionBody(values, options),
         submission_key: submissionKey,
-        pos_cart_id: values.reservation?.id,
-        pos_cart_version: values.reservation?.version,
-        normal_sale: !ordered,
-        date: values.date,
-        due_date: values.dueDate,
-        store_id: values.storeId,
-        warehouse_id: values.warehouseId,
-        customer_id: values.customerId,
-        walkin_customer: values.walkIn
-          ? { full_name: values.walkIn.name, phone: values.walkIn.phone }
-          : undefined,
-        payment_type: values.paymentType === 'card' ? 'online' : values.paymentType,
-        total_paid: values.paid,
-        received_amount: values.received,
-        credit_sale: values.creditSale || undefined,
-        discount: values.discountPercent,
-        discount_type: values.discountPercent ? 'percent' : undefined,
-        notes: values.notes || undefined,
-        billing: values.billing ? addressBody(values.billing) : undefined,
-        shipping: values.shipping ? addressBody(values.shipping) : undefined,
-        is_delivered: values.deliveryStatus ? values.deliveryStatus === 'delivered' : undefined,
-        backorder_fulfillment_type:
-          ordered && values.items.some((item) => item.supplierId) ? 'purchase_order' : undefined,
-        items: values.items.map((item) => ({
-          product_stock_id: item.productStockId,
-          product_info_id: item.productInfoId,
-          product_id: item.productId,
-          name: item.productName,
-          quantity: item.quantity,
-          price: options.sendPrice ? item.unitPrice : undefined,
-          ...(options.sendLineDiscount && item.discountPercent > 0
-            ? { discount: item.discountPercent, discount_type: 'percent' }
-            : {}),
-          ...(ordered ? supplierLine(item) : {})
-        }))
+        price_approval_reason: reason
+      })
+    }
+  );
+  return response.approval;
+}
+
+export async function getSalePriceApproval(id: number, signal?: AbortSignal) {
+  const response = await posRequest<{ approval: SalePriceApproval }>(
+    'api/v100/admin/sale-price-approvals/' + id,
+    { signal }
+  );
+  return response.approval;
+}
+
+export function getSalePriceReviews(
+  page: number,
+  signal?: AbortSignal,
+  status?: string,
+  report = false,
+  fromDate?: string,
+  toDate?: string,
+  perPage = 20
+) {
+  return posRequest<{ data: SalePriceReview[]; last_page: number }>(
+    'api/v100/admin/sale-price-approvals',
+    {
+      query: {
+        page,
+        per_page: perPage,
+        status: status || undefined,
+        report: report ? 1 : undefined,
+        from_date: fromDate || undefined,
+        to_date: toDate || undefined
+      },
+      signal
+    }
+  );
+}
+
+export function decideSalePriceApproval(
+  id: number,
+  action: 'approve' | 'reject',
+  fingerprint: string,
+  note: string
+) {
+  return posRequest('api/v100/admin/sale-price-approvals/' + id + '/' + action, {
+    method: 'POST',
+    body: JSON.stringify({ fingerprint, note: note || undefined })
+  });
+}
+
+export async function createSale(
+  values: SaleInput,
+  submissionKey: string,
+  options: SaleSubmissionOptions,
+  approvalId?: number
+): Promise<SaleCreateResult> {
+  const response = await posRequest<unknown>(
+    values.mode === 'ordered'
+      ? 'api/v100/admin/invoices/backorder'
+      : 'api/v100/admin/invoices/checkout',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        ...saleSubmissionBody(values, options),
+        submission_key: submissionKey,
+        price_approval_id: approvalId
       })
     }
   );
@@ -275,7 +418,9 @@ function heldSale(value: unknown, includeDraft = false): HeldSale {
     discountPercent: text(item.discount_type) === 'percent' ? number(item.discount) : 0,
     stock:
       availableStock.get(id(item.product_stock_id ?? item.id)) ??
-      ((item.stock ?? item.stock_quantity) == null ? null : number(item.stock ?? item.stock_quantity)),
+      ((item.stock ?? item.stock_quantity) == null
+        ? null
+        : number(item.stock ?? item.stock_quantity)),
     orderFromSupplier: flag(item.order_from_supplier),
     supplierId: id(item.purchase_supplier_id) || undefined,
     expectedDate: text(item.purchase_expected_delivery_date)

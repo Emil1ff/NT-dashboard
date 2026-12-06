@@ -49,10 +49,12 @@ import {
   getHeldSales,
   getSaleCatalog,
   getSaleCustomers,
+  requestSalePriceApproval,
   holdSale,
   openCheckoutShift,
   restoreHeldSale
 } from '@services/api/sales/salesApi';
+import { PosApiError } from '@services/api/pos/posClient';
 import type {
   HeldSale,
   HeldSaleDraft,
@@ -67,6 +69,7 @@ import type {
 
 import { CheckoutSearchInput, TouchKeypad } from './CheckoutTouchKeys';
 import { CloseCashierShiftDialog } from './CloseCashierShiftDialog';
+import { CheckoutPriceApproval } from './CheckoutPriceApproval';
 import { readCheckoutDraft, saveCheckoutDraft } from '../checkoutDraftStorage';
 
 type SaleProduct = SaleOptions['products'][number];
@@ -78,7 +81,11 @@ function localDate(offset = 0) {
   return date.toLocaleDateString('sv-SE');
 }
 
-function requiredQuantity(item: { orderFromSupplier?: boolean; quantity: number; stock: number | null }) {
+function requiredQuantity(item: {
+  orderFromSupplier?: boolean;
+  quantity: number;
+  stock: number | null;
+}) {
   if (item.orderFromSupplier) return item.quantity;
   return item.stock === null ? 0 : Math.max(0, item.quantity - item.stock);
 }
@@ -112,6 +119,9 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const customerRequest = useRef(false);
   const submitting = useRef(false);
   const submission = useRef<{ payload: string; key: string } | null>(null);
+  const approvalSubmission = useRef<{ payload: string; key: string } | null>(null);
+  const [needsPriceApproval, setNeedsPriceApproval] = useState(false);
+  const [priceApproval, setPriceApproval] = useState<{ id: number; payload: string } | null>(null);
   const reservation = useRef<{ cart: HeldSale; items: string } | null>(null);
   const [activeHold, setActiveHold] = useState<HeldSale | null>(null);
 
@@ -278,7 +288,9 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     try {
       await openCheckoutShift(
         storeId,
-        canSetOpeningAmount && !shiftOpening.locked && openingAmount ? Number(openingAmount.replace(',', '.')) : undefined,
+        canSetOpeningAmount && !shiftOpening.locked && openingAmount
+          ? Number(openingAmount.replace(',', '.'))
+          : undefined,
         canSetOpeningNote ? openingNote : undefined
       );
       setShiftOpen(true);
@@ -399,20 +411,36 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   );
 
   function addProduct(product: SaleProduct) {
-    if (!canManageItems || holding || submitting.current || shiftBlocked || (!ordered && !product.inStock)) return;
+    if (
+      !canManageItems ||
+      holding ||
+      submitting.current ||
+      shiftBlocked ||
+      (!ordered && !product.inStock)
+    )
+      return;
     const line = cart.find((item) => item.productStockId === product.id);
-    if (line && (!canEditQuantity || (!ordered && line.stock !== null && line.quantity >= line.stock))) return;
+    if (
+      line &&
+      (!canEditQuantity || (!ordered && line.stock !== null && line.quantity >= line.stock))
+    )
+      return;
     setCart((current) => {
       const existing = current.find((item) => item.productStockId === product.id);
       if (existing) {
-        if (!canEditQuantity || (!ordered && existing.stock !== null && existing.quantity >= existing.stock)) return current;
+        if (
+          !canEditQuantity ||
+          (!ordered && existing.stock !== null && existing.quantity >= existing.stock)
+        )
+          return current;
         return current.map((item) =>
           item.productStockId === product.id
             ? {
                 ...item,
-                quantity: ordered || item.stock === null
-                  ? item.quantity + 1
-                  : Math.min(item.stock, item.quantity + 1)
+                quantity:
+                  ordered || item.stock === null
+                    ? item.quantity + 1
+                    : Math.min(item.stock, item.quantity + 1)
               }
             : item
         );
@@ -464,6 +492,9 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   }
 
   function resetSale() {
+    setNeedsPriceApproval(false);
+    setPriceApproval(null);
+    approvalSubmission.current = null;
     saveCheckoutDraft(draftKey, null);
     submission.current = null;
     reservation.current = null;
@@ -632,7 +663,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     if (!customers) void loadCustomers();
   }
 
-  async function completeSale() {
+  async function completeSale(approvalReason?: string) {
     if (submitting.current) return;
     if (!canManageItems || shiftBlocked) return;
     if (ordered && !customerId) {
@@ -695,31 +726,74 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
         payload.reservation = { id: active.cart.id, version: active.cart.version };
       }
       const serialized = JSON.stringify(payload);
-      if (submission.current?.payload !== serialized) {
-        submission.current = { payload: serialized, key: crypto.randomUUID() };
-      }
-      persistCurrentDraft();
-      const result = await createSale(payload, submission.current.key, {
+      const submissionOptions = {
         sendPrice: canEditPrice,
         sendLineDiscount: canApplyLineDiscount
-      });
+      };
+      persistCurrentDraft();
+      if (approvalReason && !ordered && needsPriceApproval) {
+        const keyInput = JSON.stringify([serialized, approvalReason]);
+        if (approvalSubmission.current?.payload !== keyInput) {
+          approvalSubmission.current = { payload: keyInput, key: crypto.randomUUID() };
+        }
+        const approval = await requestSalePriceApproval(
+          payload,
+          approvalSubmission.current.key,
+          submissionOptions,
+          approvalReason
+        );
+        approvalSubmission.current = null;
+        setPriceApproval({ id: approval.id, payload: serialized });
+        setNeedsPriceApproval(false);
+        toast.success(t('sales.approval.requested'));
+        return;
+      }
+      const approvalId = priceApproval?.payload === serialized ? priceApproval.id : undefined;
+      const keyInput = JSON.stringify([serialized, approvalId ?? null]);
+      if (submission.current?.payload !== keyInput) {
+        submission.current = { payload: keyInput, key: crypto.randomUUID() };
+      }
+      const result = await createSale(
+        payload,
+        submission.current.key,
+        submissionOptions,
+        approvalId
+      );
       const soldQuantities = new Map(
         cart.map((item) => [item.productStockId, item.quantity - requiredQuantity(item)])
       );
-      setCatalog((current) => current.map((product) => {
-        const stock = result.stockAvailability.get(product.id) ??
-          (active || product.stock === null
-            ? product.stock
-            : Math.max(0, product.stock - (soldQuantities.get(product.id) ?? 0)));
-        return { ...product, stock, inStock: stock === null ? product.inStock : stock > 0 };
-      }).filter((product) => ordered || product.inStock));
+      setCatalog((current) =>
+        current
+          .map((product) => {
+            const stock =
+              result.stockAvailability.get(product.id) ??
+              (active || product.stock === null
+                ? product.stock
+                : Math.max(0, product.stock - (soldQuantities.get(product.id) ?? 0)));
+            return { ...product, stock, inStock: stock === null ? product.inStock : stock > 0 };
+          })
+          .filter((product) => ordered || product.inStock)
+      );
       resetSale();
       setPaymentOpen(false);
-      if ((active || cart.some((item) => item.stock === null)) && result.stockAvailability.size < cart.length) {
+      if (
+        (active || cart.some((item) => item.stock === null)) &&
+        result.stockAvailability.size < cart.length
+      ) {
         setCatalogRevision((current) => current + 1);
       }
       toast.success(t(ordered ? 'sales.checkout.orderCreated' : 'sales.created'));
     } catch (error) {
+      if (error instanceof PosApiError && !ordered) {
+        if (error.canRequestPriceApproval) {
+          setNeedsPriceApproval(true);
+        } else if (error.invalidPriceApproval && priceApproval && !approvalReason) {
+          setNeedsPriceApproval(can('invoice_create_edit.price_approval.request'));
+        }
+        if (error.invalidPriceApproval || priceApproval?.payload !== JSON.stringify(payload)) {
+          setPriceApproval(null);
+        }
+      }
       toast.error(error instanceof Error ? error.message : t('common.error'));
     } finally {
       submitting.current = false;
@@ -870,8 +944,13 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
                   {t(ordered ? 'sales.checkout.orderTitle' : 'sales.checkout.receiptTitle')}
                 </CardTitle>
                 {closeableShiftId ? (
-                  <Button variant='outline' disabled={cart.length > 0 || saving || holding || loading}
-                    onClick={() => setClosingShiftId(closeableShiftId)}>{t('cashierShift.close')}</Button>
+                  <Button
+                    variant='outline'
+                    disabled={cart.length > 0 || saving || holding || loading}
+                    onClick={() => setClosingShiftId(closeableShiftId)}
+                  >
+                    {t('cashierShift.close')}
+                  </Button>
                 ) : null}
                 {canHoldSales ? (
                   <Button
@@ -1077,25 +1156,32 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
         </div>
       </div>
 
-      {closingShiftId !== undefined && <CloseCashierShiftDialog id={closingShiftId}
-        canWriteNote={can('cashier_shifts.fields.closing_note.update')}
-        onClose={() => setClosingShiftId(undefined)}
-        onSaved={() => {
-          setClosingShiftId(undefined);
-          setCloseableShiftId(undefined);
-          setShiftOpen(false);
-          setCatalogRevision((revision) => revision + 1);
-          toast.success(t('cashierShift.saved'));
-        }} />}
+      {closingShiftId !== undefined && (
+        <CloseCashierShiftDialog
+          id={closingShiftId}
+          canWriteNote={can('cashier_shifts.fields.closing_note.update')}
+          onClose={() => setClosingShiftId(undefined)}
+          onSaved={() => {
+            setClosingShiftId(undefined);
+            setCloseableShiftId(undefined);
+            setShiftOpen(false);
+            setCatalogRevision((revision) => revision + 1);
+            toast.success(t('cashierShift.saved'));
+          }}
+        />
+      )}
       <Dialog open={shiftDialog} onOpenChange={(open) => !openingShift && setShiftDialog(open)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('sales.checkout.openShift')}</DialogTitle>
             <DialogDescription>{t('sales.checkout.shiftRequired')}</DialogDescription>
           </DialogHeader>
-          {shiftOpening.locked && <p className='text-sm text-muted-foreground'>
-            {t('cashierShift.fixedOpening')} {shiftOpening.amount ? formatCurrency(locale, Number(shiftOpening.amount)) : ''}
-          </p>}
+          {shiftOpening.locked && (
+            <p className='text-sm text-muted-foreground'>
+              {t('cashierShift.fixedOpening')}{' '}
+              {shiftOpening.amount ? formatCurrency(locale, Number(shiftOpening.amount)) : ''}
+            </p>
+          )}
           {canSetOpeningAmount && !shiftOpening.locked ? (
             <div className='space-y-3'>
               <LabeledInput
@@ -1112,12 +1198,23 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
               />
             </div>
           ) : null}
-          {canSetOpeningNote && <LabeledInput label={t('cashierShift.note')} value={openingNote}
-            onChange={(value) => setOpeningNote(value.slice(0, 1000))} disabled={openingShift} />}
+          {canSetOpeningNote && (
+            <LabeledInput
+              label={t('cashierShift.note')}
+              value={openingNote}
+              onChange={(value) => setOpeningNote(value.slice(0, 1000))}
+              disabled={openingShift}
+            />
+          )}
           <DialogFooter>
             <Button
               className='h-11'
-              disabled={openingShift || (!shiftOpening.locked && openingAmount !== '' && !(Number(openingAmount.replace(',', '.')) >= 0))}
+              disabled={
+                openingShift ||
+                (!shiftOpening.locked &&
+                  openingAmount !== '' &&
+                  !(Number(openingAmount.replace(',', '.')) >= 0))
+              }
               onClick={() => void startShift()}
             >
               {openingShift ? <Spinner /> : null}
@@ -1216,6 +1313,16 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
         onPaidChange={setPaid}
         onCreditSaleChange={setCreditSale}
         onDueDateChange={setDueDate}
+        approvalPanel={
+          (needsPriceApproval || priceApproval) && !ordered ? (
+            <CheckoutPriceApproval
+              approvalId={priceApproval?.id}
+              canRequest={needsPriceApproval}
+              saving={saving}
+              onRequest={(reason) => completeSale(reason)}
+            />
+          ) : null
+        }
         onComplete={() => void completeSale()}
       />
     </PageContainer>
@@ -1925,7 +2032,8 @@ function PaymentDialog({
   onPaidChange,
   onCreditSaleChange,
   onDueDateChange,
-  onComplete
+  onComplete,
+  approvalPanel
 }: {
   open: boolean;
   ordered: boolean;
@@ -1959,6 +2067,7 @@ function PaymentDialog({
   onCreditSaleChange: (value: boolean) => void;
   onDueDateChange: (value: string) => void;
   onComplete: () => void;
+  approvalPanel?: React.ReactNode;
 }) {
   const { locale, t } = useI18n();
   const [customerSearch, setCustomerSearch] = useState('');
@@ -2146,6 +2255,7 @@ function PaymentDialog({
                 onChange={onDueDateChange}
               />
             ) : null}
+            {approvalPanel}
           </div>
         </ScrollArea>
         <DialogFooter className='m-0 rounded-none px-6 py-4'>

@@ -74,12 +74,16 @@ interface PosEnvelope<T> {
   message?: string;
   data?: T;
   errors?: Record<string, string[]>;
+  price_approval_required?: boolean;
+  can_request_price_approval?: boolean;
 }
 
 export class PosApiError extends Error {
   constructor(
     message: string,
-    public readonly statusCode: number
+    public readonly statusCode: number,
+    public readonly canRequestPriceApproval = false,
+    public readonly invalidPriceApproval = false
   ) {
     super(message);
     this.name = 'PosApiError';
@@ -130,7 +134,9 @@ export async function posRequest<T>(
       const firstError = validation && Object.values(validation)[0]?.[0];
       throw new PosApiError(
         firstError ?? envelope.message ?? `POS API error ${response.status}`,
-        response.status
+        response.status,
+        envelope.price_approval_required === true && envelope.can_request_price_approval === true,
+        Boolean(validation?.price_approval?.length)
       );
     }
     return (preserveEnvelope ? envelope : (envelope.data ?? envelope)) as T;
