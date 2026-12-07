@@ -35,7 +35,7 @@ export function LoginForm({ copyrightYear }: { copyrightYear: number }) {
       if (isPending) return;
       try {
         await dispatch(login(value)).unwrap();
-        router.replace('/dashboard/overview');
+        router.replace('/dashboard');
         router.refresh();
       } catch {
         // The auth slice owns the error shown below.

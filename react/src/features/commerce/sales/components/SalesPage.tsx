@@ -115,7 +115,7 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
               {t('sales.approval.title')}
             </Button>
           )}
-          {ordered && canList ? (
+          {ordered && canNavigate('invoices.backorder.create') ? (
             <Button
               variant='outline'
               onClick={() => navigate('/dashboard/accounting/order-sales/drafts')}

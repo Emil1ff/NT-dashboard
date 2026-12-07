@@ -12,6 +12,6 @@ export default function LoginPage() {
   useEffect(() => {
     document.title = t('auth.title');
   }, [t]);
-  if (user) return <Navigate to='/dashboard/overview' replace />;
+  if (user) return <Navigate to='/dashboard' replace />;
   return <LoginForm copyrightYear={getCopyrightYear()} />;
 }

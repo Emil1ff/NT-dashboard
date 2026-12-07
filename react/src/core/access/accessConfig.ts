@@ -12,6 +12,8 @@ export const navigationAccessByPath = {
   '/dashboard/warehouse/warehouses': 'warehouses',
   '/dashboard/warehouse/transfers': 'warehouse_transfers',
   '/dashboard/product': 'products',
+  '/dashboard/product/new': 'products.create',
+  '/dashboard/product/:productId': 'products.detail',
   '/dashboard/product/defective-products': 'products.unusable',
   '/dashboard/product/low-stock-products': 'products.low_stock',
   '/dashboard/product/categories': 'product_categories',
@@ -23,6 +25,7 @@ export const navigationAccessByPath = {
   '/dashboard/catalog/attributes': 'attributes',
   '/dashboard/sales-returns': 'sale_return',
   '/dashboard/sales-returns/list': ['sale_return.view', 'sale_return.create'],
+  '/dashboard/sales-returns/create': 'sale_return.create',
   '/dashboard/sales-returns/requests': 'sale_return.approve',
   '/dashboard/purchases': 'purchases',
   '/dashboard/purchases/list': 'purchases.list',
@@ -38,23 +41,24 @@ export const navigationAccessByPath = {
   '/dashboard/production/batches': 'production.batches',
   '/dashboard/production/stock-receipts': 'production.stock_receipts',
   '/dashboard/production/devices': 'production.devices',
-  '/dashboard/production/trace-packages': 'production.trace',
+  '/dashboard/production/trace-packages': 'production.packages',
   '/dashboard/accounting': 'accounting',
-  '/dashboard/accounting/sales': 'invoices',
+  '/dashboard/accounting/sales': 'invoices.list',
   '/dashboard/accounting/sales/create': 'invoices.create',
   '/dashboard/accounting/price-approvals': 'invoices.price_approvals',
   '/dashboard/accounting/order-sales': 'invoices.backorder',
   '/dashboard/accounting/order-sales/create': 'invoices.backorder.create',
-  '/dashboard/accounting/order-sales/drafts': 'invoices.backorder.list',
+  '/dashboard/accounting/order-sales/drafts': 'invoices.backorder.create',
   '/dashboard/accounting/all-sales': 'cashbox.all_sales',
   '/dashboard/accounting/receivables': 'cashbox.receivables',
   '/dashboard/accounting/payables': 'cashbox.payables',
-  '/dashboard/accounting/cash-transactions': 'cash_operations',
+  '/dashboard/accounting/cash-transactions': 'cash_operations.list',
   '/dashboard/accounting/cash-report': 'cashbox.report',
   '/dashboard/accounting/cashier-shifts': 'cashier_shifts',
   '/dashboard/accounting/cashier-shifts/settings': 'cashier_shifts.settings',
   '/dashboard/accounting/expense-categories': 'expense_categories',
   '/dashboard/accounting/expenses': ['expenses', 'expenses.create'],
+  '/dashboard/accounting/add-expense': 'expenses.create',
   '/dashboard/reports': 'reports',
   '/dashboard/reports/expenses': 'reports.expenses',
   '/dashboard/reports/sales': 'reports.sales',
@@ -66,18 +70,30 @@ export const navigationAccessByPath = {
   '/dashboard/reports/warehouse-sale-price': 'reports.warehouse_price',
   '/dashboard/reports/profit-loss': 'reports.loss_profit',
   '/dashboard/reports/pos-production': 'reports.combined',
-  '/dashboard/reports/production-summary': 'reports.production',
-  '/dashboard/reports/production-stock': 'reports.production',
-  '/dashboard/reports/production-cost': 'reports.production',
-  '/dashboard/reports/production-devices': 'reports.production',
-  '/dashboard/reports/production-defective-loss': 'reports.production',
+  '/dashboard/reports/production-summary': 'reports.production.summary',
+  '/dashboard/reports/production-stock': 'reports.production.stock',
+  '/dashboard/reports/production-cost': 'reports.production.cost',
+  '/dashboard/reports/production-devices': 'reports.production.devices',
+  '/dashboard/reports/production-defective-loss': 'reports.production.defective_loss',
   '/dashboard/settings': 'settings_group',
   '/dashboard/settings/general': 'settings',
   '/dashboard/settings/production-integration-logs': 'settings.production_logs',
   '/dashboard/settings/countries': 'countries',
   '/dashboard/settings/economic-zones': 'states',
   '/dashboard/settings/cities': 'cities',
-  '/dashboard/settings/other': 'settings'
+  '/dashboard/settings/other': 'settings',
+  '/dashboard/settings/print-templates': 'settings.print_templates',
+  '/dashboard/notifications': 'notifications',
+  '/dashboard/ai-chat': 'system.tools',
+  '/dashboard/chat': 'system.tools',
+  '/dashboard/elements/icons': 'system.tools',
+  '/dashboard/forms': 'system.tools',
+  '/dashboard/forms/advanced': 'system.tools',
+  '/dashboard/forms/basic': 'system.tools',
+  '/dashboard/forms/multi-step': 'system.tools',
+  '/dashboard/forms/sheet-form': 'system.tools',
+  '/dashboard/kanban': 'system.tools',
+  '/dashboard/react-query': 'system.tools'
 } as const;
 
 export const navigationAccessKeys = Array.from(
@@ -118,6 +134,9 @@ export const purchaseTablePermissionModules = {
 export const purchaseExportFormats = ['csv', 'excel', 'pdf', 'print'] as const;
 
 export const requestedPermissionKeys = [
+  'settings.print_templates.update',
+  'settings.print_templates.preview',
+  'settings.print_templates.reset',
   ...Object.values(businessResourcePermissions).flatMap((actions) => Object.values(actions)),
   ...Object.values(purchaseTablePermissionModules).flatMap((module) =>
     [...purchaseExportFormats, 'reload' as const].map((action) => `${module}.${action}` as const)
@@ -327,6 +346,8 @@ export function navigationKeysForPath(pathname: string): readonly NavigationAcce
   const exact = navigationAccessByPath[normalized as keyof typeof navigationAccessByPath];
   if (exact) return typeof exact === 'string' ? [exact] : exact;
 
-  if (/^\/dashboard\/product\/\d+$/.test(normalized)) return ['products'];
+  if (/^\/dashboard\/product\/[^/]+$/.test(normalized)) {
+    return [navigationAccessByPath['/dashboard/product/:productId']];
+  }
   return [];
 }

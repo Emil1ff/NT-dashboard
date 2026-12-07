@@ -17,6 +17,7 @@ import {
   useParams
 } from 'react-router-dom';
 import { AppProviders } from '@core/providers/AppProviders';
+import { DashboardHomeRedirect, RedirectToAccessibleSection } from '@core/access/AccessRouteGuard';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE } from '@core/i18n/i18n';
 import { useAppSelector } from '@core/store/hooks';
@@ -194,11 +195,15 @@ function AppRoutes() {
       <Route path='/login' element={<LoginPage />} />
       <Route path='/dashboard' element={<RequireAuthentication />}>
         <Route element={<DashboardLayout />}>
-          <Route index element={<Navigate to='/dashboard/overview' replace />} />
+          <Route index element={<DashboardHomeRedirect />} />
           {Object.entries(redirects)
             .filter(([path]) => path)
             .map(([path, target]) => (
-              <Route key={path} path={path} element={<Navigate to={target} replace />} />
+              <Route
+                key={path}
+                path={path}
+                element={<RedirectToAccessibleSection fallback={target} />}
+              />
             ))}
           {dashboardPages.map(({ path, load }) => (
             <Route key={path} path={path} element={<RoutedPage key={path} load={load} />} />

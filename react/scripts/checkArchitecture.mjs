@@ -78,6 +78,15 @@ function dependencyUsesApi(path, visited = new Set()) {
 }
 
 const routeFiles = new Map(routeEntries.map((path) => [applicationRoute(path), path]));
+const accessPath = join(sourceRoot, 'core', 'access', 'accessConfig.ts');
+const accessSource = readFileSync(accessPath, 'utf8');
+const guardedRoutes = new Set([...accessSource.matchAll(/^\s*'(\/dashboard\/[^']+)':/gm)].map((match) => match[1]));
+for (const [route, path] of routeFiles) {
+  if (route.startsWith('/dashboard/') && !guardedRoutes.has(route.replace(/\[([^\]]+)\]/g, ':$1'))) {
+    fail(path, `dashboard route has no access key: ${route}`);
+  }
+}
+
 const navPath = join(sourceRoot, 'core', 'config', 'navConfig.ts');
 const navSource = readFileSync(navPath, 'utf8');
 const navRoutes = [

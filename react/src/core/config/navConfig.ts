@@ -234,6 +234,7 @@ export const navGroups = [
         icon: 'settings',
         items: [
           { title: 'Tənzimləmələr', url: '/dashboard/settings/general' },
+          { title: 'Çap şablonları', url: '/dashboard/settings/print-templates' },
           {
             title: 'Production integration logs',
             url: '/dashboard/settings/production-integration-logs'

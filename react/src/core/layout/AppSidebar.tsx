@@ -74,7 +74,7 @@ export default function AppSidebar() {
             <SidebarMenuItem>
               <SidebarMenuButton
                 size='lg'
-                render={<Link href='/dashboard/overview' aria-label='MIB POS' />}
+                render={<Link href='/dashboard' aria-label='MIB POS' />}
                 className='h-14! justify-center bg-transparent! p-1.5! hover:bg-transparent! hover:text-inherit! active:bg-transparent! data-active:bg-transparent! group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0!'
               >
                 <BrandLogo className='h-10 w-auto max-w-none group-data-[collapsible=icon]:hidden' />

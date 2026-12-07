@@ -1,4 +1,6 @@
 /** Transport shared by the dashboard's POS API adapters. */
+import { DEFAULT_LOCALE, isLocale, translate } from '@core/i18n/i18n';
+
 const baseUrl =
   (import.meta.env.VITE_POS_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 const apiKey = (import.meta.env.VITE_POS_API_KEY as string | undefined) ?? '';
@@ -72,10 +74,26 @@ interface PosEnvelope<T> {
   status?: boolean;
   success?: boolean;
   message?: string;
+  error?: string;
   data?: T;
   errors?: Record<string, string[]>;
   price_approval_required?: boolean;
   can_request_price_approval?: boolean;
+}
+
+function requestLocale() {
+  const language = typeof document === 'undefined' ? undefined : document.documentElement.lang;
+  return isLocale(language) ? language : DEFAULT_LOCALE;
+}
+
+function responseMessage(status: number, message?: string) {
+  if (
+    status === 403 &&
+    (!message || /^(forbidden|this action is unauthorized)\.?$/i.test(message.trim()))
+  ) {
+    return translate(requestLocale(), 'common.actionDenied');
+  }
+  return message || `POS API error ${status}`;
 }
 
 export class PosApiError extends Error {
@@ -104,6 +122,7 @@ export async function posRequest<T>(
   }
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
+  if (!headers.has('Accept-Language')) headers.set('Accept-Language', requestLocale());
   headers.set('Api-Key', apiKey);
   const token = readSessionValue(tokenKey);
   const branch = getPosBranch();
@@ -125,7 +144,7 @@ export async function posRequest<T>(
       throw new PosApiError(
         response.ok
           ? 'POS API returned an invalid JSON response'
-          : `POS API error ${response.status}`,
+          : responseMessage(response.status),
         response.status
       );
     }
@@ -133,7 +152,7 @@ export async function posRequest<T>(
       const validation = envelope.errors ?? recordErrors(envelope.data) ?? undefined;
       const firstError = validation && Object.values(validation)[0]?.[0];
       throw new PosApiError(
-        firstError ?? envelope.message ?? `POS API error ${response.status}`,
+        responseMessage(response.status, firstError ?? envelope.message ?? envelope.error),
         response.status,
         envelope.price_approval_required === true && envelope.can_request_price_approval === true,
         Boolean(validation?.price_approval?.length)
@@ -184,6 +203,7 @@ export async function posRawRequest(
   }
   const headers = new Headers(options.headers);
   if (!headers.has('Accept')) headers.set('Accept', '*/*');
+  if (!headers.has('Accept-Language')) headers.set('Accept-Language', requestLocale());
   headers.set('Api-Key', apiKey);
   const token = readSessionValue(tokenKey);
   const branch = getPosBranch();
@@ -198,14 +218,14 @@ export async function posRawRequest(
   const response = await fetch(url, { ...requestOptions, headers });
   if (!response.ok) {
     const responseBody = await response.text();
-    let message = `POS API error ${response.status}`;
+    let message: string | undefined;
     try {
       const envelope = JSON.parse(responseBody) as PosEnvelope<unknown>;
-      message = envelope.message ?? message;
+      message = envelope.message ?? envelope.error;
     } catch {
       // Keep the status-based fallback for non-JSON responses.
     }
-    throw new PosApiError(message, response.status);
+    throw new PosApiError(responseMessage(response.status, message), response.status);
   }
   return response;
 }

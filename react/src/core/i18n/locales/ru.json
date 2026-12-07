@@ -532,6 +532,8 @@
   "common.more": "Ещё",
   "common.next": "Далее",
   "common.noAccess": "У вас нет доступа к этой странице.",
+  "common.actionDenied": "У вас нет разрешения на это действие.",
+  "navigation.Çap şablonları": "Шаблоны печати",
   "common.noContent": "Нет доступного содержимого",
   "common.noResults": "Ничего не найдено.",
   "common.previous": "Назад",

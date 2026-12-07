@@ -532,6 +532,8 @@
   "common.more": "More",
   "common.next": "Next",
   "common.noAccess": "You do not have access to this page.",
+  "common.actionDenied": "You do not have permission for this action.",
+  "navigation.Çap şablonları": "Print templates",
   "common.noContent": "No content available",
   "common.noResults": "No results found.",
   "common.previous": "Previous",

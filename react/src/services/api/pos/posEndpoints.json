@@ -1561,6 +1561,31 @@
     },
     {
         "method":  "GET",
+        "path":  "/api/v100/admin/print-templates",
+        "handler":  "Api\\v100\\Admin\\PrintTemplateController@index"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/print-templates/{documentType}",
+        "handler":  "Api\\v100\\Admin\\PrintTemplateController@show"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/print-templates/{documentType}",
+        "handler":  "Api\\v100\\Admin\\PrintTemplateController@update"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/print-templates/{documentType}/preview",
+        "handler":  "Admin\\Settings\\PrintTemplateController@preview"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/print-templates/{documentType}/reset",
+        "handler":  "Api\\v100\\Admin\\PrintTemplateController@reset"
+    },
+    {
+        "method":  "GET",
         "path":  "/api/v100/admin/pos-carts",
         "handler":  "Admin\\Invoice\\PosCartController@index"
     },

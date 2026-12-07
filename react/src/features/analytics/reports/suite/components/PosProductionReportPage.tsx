@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useAccess } from '@core/access/AccessProvider';
+import { navigationKeysForPath } from '@core/access/accessConfig';
 import { formatCurrency, type TranslationKey } from '@core/i18n/i18n';
 import PageContainer from '@core/layout/PageContainer';
 import { Icons } from '@shared/components/Icons';
@@ -23,6 +25,7 @@ interface LinkedReportRow {
 
 export function PosProductionReportPage({ data }: { data: PosProductionReport }) {
   const { t } = useI18n();
+  const { canNavigate } = useAccess();
   const netSales = data.grossSales - data.saleReturns;
   const reportRows: LinkedReportRow[] = [
     ['reportSuite.production.summary', '/dashboard/reports/production-summary'],
@@ -30,11 +33,13 @@ export function PosProductionReportPage({ data }: { data: PosProductionReport })
     ['reportSuite.production.cost', '/dashboard/reports/production-cost'],
     ['reportSuite.production.devices', '/dashboard/reports/production-devices'],
     ['reportSuite.production.defectiveLoss', '/dashboard/reports/production-defective-loss']
-  ].map(([label, url], index) => ({
-    id: index + 1,
-    report: t(label as TranslationKey),
-    url
-  }));
+  ]
+    .map(([label, url], index) => ({
+      id: index + 1,
+      report: t(label as TranslationKey),
+      url
+    }))
+    .filter(({ url }) => navigationKeysForPath(url).some(canNavigate));
 
   return (
     <PageContainer pageTitle={t('reportSuite.posProduction.title')} scrollMode='contained'>
@@ -76,22 +81,24 @@ export function PosProductionReportPage({ data }: { data: PosProductionReport })
           />
         </div>
 
-        <div className='flex min-h-0 flex-1 flex-col'>
-          <DataListTable<LinkedReportRow>
-            ariaLabel={t('reportSuite.posProduction.title')}
-            fillRows
-            options={{
-              data: reportRows,
-              columns: getLinkedColumns(t),
-              mode: 'client',
-              shallow: true,
-              initialState: {
-                pagination: { pageIndex: 0, pageSize: 10 },
-                columnPinning: { start: [], end: ['actions'] }
-              }
-            }}
-          />
-        </div>
+        {reportRows.length > 0 && (
+          <div className='flex min-h-0 flex-1 flex-col'>
+            <DataListTable<LinkedReportRow>
+              ariaLabel={t('reportSuite.posProduction.title')}
+              fillRows
+              options={{
+                data: reportRows,
+                columns: getLinkedColumns(t),
+                mode: 'client',
+                shallow: true,
+                initialState: {
+                  pagination: { pageIndex: 0, pageSize: 10 },
+                  columnPinning: { start: [], end: ['actions'] }
+                }
+              }}
+            />
+          </div>
+        )}
       </div>
     </PageContainer>
   );

@@ -532,6 +532,8 @@
   "common.more": "Daha çox",
   "common.next": "Növbəti",
   "common.noAccess": "Bu səhifəyə giriş icazəniz yoxdur.",
+  "common.actionDenied": "Bu əməliyyata icazəniz yoxdur.",
+  "navigation.Çap şablonları": "Çap şablonları",
   "common.noContent": "Məzmun mövcud deyil",
   "common.noResults": "Nəticə tapılmadı.",
   "common.previous": "Əvvəlki",

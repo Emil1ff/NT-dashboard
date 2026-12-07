@@ -38,7 +38,11 @@ const MODULE_KEYS_BY_ROUTE: Readonly<Record<string, readonly string[]>> = {
   '/dashboard/warehouse/transfers': ['warehouse_transfers'],
 
   '/dashboard/product': ['products', 'product_detail', 'product_create_edit', 'product_stocks'],
-  '/dashboard/product/defective-products': ['product_unusable_list', 'product_unusable_detail'],
+  '/dashboard/product/defective-products': [
+    'unusable_products',
+    'product_unusable_list',
+    'product_unusable_detail'
+  ],
   '/dashboard/product/low-stock-products': ['low_stock_products'],
   '/dashboard/product/categories': ['product_categories', 'product_category_create_edit'],
   '/dashboard/product/brands': ['brands', 'brand_create_edit'],
@@ -77,7 +81,11 @@ const MODULE_KEYS_BY_ROUTE: Readonly<Record<string, readonly string[]>> = {
   ],
   '/dashboard/marketing/gift-cards': ['gift_cards', 'gift_card_detail', 'gift_card_create_edit'],
 
-  '/dashboard/production/orders': ['production_integration'],
+  '/dashboard/production/orders': ['production_orders', 'production_integration'],
+  '/dashboard/production/batches': ['production_batches'],
+  '/dashboard/production/stock-receipts': ['production_stock_receipts'],
+  '/dashboard/production/devices': ['production_devices'],
+  '/dashboard/production/trace-packages': ['production_trace'],
 
   '/dashboard/accounting/sales': [
     'invoices',
@@ -93,14 +101,19 @@ const MODULE_KEYS_BY_ROUTE: Readonly<Record<string, readonly string[]>> = {
     'cashbox',
     'cash_operations',
     'cash_operation_detail',
-    'cash_operation_create',
-    'cashier_shifts'
+    'cash_operation_create'
   ],
+  '/dashboard/accounting/cashier-shifts': ['cashier_shifts'],
   '/dashboard/accounting/expense-categories': [
     'expense_categories',
     'expense_category_create_edit'
   ],
-  '/dashboard/accounting/expenses': ['expenses', 'expense_detail', 'expense_create_edit'],
+  '/dashboard/accounting/expenses': [
+    'expenses',
+    'expense_detail',
+    'expense_create',
+    'expense_create_edit'
+  ],
 
   '/dashboard/reports/expenses': ['reports', 'expense_reports'],
   '/dashboard/reports/sales': ['sales_reports'],
@@ -111,13 +124,20 @@ const MODULE_KEYS_BY_ROUTE: Readonly<Record<string, readonly string[]>> = {
   '/dashboard/reports/warehouse-stock': ['warehouse_stock_report'],
   '/dashboard/reports/warehouse-sale-price': ['warehouse_price_report'],
   '/dashboard/accounting/cash-report': [
+    'cashbox_reports',
     'cashbox_report_cash_method',
     'cashbox_report_accounting_method'
   ],
   '/dashboard/reports/profit-loss': ['loss_profit_report'],
   '/dashboard/reports/pos-production': ['combined_report'],
+  '/dashboard/reports/production-summary': ['production_summary_report'],
+  '/dashboard/reports/production-stock': ['production_stock_report'],
+  '/dashboard/reports/production-cost': ['production_cost_report'],
+  '/dashboard/reports/production-devices': ['production_devices_report'],
+  '/dashboard/reports/production-defective-loss': ['production_defective_loss_report'],
 
   '/dashboard/settings/general': ['settings'],
+  '/dashboard/settings/production-integration-logs': ['production_integration_logs'],
   '/dashboard/settings/countries': ['countries', 'country_create_edit'],
   '/dashboard/settings/economic-zones': ['states', 'state_create_edit'],
   '/dashboard/settings/cities': ['cities', 'city_create_edit']
