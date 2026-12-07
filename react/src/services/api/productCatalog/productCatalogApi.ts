@@ -5,7 +5,7 @@ import type {
 } from './productCatalogTypes';
 import { posRequest } from '@services/api/pos/posClient';
 import { posCollection } from '@services/api/pos/posCollection';
-import { record, requiredId, requiredText, status, text } from '@services/api/pos/posPayload';
+import { record, requiredId, status, text } from '@services/api/pos/posPayload';
 
 const posCatalogPath: Record<ProductCatalogKind, string> = {
   categories: 'categories',
@@ -20,10 +20,7 @@ function posCatalogUrl(kind: ProductCatalogKind): string {
 export async function getProductCatalog(kind: ProductCatalogKind): Promise<ProductCatalogResponse> {
   const data = await posCollection(posCatalogUrl(kind));
   const byId = new Map(
-    data.map((item) => [
-      requiredId(item.id, 'Product catalog option'),
-      requiredText(item.name, 'Product catalog option')
-    ])
+    data.map((item) => [requiredId(item.id, 'Product catalog option'), text(item.name)])
   );
   return {
     success: true,
@@ -32,7 +29,7 @@ export async function getProductCatalog(kind: ProductCatalogKind): Promise<Produ
       const parentId = Number(item.parent_id);
       return {
         id: requiredId(item.id, 'Product catalog option'),
-        name: requiredText(item.name, 'Product catalog option'),
+        name: text(item.name),
         parent:
           (parentId > 0 ? byId.get(requiredId(parentId, 'Product catalog parent')) : '') ??
           text(record(item.parent).name),
@@ -46,21 +43,37 @@ export async function getProductCatalog(kind: ProductCatalogKind): Promise<Produ
 
 export async function saveProductCatalogEntity(
   kind: ProductCatalogKind,
-  values: ProductCatalogInput,
+  values: Partial<ProductCatalogInput> & { image?: File },
   id?: number
 ): Promise<ProductCatalogResponse> {
   const list = kind === 'categories' && values.parent ? await getProductCatalog(kind) : null;
   const parentId = list?.items.find((item) => item.name === values.parent)?.id;
   const path = posCatalogUrl(kind) + (id ? `/${id}` : '');
-  await posRequest(path, {
-    method: id ? 'PUT' : 'POST',
-    body: JSON.stringify({
-      name: values.name,
-      desc: values.description,
-      status: values.status,
-      ...(kind === 'categories' ? { parent_id: parentId ?? null } : {})
-    })
-  });
+  const payload = {
+    name: values.name,
+    desc: values.description,
+    status: values.status,
+    ...(kind === 'categories' && values.parent !== undefined ? { parent_id: parentId ?? null } : {})
+  };
+  if (values.image) {
+    const body = new FormData();
+    for (const [key, value] of Object.entries(payload)) {
+      if (value !== undefined) body.append(key, value === null ? '' : String(value));
+    }
+    if (id) body.append('_method', 'PUT');
+    body.append('image', values.image);
+    await posRequest(path, { method: 'POST', body });
+  } else {
+    await posRequest(path, { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+  }
+  return getProductCatalog(kind);
+}
+
+export async function importProductCatalog(kind: ProductCatalogKind, file: File) {
+  const body = new FormData();
+  body.append('import_file', file);
+  const path = kind === 'categories' ? 'product-categories' : posCatalogPath[kind];
+  await posRequest(`api/v100/admin/${path}/import`, { method: 'POST', body });
   return getProductCatalog(kind);
 }
 

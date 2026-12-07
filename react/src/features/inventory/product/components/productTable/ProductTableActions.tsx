@@ -28,7 +28,7 @@ export function ProductTableActions({
   const dispatch = useAppDispatch();
   const status = useAppSelector(selectProductListStatus);
   const { locale, t } = useI18n();
-  const { can } = useAccess();
+  const { can, canNavigate } = useAccess();
   const exportFormats = (
     [
       ['csv', 'products.fields.list_button_csv.view'],
@@ -39,6 +39,24 @@ export function ProductTableActions({
   )
     .filter(([, permission]) => can(permission))
     .map(([format]) => format);
+  const exportColumns = (
+    [
+      ['name', 'product.field.name', 'products.fields.list_name.view'],
+      ['muk', 'product.management.field.muk', 'products.fields.list_identity.view'],
+      ['sku', 'product.management.field.sku', 'products.fields.list_identity.view'],
+      [
+        'stockQuantity',
+        'product.management.field.stockQuantity',
+        'products.fields.list_stock_quantity.view'
+      ],
+      ['salePrice', 'product.management.field.salePrice', 'products.fields.list_selling_price.view']
+    ] as const
+  )
+    .filter(([, , permission]) => can(permission))
+    .map(([key, label]) => ({
+      label: t(label),
+      getValue: (item: Product) => item[key]
+    }));
   async function refresh() {
     try {
       await dispatch(fetchProducts({})).unwrap();
@@ -49,7 +67,7 @@ export function ProductTableActions({
   }
   return (
     <DataTableActionGroup>
-      {can('product_create_edit.create') ? (
+      {canNavigate('products.create') ? (
         <Button onClick={() => dispatch(openProductCreate())}>
           <Icons.add data-icon='inline-start' />
           {t('product.action.add')}
@@ -61,20 +79,12 @@ export function ProductTableActions({
           {t('product.management.action.import')}
         </Button>
       ) : null}
-      {exportFormats.length > 0 ? (
+      {can('products.fields.list_table.view') &&
+      exportFormats.length > 0 &&
+      exportColumns.length > 0 ? (
         <DataTableExportButtons<Product>
           table={table}
-          columns={[
-            { label: t('product.field.name'), getValue: (item) => item.name },
-            { label: t('product.management.field.muk'), getValue: (item) => item.muk },
-            { label: t('product.management.field.sku'), getValue: (item) => item.sku },
-            { label: t('product.management.field.barcode'), getValue: (item) => item.barcode },
-            {
-              label: t('product.management.field.stockQuantity'),
-              getValue: (item) => item.stockQuantity
-            },
-            { label: t('product.management.field.salePrice'), getValue: (item) => item.salePrice }
-          ]}
+          columns={exportColumns}
           fileName='products'
           title={t('product.table.listTitle')}
           locale={locale}

@@ -8,6 +8,18 @@ const tokenKey = 'pos_access_token';
 const branchKey = 'pos_branch_id';
 const defaultBranchId = import.meta.env.VITE_POS_BRANCH_ID as string | undefined;
 const pendingJsonGets = new Map<string, Promise<unknown>>();
+export const POS_ACCESS_DENIED_EVENT = 'pos:access-denied';
+
+function reportAccessDenial(response: Response, path: string, token: string | null) {
+  if (
+    response.status === 403 &&
+    token &&
+    !path.includes('/session/') &&
+    typeof window !== 'undefined'
+  ) {
+    window.dispatchEvent(new Event(POS_ACCESS_DENIED_EVENT));
+  }
+}
 
 function readSessionValue(key: string): string | null {
   if (typeof window === 'undefined') return null;
@@ -136,6 +148,7 @@ export async function posRequest<T>(
   const { query: _query, preserveEnvelope, ...requestOptions } = options;
   const execute = async (): Promise<T> => {
     const response = await fetch(url, { ...requestOptions, headers });
+    reportAccessDenial(response, url.pathname, token);
     const responseBody = await response.text();
     let envelope: PosEnvelope<T>;
     try {
@@ -216,6 +229,7 @@ export async function posRawRequest(
     headers.set('Content-Type', 'application/json');
   const { query: _query, ...requestOptions } = options;
   const response = await fetch(url, { ...requestOptions, headers });
+  reportAccessDenial(response, url.pathname, token);
   if (!response.ok) {
     const responseBody = await response.text();
     let message: string | undefined;

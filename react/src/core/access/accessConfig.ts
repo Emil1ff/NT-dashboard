@@ -8,6 +8,7 @@ export const navigationAccessByPath = {
   '/dashboard/management/sales-representatives': 'sale_representatives',
   '/dashboard/customers': 'customers',
   '/dashboard/suppliers': 'suppliers',
+  '/dashboard/suppliers/new': 'suppliers.create',
   '/dashboard/warehouse': 'warehouse',
   '/dashboard/warehouse/warehouses': 'warehouses',
   '/dashboard/warehouse/transfers': 'warehouse_transfers',
@@ -133,7 +134,124 @@ export const purchaseTablePermissionModules = {
 } as const;
 export const purchaseExportFormats = ['csv', 'excel', 'pdf', 'print'] as const;
 
+export const productCatalogAccess = {
+  brands: {
+    module: 'brands',
+    form: 'brand_create_edit',
+    table: 'brands.fields.list_table.view',
+    search: 'brands.fields.list_search.view',
+    importButton: 'brands.fields.list_button_import.view',
+    reload: 'brands.fields.list_button_reload.view',
+    columns: {
+      photo_url: 'brands.fields.list_image.view',
+      name: 'brands.fields.list_name.view',
+      description: 'brands.fields.list_desc.view',
+      status: 'brands.fields.list_status.view',
+      actions: 'brands.fields.list_actions.view'
+    },
+    exports: purchaseExportFormats.map(
+      (format) => `brands.fields.list_button_${format}.view` as const
+    )
+  },
+  categories: {
+    module: 'product_categories',
+    form: 'product_category_create_edit',
+    table: 'product_categories.view',
+    search: 'product_categories.search',
+    importButton: 'product_categories.import',
+    reload: 'product_categories.reload',
+    columns: {
+      photo_url: 'product_categories.fields.image.view',
+      name: 'product_categories.fields.name.view',
+      parent: 'product_categories.fields.parent_id.view',
+      description: 'product_categories.fields.desc.view',
+      status: 'product_categories.fields.status.view',
+      actions: 'product_categories.fields.action.view'
+    },
+    exports: purchaseExportFormats.map((format) => `product_categories.${format}` as const)
+  },
+  manufacturers: {
+    module: 'manufacturers',
+    form: 'manufacturer_create_edit',
+    table: 'manufacturers.view',
+    search: 'manufacturers.search',
+    importButton: 'manufacturers.import',
+    reload: 'manufacturers.reload',
+    columns: {
+      photo_url: 'manufacturers.fields.image.view',
+      name: 'manufacturers.fields.name.view',
+      description: 'manufacturers.fields.desc.view',
+      status: 'manufacturers.fields.status.view',
+      actions: 'manufacturers.fields.action.view'
+    },
+    exports: purchaseExportFormats.map((format) => `manufacturers.${format}` as const)
+  }
+} as const;
+
+export const productCatalogFormFields = ['name', 'parent_id', 'desc', 'image', 'status'] as const;
+
+export const productListColumns = {
+  select: 'products.fields.list_bulk_select.view',
+  photo_url: 'products.fields.list_thumb.view',
+  name: 'products.fields.list_name.view',
+  codes: 'products.fields.list_identity.view',
+  stockQuantity: 'products.fields.list_stock_quantity.view',
+  measure: 'products.fields.list_dimension.view',
+  printBarcode: 'products.fields.list_barcode_print.view',
+  status: 'products.fields.list_status.view',
+  category: 'products.fields.list_category.view',
+  stockPrice: 'products.fields.list_stock_and_price.view',
+  salePrice: 'products.fields.list_selling_price.view',
+  purchasePrice: 'products.fields.list_purchase_price.view',
+  actions: 'products.fields.list_actions.view'
+} as const;
+
+export const supplierListColumns = {
+  firstName: 'suppliers.fields.first_name.view',
+  lastName: 'suppliers.fields.last_name.view',
+  email: 'suppliers.fields.email.view',
+  phone: 'suppliers.fields.phone.view',
+  status: 'suppliers.fields.status.view',
+  actions: 'suppliers.fields.action.view'
+} as const;
+
+const actionToolbarModules = ['coupons', 'invoices', 'invoice_backorders'] as const;
+
 export const requestedPermissionKeys = [
+  ...actionToolbarModules.flatMap((module) =>
+    ([...purchaseExportFormats, 'reload', 'search'] as const).map(
+      (action) => `${module}.${action}` as const
+    )
+  ),
+  'coupon_create_edit.create',
+  'coupon_create_edit.update',
+  'coupons.delete',
+  'coupons.products.view',
+  'coupons.products.create',
+  'coupons.products.delete',
+  'coupons.fields.action.view',
+  ...Object.values(productListColumns),
+  ...Object.values(supplierListColumns),
+  'products.fields.list_table.view',
+  'products.fields.list_search.view',
+  'products.fields.list_attribute_filter.view',
+  'products.fields.list_attribute_group_filter.view',
+  'products.barcode.print',
+  'product_stocks.stock_and_price.open',
+  'suppliers.fields.search.view',
+  ...Object.values(productCatalogAccess).flatMap((catalog) => [
+    catalog.table,
+    catalog.search,
+    catalog.importButton,
+    catalog.reload,
+    ...Object.values(catalog.columns),
+    ...catalog.exports,
+    `${catalog.module}.import` as const,
+    `${catalog.module}.delete` as const,
+    `${catalog.form}.create` as const,
+    `${catalog.form}.update` as const,
+    ...productCatalogFormFields.map((field) => `${catalog.form}.fields.${field}.update` as const)
+  ]),
   'settings.print_templates.update',
   'settings.print_templates.preview',
   'settings.print_templates.reset',
@@ -335,8 +453,7 @@ export const requestedPermissionKeys = [
   'products.fields.list_button_pdf.view',
   'products.fields.list_button_print.view',
   'products.fields.list_button_reload.view',
-  'products.fields.list_button_import.view',
-  'products.fields.list_actions.view'
+  'products.fields.list_button_import.view'
 ] as const;
 
 export type RequestedPermissionKey = (typeof requestedPermissionKeys)[number];

@@ -20,6 +20,7 @@ import type { Supplier } from '@services/api/supplier/supplierTypes';
 import type { ReactTable } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { useAccess } from '@core/access/AccessProvider';
+import { supplierListColumns } from '@core/access/accessConfig';
 
 interface Props {
   table: ReactTable<DataTableFeatures, Supplier, unknown>;
@@ -40,7 +41,8 @@ export function SupplierTableActions({ table }: Props) {
   const dispatch = useAppDispatch();
   const listStatus = useAppSelector(selectSupplierListStatus);
   const { locale, t } = useI18n();
-  const { can } = useAccess();
+  const { can, canNavigate } = useAccess();
+  const permittedColumns = exportColumns.filter(({ key }) => can(supplierListColumns[key]));
   const exportFormats = (
     [
       ['csv', 'suppliers.fields.csv.view'],
@@ -63,7 +65,7 @@ export function SupplierTableActions({ table }: Props) {
 
   return (
     <DataTableActionGroup>
-      {can('supplier_create_edit.create') ? (
+      {canNavigate('suppliers.create') ? (
         <Button onClick={() => dispatch(openSupplierCreate())}>
           <Icons.add data-icon='inline-start' aria-hidden='true' />
           {t('supplier.add')}
@@ -75,10 +77,10 @@ export function SupplierTableActions({ table }: Props) {
           {t('supplier.import.action')}
         </Button>
       ) : null}
-      {exportFormats.length > 0 ? (
+      {exportFormats.length > 0 && permittedColumns.length > 0 ? (
         <DataTableExportButtons<Supplier>
           table={table}
-          columns={exportColumns.map((column) => ({
+          columns={permittedColumns.map((column) => ({
             label: t(column.label),
             getValue: (supplier) => supplier[column.key]
           }))}

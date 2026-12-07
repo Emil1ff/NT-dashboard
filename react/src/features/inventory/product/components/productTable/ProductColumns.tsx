@@ -16,7 +16,10 @@ import { ProductStockPriceButton } from './ProductStockPriceDialog';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
-export function getProductColumns(t: Translate): ColumnDef<DataTableFeatures, Product>[] {
+export function getProductColumns(
+  t: Translate,
+  canSearch: boolean
+): ColumnDef<DataTableFeatures, Product>[] {
   return [
     {
       accessorKey: 'id',
@@ -68,7 +71,7 @@ export function getProductColumns(t: Translate): ColumnDef<DataTableFeatures, Pr
       cell: ({ cell }) => (
         <span className='block min-w-60 font-medium'>{cell.getValue<string>()}</span>
       ),
-      enableColumnFilter: true,
+      enableColumnFilter: canSearch,
       meta: {
         label: t('product.field.name'),
         placeholder: t('product.management.search'),
@@ -141,7 +144,7 @@ export function getProductColumns(t: Translate): ColumnDef<DataTableFeatures, Pr
             : t('customer.status.inactive')}
         </Badge>
       ),
-      enableColumnFilter: true,
+      enableColumnFilter: canSearch,
       meta: {
         label: t('customer.field.status'),
         variant: 'select',

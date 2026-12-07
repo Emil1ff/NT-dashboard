@@ -24,6 +24,7 @@ interface DataListTableProps<TData extends RowData, TActionProps extends object>
   error?: string;
   onRetry?: () => void;
   showViewOptions?: boolean;
+  showRows?: boolean;
   actionComponent?: DataListActionComponent<TData, TActionProps>;
   actionProps?: TActionProps;
 }
@@ -40,6 +41,7 @@ export function DataListTable<TData extends RowData, TActionProps extends object
   error,
   onRetry,
   showViewOptions = true,
+  showRows = true,
   actionComponent: Actions,
   actionProps
 }: DataListTableProps<TData, TActionProps>) {
@@ -75,11 +77,16 @@ export function DataListTable<TData extends RowData, TActionProps extends object
     );
   }
 
-  return (
+  const toolbar = (
+    <DataTableToolbar table={table} showViewOptions={showRows && showViewOptions}>
+      {Actions ? <Actions table={table} {...(actionProps as TActionProps)} /> : null}
+    </DataTableToolbar>
+  );
+  return showRows ? (
     <DataTable table={table} fillRows={fillRows} aria-label={ariaLabel}>
-      <DataTableToolbar table={table} showViewOptions={showViewOptions}>
-        {Actions ? <Actions table={table} {...(actionProps as TActionProps)} /> : null}
-      </DataTableToolbar>
+      {toolbar}
     </DataTable>
+  ) : (
+    toolbar
   );
 }

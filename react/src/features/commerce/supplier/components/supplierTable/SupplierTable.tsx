@@ -17,6 +17,7 @@ import { getSupplierColumns } from './SupplierColumns';
 import { SupplierDeleteDialog } from './SupplierDeleteDialog';
 import { SupplierTableActions } from './SupplierTableActions';
 import { useAccess } from '@core/access/AccessProvider';
+import { supplierListColumns } from '@core/access/accessConfig';
 
 export function SupplierTable() {
   const suppliers = useAppSelector(selectSuppliers);
@@ -24,13 +25,19 @@ export function SupplierTable() {
   const error = useAppSelector(selectSupplierError);
   const dispatch = useAppDispatch();
   const { t } = useI18n();
-  const { can } = useAccess();
+  const { can, canNavigate } = useAccess();
+  const canSearch = can('suppliers.fields.search.view');
   const columns = useMemo(
     () =>
-      getSupplierColumns(t).filter(
-        (column) => column.id !== 'actions' || can('suppliers.fields.action.view')
-      ),
-    [can, t]
+      getSupplierColumns(t, canSearch).filter((column) => {
+        const id = column.id ?? ('accessorKey' in column ? column.accessorKey : '');
+        if (id === 'id') return true;
+        if (id === 'avatar')
+          return can('suppliers.fields.first_name.view') && can('suppliers.fields.last_name.view');
+        const permission = supplierListColumns[id as keyof typeof supplierListColumns];
+        return Boolean(permission && can(permission));
+      }),
+    [can, canSearch, t]
   );
 
   return (
@@ -40,7 +47,9 @@ export function SupplierTable() {
         fillRows
         loading={status === 'idle' || status === 'loading'}
         error={status === 'failed' ? (error ?? t('common.error')) : ''}
-        onRetry={() => void dispatch(fetchSuppliers())}
+        onRetry={
+          can('suppliers.fields.reload.view') ? () => void dispatch(fetchSuppliers()) : undefined
+        }
         options={{
           data: suppliers,
           columns,
@@ -54,10 +63,12 @@ export function SupplierTable() {
         }}
         actionComponent={SupplierTableActions}
       />
-      {can('supplier_create_edit.create') || can('supplier_create_edit.update') ? (
+      {canNavigate('suppliers.create') || can('supplier_create_edit.update') ? (
         <SupplierFormDialog />
       ) : null}
-      {can('suppliers.import') ? <SupplierImportDialog /> : null}
+      {can('suppliers.import') && can('suppliers.fields.import_button.view') ? (
+        <SupplierImportDialog />
+      ) : null}
       {can('suppliers.delete') ? <SupplierDeleteDialog /> : null}
     </>
   );

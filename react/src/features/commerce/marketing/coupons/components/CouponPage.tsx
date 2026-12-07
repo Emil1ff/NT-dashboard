@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import { formatCurrency, formatPercentage, type TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useAccess } from '@core/access/AccessProvider';
+import { purchaseExportFormats } from '@core/access/accessConfig';
 import PageContainer from '@core/layout/PageContainer';
 import { Icons } from '@shared/components/Icons';
 import {
@@ -54,6 +56,7 @@ type Translate = (key: TranslationKey, values?: Record<string, string | number>)
 
 export function CouponPage({ data }: { data: CouponResponse }) {
   const { t } = useI18n();
+  const { can } = useAccess();
   const [items, setItems] = useState(data.items);
   const [formOpen, setFormOpen] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<CouponRecord | null>(null);
@@ -107,7 +110,13 @@ export function CouponPage({ data }: { data: CouponResponse }) {
           fillRows
           options={{
             data: items,
-            columns: getCouponColumns(t, openDetails, setProductCoupon, remove),
+            columns: getCouponColumns(
+              t,
+              can('coupons.search'),
+              openDetails,
+              setProductCoupon,
+              remove
+            ).filter((column) => column.id !== 'actions' || can('coupons.fields.action.view')),
             mode: 'client',
             shallow: true,
             debounceMs: 300,
@@ -126,7 +135,8 @@ export function CouponPage({ data }: { data: CouponResponse }) {
           }}
         />
       </div>
-      {formOpen ? (
+      {formOpen &&
+      can(editingCoupon ? 'coupon_create_edit.update' : 'coupon_create_edit.create') ? (
         <CouponFormDialog
           open={formOpen}
           onOpenChange={(nextOpen) => {
@@ -137,7 +147,7 @@ export function CouponPage({ data }: { data: CouponResponse }) {
           coupon={editingCoupon}
         />
       ) : null}
-      {productCoupon ? (
+      {productCoupon && can('coupons.products.view') ? (
         <CouponProductsDialog
           coupon={productCoupon}
           open
@@ -152,6 +162,7 @@ export function CouponPage({ data }: { data: CouponResponse }) {
 
 function getCouponColumns(
   t: Translate,
+  canSearch: boolean,
   onView: (item: CouponRecord) => void,
   onProducts: (item: CouponRecord) => void,
   onDelete: (item: CouponRecord) => Promise<void>
@@ -183,7 +194,7 @@ function getCouponColumns(
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label={t('marketing.coupon.field.title')} />
       ),
-      enableColumnFilter: true,
+      enableColumnFilter: canSearch,
       meta: {
         label: t('marketing.coupon.field.title'),
         placeholder: t('marketing.coupon.search'),
@@ -292,36 +303,43 @@ function MarketingRowActions({
   onDelete: (item: CouponRecord) => Promise<void>;
 }) {
   const { t } = useI18n();
+  const { can } = useAccess();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const canEdit = can('coupon_create_edit.update');
+  const canDelete = can('coupons.delete');
+  const canProducts = can('coupons.products.view');
+  if (!canEdit && !canDelete && !canProducts) return null;
   return (
     <>
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('management.delete.title')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('management.delete.description', { name: item.title })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              onClick={async (event) => {
-                event.preventDefault();
-                try {
-                  await onDelete(item);
-                  setDeleteOpen(false);
-                } catch {
-                  // The page reports the API error and leaves the confirmation open.
-                }
-              }}
-            >
-              {t('customer.actions.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {canDelete && (
+        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('management.delete.title')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('management.delete.description', { name: item.title })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+              <AlertDialogAction
+                variant='destructive'
+                onClick={async (event) => {
+                  event.preventDefault();
+                  try {
+                    await onDelete(item);
+                    setDeleteOpen(false);
+                  } catch {
+                    // The page reports the API error and leaves the confirmation open.
+                  }
+                }}
+              >
+                {t('customer.actions.delete')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger render={<Button variant='outline' size='icon' />}>
           <span className='sr-only'>{t('customer.actions.openMenu')}</span>
@@ -331,18 +349,24 @@ function MarketingRowActions({
           <DropdownMenuGroup>
             <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
           </DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => onView(item)}>
-            <Icons.eye className='mr-2 size-4' />
-            {t('customer.actions.view')}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onProducts(item)}>
-            <Icons.inventory className='mr-2 size-4' />
-            {t('marketing.coupon.products.title')}
-          </DropdownMenuItem>
-          <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
-            <Icons.trash className='mr-2 size-4' />
-            {t('customer.actions.delete')}
-          </DropdownMenuItem>
+          {canEdit && (
+            <DropdownMenuItem onClick={() => onView(item)}>
+              <Icons.eye className='mr-2 size-4' />
+              {t('customer.actions.edit')}
+            </DropdownMenuItem>
+          )}
+          {canProducts && (
+            <DropdownMenuItem onClick={() => onProducts(item)}>
+              <Icons.inventory className='mr-2 size-4' />
+              {t('marketing.coupon.products.title')}
+            </DropdownMenuItem>
+          )}
+          {canDelete && (
+            <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
+              <Icons.trash className='mr-2 size-4' />
+              {t('customer.actions.delete')}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </>
@@ -357,6 +381,8 @@ interface CouponActionsProps {
 
 function CouponActions({ table, onCreate, onRefresh }: CouponActionsProps) {
   const { locale, t } = useI18n();
+  const { can } = useAccess();
+  const formats = purchaseExportFormats.filter((format) => can(`coupons.${format}`));
   const columns: DataTableExportColumn<CouponRecord>[] = [
     { label: 'ID', getValue: (item) => item.id },
     { label: t('marketing.coupon.field.title'), getValue: (item) => item.title },
@@ -371,24 +397,31 @@ function CouponActions({ table, onCreate, onRefresh }: CouponActionsProps) {
   ];
   return (
     <DataTableActionGroup>
-      <Button onClick={onCreate}>
-        <Icons.add data-icon='inline-start' />
-        {t('warehouse.add')}
-      </Button>
-      <DataTableExportButtons<CouponRecord>
-        table={table}
-        columns={columns}
-        fileName='coupons'
-        title={t('marketing.coupon.title')}
-        locale={locale}
-        labels={{ csv: 'CSV', excel: 'Excel', pdf: 'PDF', print: t('customer.toolbar.print') }}
-        popupBlockedMessage={t('customer.export.popupBlocked')}
-        pdfHintMessage={t('customer.export.pdfHint')}
-      />
-      <Button variant='outline' onClick={onRefresh}>
-        <Icons.refresh data-icon='inline-start' />
-        {t('customer.toolbar.refresh')}
-      </Button>
+      {can('coupon_create_edit.create') && (
+        <Button onClick={onCreate}>
+          <Icons.add data-icon='inline-start' />
+          {t('warehouse.add')}
+        </Button>
+      )}
+      {formats.length > 0 && (
+        <DataTableExportButtons<CouponRecord>
+          table={table}
+          columns={columns}
+          fileName='coupons'
+          title={t('marketing.coupon.title')}
+          locale={locale}
+          labels={{ csv: 'CSV', excel: 'Excel', pdf: 'PDF', print: t('customer.toolbar.print') }}
+          popupBlockedMessage={t('customer.export.popupBlocked')}
+          pdfHintMessage={t('customer.export.pdfHint')}
+          formats={formats}
+        />
+      )}
+      {can('coupons.reload') && (
+        <Button variant='outline' onClick={onRefresh}>
+          <Icons.refresh data-icon='inline-start' />
+          {t('customer.toolbar.refresh')}
+        </Button>
+      )}
     </DataTableActionGroup>
   );
 }

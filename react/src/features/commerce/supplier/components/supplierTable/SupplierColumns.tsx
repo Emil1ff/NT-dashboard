@@ -16,7 +16,10 @@ function initials(firstName: string, lastName: string) {
   return `${firstName[0] ?? ''}${lastName[0] ?? ''}`.toUpperCase();
 }
 
-export function getSupplierColumns(t: Translate): ColumnDef<DataTableFeatures, Supplier>[] {
+export function getSupplierColumns(
+  t: Translate,
+  canSearch: boolean
+): ColumnDef<DataTableFeatures, Supplier>[] {
   return [
     {
       accessorKey: 'id',
@@ -45,7 +48,7 @@ export function getSupplierColumns(t: Translate): ColumnDef<DataTableFeatures, S
         <DataTableColumnHeader column={column} label={t('customer.field.firstName')} />
       ),
       cell: ({ cell }) => <span className='min-w-32 font-medium'>{cell.getValue<string>()}</span>,
-      enableColumnFilter: true,
+      enableColumnFilter: canSearch,
       meta: {
         label: t('customer.field.firstName'),
         placeholder: t('supplier.search'),
@@ -88,7 +91,7 @@ export function getSupplierColumns(t: Translate): ColumnDef<DataTableFeatures, S
             : t('customer.status.inactive')}
         </Badge>
       ),
-      enableColumnFilter: true,
+      enableColumnFilter: canSearch,
       meta: {
         label: t('customer.field.status'),
         variant: 'select',

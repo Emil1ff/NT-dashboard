@@ -5,6 +5,12 @@ import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import type { TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useAccess } from '@core/access/AccessProvider';
+import {
+  productCatalogAccess,
+  productCatalogFormFields,
+  purchaseExportFormats
+} from '@core/access/accessConfig';
 import PageContainer from '@core/layout/PageContainer';
 import { Icons } from '@shared/components/Icons';
 import {
@@ -47,6 +53,7 @@ import { useAppForm } from '@shared/lib/form';
 import {
   deleteProductCatalogEntity,
   getProductCatalog,
+  importProductCatalog,
   saveProductCatalogEntity
 } from '@services/api/productCatalog/productCatalogApi';
 import type {
@@ -61,6 +68,7 @@ import {
 } from '../schemas/productCatalogSchema';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
+type CatalogFormInput = ProductCatalogInput & { image?: File };
 
 const copy: Record<ProductCatalogKind, { title: TranslationKey; singular: TranslationKey }> = {
   categories: {
@@ -82,60 +90,104 @@ export function ProductCatalogPage({
   kind: ProductCatalogKind;
 }) {
   const { t } = useI18n();
+  const { can } = useAccess();
+  const access = productCatalogAccess[kind];
+  const fields = new Set(
+    productCatalogFormFields.filter((field) => can(`${access.form}.fields.${field}.update`))
+  );
+  const canCreate = can(`${access.form}.create`) && fields.has('name');
+  const canUpdate = can(`${access.form}.update`) && fields.size > 0;
+  const canDelete = can(`${access.module}.delete`);
+  const canImport = can(access.importButton) && can(`${access.module}.import`);
+  const canReload = can(access.reload);
+  const allowedColumns = new Set(
+    Object.entries(access.columns)
+      .filter(([, key]) => can(key))
+      .map(([id]) => id)
+  );
+  const canSeeRows = can(access.table) && allowedColumns.size > 0;
+  const canSearch = canSeeRows && can(access.search);
+  const exportFormats = canSeeRows
+    ? purchaseExportFormats.filter((_, index) => can(access.exports[index]))
+    : [];
   const [items, setItems] = useState(data.items);
   const [editing, setEditing] = useState<ProductCatalogEntity | null>(null);
   const [formOpen, setFormOpen] = useState(false);
 
-  async function save(values: ProductCatalogInput) {
-    const response = await saveProductCatalogEntity(kind, values, editing?.id);
-    setItems(response.items);
-    setFormOpen(false);
-    setEditing(null);
-    toast.success(t(editing ? 'product.catalog.updated' : 'product.catalog.created'));
+  async function save(values: CatalogFormInput) {
+    if (editing ? !canUpdate : !canCreate) return;
+    try {
+      const response = await saveProductCatalogEntity(
+        kind,
+        {
+          name: fields.has('name') ? values.name : undefined,
+          description: fields.has('desc') ? values.description : undefined,
+          parent: fields.has('parent_id') ? values.parent : undefined,
+          status: fields.has('status') ? values.status : undefined,
+          image: fields.has('image') ? values.image : undefined
+        },
+        editing?.id
+      );
+      setItems(response.items);
+      setFormOpen(false);
+      setEditing(null);
+      toast.success(t(editing ? 'product.catalog.updated' : 'product.catalog.created'));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('common.error'));
+    }
   }
 
   async function remove(id: number) {
-    const response = await deleteProductCatalogEntity(kind, id);
-    setItems(response.items);
-    toast.success(t('product.catalog.deleted'));
+    if (!canDelete) return;
+    try {
+      const response = await deleteProductCatalogEntity(kind, id);
+      setItems(response.items);
+      toast.success(t('product.catalog.deleted'));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('common.error'));
+    }
   }
 
   async function refresh() {
-    const response = await getProductCatalog(kind);
-    setItems(response.items);
-    toast.success(t('product.catalog.refreshed'));
+    if (!canReload) return;
+    try {
+      const response = await getProductCatalog(kind);
+      setItems(response.items);
+      toast.success(t('product.catalog.refreshed'));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('common.error'));
+    }
   }
 
   async function importFile(file: File) {
-    const lines = (await file.text())
-      .replace(/^\uFEFF/, '')
-      .split(/\r?\n/)
-      .filter(Boolean);
-    for (const line of lines.slice(1)) {
-      const [name, description = ''] = line.split(',').map((value) => value.trim());
-      if (name)
-        await saveProductCatalogEntity(kind, {
-          name,
-          description,
-          parent: '',
-          imageName: null,
-          status: 'active'
-        });
+    if (!canImport) return;
+    try {
+      const response = await importProductCatalog(kind, file);
+      setItems(response.items);
+      toast.success(t('product.catalog.imported'));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('common.error'));
     }
-    const response = await getProductCatalog(kind);
-    setItems(response.items);
-    toast.success(t('product.catalog.imported'));
   }
 
   const columns = getColumns(
     t,
     kind,
-    (item) => {
-      setEditing(item);
-      setFormOpen(true);
-    },
-    remove
-  );
+    canSearch,
+    canUpdate
+      ? (item) => {
+          setEditing(item);
+          setFormOpen(true);
+        }
+      : undefined,
+    canDelete ? remove : undefined
+  ).filter((column) => {
+    const id = column.id ?? ('accessorKey' in column ? column.accessorKey : '');
+    return (
+      id === 'id' ||
+      (canSeeRows && allowedColumns.has(String(id)) && (id !== 'actions' || canUpdate || canDelete))
+    );
+  });
 
   return (
     <PageContainer pageTitle={t(copy[kind].title)} scrollMode='contained'>
@@ -144,6 +196,8 @@ export function ProductCatalogPage({
           key={kind}
           ariaLabel={t(copy[kind].title)}
           fillRows
+          showRows={canSeeRows}
+          showViewOptions={columns.some((column) => column.enableHiding !== false)}
           options={{
             data: items,
             columns,
@@ -158,6 +212,11 @@ export function ProductCatalogPage({
           actionComponent={CatalogActions}
           actionProps={{
             kind,
+            canCreate,
+            canImport,
+            canReload,
+            exportFormats,
+            allowedColumns,
             onCreate: () => {
               setEditing(null);
               setFormOpen(true);
@@ -167,7 +226,7 @@ export function ProductCatalogPage({
           }}
         />
       </div>
-      {formOpen ? (
+      {formOpen && (editing ? canUpdate : canCreate) ? (
         <CatalogFormDialog
           key={editing?.id ?? 'create'}
           kind={kind}
@@ -176,6 +235,7 @@ export function ProductCatalogPage({
           onOpenChange={setFormOpen}
           onSave={save}
           items={items}
+          fields={fields}
         />
       ) : null}
     </PageContainer>
@@ -185,8 +245,9 @@ export function ProductCatalogPage({
 function getColumns(
   t: Translate,
   kind: ProductCatalogKind,
-  onEdit: (item: ProductCatalogEntity) => void,
-  onDelete: (id: number) => void
+  canSearch: boolean,
+  onEdit?: (item: ProductCatalogEntity) => void,
+  onDelete?: (id: number) => void
 ): ColumnDef<DataTableFeatures, ProductCatalogEntity>[] {
   const columns: ColumnDef<DataTableFeatures, ProductCatalogEntity>[] = [
     {
@@ -216,7 +277,7 @@ function getColumns(
         <DataTableColumnHeader column={column} label={t('product.catalog.field.name')} />
       ),
       cell: ({ cell }) => <span className='min-w-48 font-medium'>{cell.getValue<string>()}</span>,
-      enableColumnFilter: true,
+      enableColumnFilter: canSearch,
       meta: {
         label: t('product.catalog.field.name'),
         placeholder: t('product.catalog.search'),
@@ -272,29 +333,31 @@ function CatalogRowActions({
   onDelete
 }: {
   item: ProductCatalogEntity;
-  onEdit: (item: ProductCatalogEntity) => void;
-  onDelete: (id: number) => void;
+  onEdit?: (item: ProductCatalogEntity) => void;
+  onDelete?: (id: number) => void;
 }) {
   const { t } = useI18n();
   const [deleteOpen, setDeleteOpen] = useState(false);
   return (
     <>
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('product.catalog.delete.title')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('product.catalog.delete.description', { name: item.name })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction variant='destructive' onClick={() => onDelete(item.id)}>
-              {t('customer.actions.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {onDelete && (
+        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('product.catalog.delete.title')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('product.catalog.delete.description', { name: item.name })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+              <AlertDialogAction variant='destructive' onClick={() => onDelete(item.id)}>
+                {t('customer.actions.delete')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger render={<Button variant='outline' size='icon' />}>
           <span className='sr-only'>{t('customer.actions.openMenu')}</span>
@@ -304,14 +367,18 @@ function CatalogRowActions({
           <DropdownMenuGroup>
             <DropdownMenuLabel>{t('warehouse.actions')}</DropdownMenuLabel>
           </DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => onEdit(item)}>
-            <Icons.edit className='mr-2 size-4' />
-            {t('customer.actions.edit')}
-          </DropdownMenuItem>
-          <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
-            <Icons.trash className='mr-2 size-4' />
-            {t('customer.actions.delete')}
-          </DropdownMenuItem>
+          {onEdit && (
+            <DropdownMenuItem onClick={() => onEdit(item)}>
+              <Icons.edit className='mr-2 size-4' />
+              {t('customer.actions.edit')}
+            </DropdownMenuItem>
+          )}
+          {onDelete && (
+            <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
+              <Icons.trash className='mr-2 size-4' />
+              {t('customer.actions.delete')}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </>
@@ -324,49 +391,86 @@ interface CatalogActionsProps {
   onCreate: () => void;
   onRefresh: () => void;
   onImport: (file: File) => void;
+  canCreate: boolean;
+  canImport: boolean;
+  canReload: boolean;
+  exportFormats: Array<(typeof purchaseExportFormats)[number]>;
+  allowedColumns: ReadonlySet<string>;
 }
-function CatalogActions({ table, kind, onCreate, onRefresh, onImport }: CatalogActionsProps) {
+function CatalogActions({
+  table,
+  kind,
+  onCreate,
+  onRefresh,
+  onImport,
+  canCreate,
+  canImport,
+  canReload,
+  exportFormats,
+  allowedColumns
+}: CatalogActionsProps) {
   const { locale, t } = useI18n();
   const inputId = `catalog-import-${kind}`;
+  const exportColumns = (
+    [
+      ['name', 'product.catalog.field.name'],
+      ['description', 'product.field.description'],
+      ['status', 'customer.field.status']
+    ] as const
+  )
+    .filter(([key]) => allowedColumns.has(key))
+    .map(([key, label]) => ({
+      label: t(label),
+      getValue: (item: ProductCatalogEntity) => item[key]
+    }));
+  if (!canCreate && !canImport && !canReload && (!exportFormats.length || !exportColumns.length))
+    return null;
   return (
     <DataTableActionGroup>
-      <Button onClick={onCreate}>
-        <Icons.add data-icon='inline-start' />
-        {t('warehouse.add')}
-      </Button>
-      <input
-        id={inputId}
-        hidden
-        type='file'
-        accept='.csv,text/csv'
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) void onImport(file);
-          event.target.value = '';
-        }}
-      />
-      <Button variant='outline' onClick={() => document.getElementById(inputId)?.click()}>
-        <Icons.upload data-icon='inline-start' />
-        {t('product.management.action.import')}
-      </Button>
-      <DataTableExportButtons<ProductCatalogEntity>
-        table={table}
-        columns={[
-          { label: t('product.catalog.field.name'), getValue: (item) => item.name },
-          { label: t('product.field.description'), getValue: (item) => item.description },
-          { label: t('customer.field.status'), getValue: (item) => item.status }
-        ]}
-        fileName={`product-${kind}`}
-        title={t(copy[kind].title)}
-        locale={locale}
-        labels={{ csv: 'CSV', excel: 'Excel', pdf: 'PDF', print: t('customer.toolbar.print') }}
-        popupBlockedMessage={t('customer.export.popupBlocked')}
-        pdfHintMessage={t('customer.export.pdfHint')}
-      />
-      <Button variant='outline' onClick={onRefresh}>
-        <Icons.refresh data-icon='inline-start' />
-        {t('customer.toolbar.refresh')}
-      </Button>
+      {canCreate && (
+        <Button onClick={onCreate}>
+          <Icons.add data-icon='inline-start' />
+          {t('warehouse.add')}
+        </Button>
+      )}
+      {canImport && (
+        <>
+          <input
+            id={inputId}
+            hidden
+            type='file'
+            accept='.csv,.xlsx'
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void onImport(file);
+              event.target.value = '';
+            }}
+          />
+          <Button variant='outline' onClick={() => document.getElementById(inputId)?.click()}>
+            <Icons.upload data-icon='inline-start' />
+            {t('product.management.action.import')}
+          </Button>
+        </>
+      )}
+      {exportFormats.length > 0 && exportColumns.length > 0 && (
+        <DataTableExportButtons<ProductCatalogEntity>
+          table={table}
+          columns={exportColumns}
+          formats={exportFormats}
+          fileName={`product-${kind}`}
+          title={t(copy[kind].title)}
+          locale={locale}
+          labels={{ csv: 'CSV', excel: 'Excel', pdf: 'PDF', print: t('customer.toolbar.print') }}
+          popupBlockedMessage={t('customer.export.popupBlocked')}
+          pdfHintMessage={t('customer.export.pdfHint')}
+        />
+      )}
+      {canReload && (
+        <Button variant='outline' onClick={onRefresh}>
+          <Icons.refresh data-icon='inline-start' />
+          {t('customer.toolbar.refresh')}
+        </Button>
+      )}
     </DataTableActionGroup>
   );
 }
@@ -377,14 +481,16 @@ function CatalogFormDialog({
   open,
   onOpenChange,
   onSave,
-  items
+  items,
+  fields
 }: {
   kind: ProductCatalogKind;
   record: ProductCatalogEntity | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (values: ProductCatalogInput) => void;
+  onSave: (values: CatalogFormInput) => void;
   items: ProductCatalogEntity[];
+  fields: ReadonlySet<(typeof productCatalogFormFields)[number]>;
 }) {
   const { t } = useI18n();
   const defaultValues: ProductCatalogFormValues = {
@@ -396,14 +502,15 @@ function CatalogFormDialog({
   };
   const form = useAppForm({
     defaultValues,
-    validators: { onSubmit: createProductCatalogSchema(t) },
+    validators: { onSubmit: createProductCatalogSchema(t, fields.has('name')) },
     onSubmit: ({ value }) =>
       onSave({
         name: value.name,
         parent: value.parent === 'none' ? '' : value.parent,
         description: value.description,
         status: value.status,
-        imageName: value.image[0]?.name ?? record?.imageName ?? null
+        imageName: value.image[0]?.name ?? record?.imageName ?? null,
+        image: value.image[0]
       })
   });
   return (
@@ -426,13 +533,15 @@ function CatalogFormDialog({
             form.handleSubmit();
           }}
         >
-          <form.AppField
-            name='name'
-            children={(field) => (
-              <field.TextField label={t('product.catalog.field.name')} required />
-            )}
-          />
-          {kind === 'categories' ? (
+          {fields.has('name') && (
+            <form.AppField
+              name='name'
+              children={(field) => (
+                <field.TextField label={t('product.catalog.field.name')} required />
+              )}
+            />
+          )}
+          {kind === 'categories' && fields.has('parent_id') ? (
             <form.AppField
               name='parent'
               children={(field) => (
@@ -441,38 +550,44 @@ function CatalogFormDialog({
                   options={[
                     { value: 'none', label: t('product.catalog.parent.none') },
                     ...items
-                      .filter((item) => item.id !== record?.id)
+                      .filter((item) => item.id !== record?.id && item.name)
                       .map((item) => ({ value: item.name, label: item.name }))
                   ]}
                 />
               )}
             />
           ) : null}
-          <div className={kind === 'categories' ? '' : 'md:col-span-2'}>
-            <form.AppField
-              name='description'
-              children={(field) => <field.TextareaField label={t('product.field.description')} />}
-            />
-          </div>
-          <form.AppField
-            name='image'
-            children={(field) => (
-              <field.FileUploadField label={t('product.field.image')} maxFiles={1} />
-            )}
-          />
-          <form.AppField
-            name='status'
-            children={(field) => (
-              <field.RadioGroupField
-                label={t('customer.field.status')}
-                required
-                options={[
-                  { value: 'active', label: t('customer.status.active') },
-                  { value: 'inactive', label: t('customer.status.inactive') }
-                ]}
+          {fields.has('desc') && (
+            <div className={kind === 'categories' ? '' : 'md:col-span-2'}>
+              <form.AppField
+                name='description'
+                children={(field) => <field.TextareaField label={t('product.field.description')} />}
               />
-            )}
-          />
+            </div>
+          )}
+          {fields.has('image') && (
+            <form.AppField
+              name='image'
+              children={(field) => (
+                <field.FileUploadField label={t('product.field.image')} maxFiles={1} />
+              )}
+            />
+          )}
+          {fields.has('status') && (
+            <form.AppField
+              name='status'
+              children={(field) => (
+                <field.RadioGroupField
+                  label={t('customer.field.status')}
+                  required
+                  options={[
+                    { value: 'active', label: t('customer.status.active') },
+                    { value: 'inactive', label: t('customer.status.inactive') }
+                  ]}
+                />
+              )}
+            />
+          )}
         </form>
         <DialogFooter className='mx-0 mb-0 rounded-b-xl px-6 py-4'>
           <Button type='button' variant='outline' onClick={() => onOpenChange(false)}>

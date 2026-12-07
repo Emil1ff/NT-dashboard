@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useAccess } from '@core/access/AccessProvider';
 import { Button } from '@shared/components/ui/Button';
 import { Checkbox } from '@shared/components/ui/Checkbox';
 import {
@@ -35,6 +36,9 @@ export function CouponProductsDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useI18n();
+  const { can } = useAccess();
+  const canCreate = can('coupons.products.create');
+  const canDelete = can('coupons.products.delete');
   const [details, setDetails] = useState<CouponProductDetails | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [search, setSearch] = useState('');
@@ -67,8 +71,13 @@ export function CouponProductsDialog({
       (product) => !query || product.name.toLocaleLowerCase().includes(query)
     );
   }, [details?.products, search]);
+  const originalIds = new Set(details?.assignments.map((item) => item.productId));
+  const added = selectedIds.some((id) => !originalIds.has(id));
+  const removed = [...originalIds].some((id) => !selectedIds.includes(id));
+  const canSave = (added || removed) && (!added || canCreate) && (!removed || canDelete);
 
   function toggleProduct(productId: number, checked: boolean) {
+    if (checked !== originalIds.has(productId) && !(checked ? canCreate : canDelete)) return;
     setSelectedIds((current) =>
       checked
         ? current.includes(productId)
@@ -79,6 +88,7 @@ export function CouponProductsDialog({
   }
 
   async function save() {
+    if (!canSave || !details) return;
     setSaving(true);
     try {
       const result = await syncCouponProducts(coupon.id, selectedIds);
@@ -133,6 +143,11 @@ export function CouponProductsDialog({
                     <Checkbox
                       id={inputId}
                       checked={selectedIds.includes(product.id)}
+                      disabled={
+                        saving ||
+                        (selectedIds.includes(product.id) === originalIds.has(product.id) &&
+                          !(originalIds.has(product.id) ? canDelete : canCreate))
+                      }
                       onCheckedChange={(checked) => toggleProduct(product.id, checked)}
                     />
                     <span className='min-w-0 flex-1 truncate text-sm font-medium'>
@@ -155,13 +170,15 @@ export function CouponProductsDialog({
           <Button type='button' variant='outline' onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button
-            type='button'
-            disabled={loading || saving || !details}
-            onClick={() => void save()}
-          >
-            {t('management.action.save')}
-          </Button>
+          {(canCreate || canDelete) && (
+            <Button
+              type='button'
+              disabled={loading || saving || !canSave}
+              onClick={() => void save()}
+            >
+              {t('management.action.save')}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

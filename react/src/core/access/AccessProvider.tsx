@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { getSessionAccess, type SessionAccess } from '@services/api/auth/accessApi';
 import { getSessionBootstrap } from '@services/api/auth/sessionWarmup';
+import { POS_ACCESS_DENIED_EVENT, PosApiError } from '@services/api/pos/posClient';
 import type { NavigationAccessKey, RequestedPermissionKey } from './accessConfig';
 import { Button } from '@shared/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@shared/components/ui/Card';
@@ -25,6 +26,7 @@ interface AccessContextValue {
 }
 
 const AccessContext = createContext<AccessContextValue | null>(null);
+const permissionChangeKey = 'pos:permissions-changed';
 
 export function AccessProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
@@ -50,7 +52,10 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const reload = useCallback(() => load(true), [load]);
+  const reload = useCallback(async () => {
+    localStorage.setItem(permissionChangeKey, String(Date.now()));
+    await load(true);
+  }, [load]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- Hydrate branch-scoped access from the API after the branch gate resolves.
@@ -58,22 +63,46 @@ export function AccessProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   useEffect(() => {
-    if (loading || !access?.refresh_at) return;
+    if (loading || !access) return;
 
     const lifetime = new AbortController();
+    const refreshState = { inFlight: false, retryTimer: undefined as number | undefined };
     async function refresh() {
-      if (lifetime.signal.aborted) return;
+      if (lifetime.signal.aborted || refreshState.inFlight) return;
+      refreshState.inFlight = true;
+      window.clearTimeout(refreshState.retryTimer);
       try {
         const next = await getSessionAccess(true);
         if (!lifetime.signal.aborted) setAccess(next);
-      } catch {
-        if (!lifetime.signal.aborted) window.setTimeout(refresh, 15_000);
+      } catch (reason) {
+        if (lifetime.signal.aborted) return;
+        if (reason instanceof PosApiError && [401, 403].includes(reason.statusCode)) {
+          setAccess(null);
+          setError(reason.message);
+          return;
+        }
+        refreshState.retryTimer = window.setTimeout(refresh, 15_000);
+      } finally {
+        refreshState.inFlight = false;
       }
     }
-    const timer = window.setTimeout(refresh, Math.max(1_000, access.refresh_at * 1_000 - Date.now()));
+    function onStorage(event: StorageEvent) {
+      if (event.key === permissionChangeKey) void refresh();
+    }
+    const timer = window.setTimeout(
+      refresh,
+      Math.max(
+        1_000,
+        Math.min(30_000, access.refresh_at ? access.refresh_at * 1_000 - Date.now() : 30_000)
+      )
+    );
+    window.addEventListener('storage', onStorage, { signal: lifetime.signal });
+    window.addEventListener('focus', refresh, { signal: lifetime.signal });
+    window.addEventListener(POS_ACCESS_DENIED_EVENT, refresh, { signal: lifetime.signal });
     return () => {
       lifetime.abort();
       window.clearTimeout(timer);
+      window.clearTimeout(refreshState.retryTimer);
     };
   }, [access, loading]);
 

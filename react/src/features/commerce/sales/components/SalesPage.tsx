@@ -18,6 +18,7 @@ import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
 import { useAccess } from '@core/access/AccessProvider';
+import { purchaseExportFormats } from '@core/access/accessConfig';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { SaleDetailAction } from './SaleDetailAction';
 import { getSales, getSalesWarehouseNames } from '@services/api/sales/salesApi';
@@ -30,6 +31,10 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const { can, canNavigate } = useAccess();
   const navigate = useNavigate();
   const ordered = mode === 'ordered';
+  const tableModule = ordered ? 'invoice_backorders' : 'invoices';
+  const canSearch = can(`${tableModule}.search`);
+  const canReload = can(`${tableModule}.reload`);
+  const formats = purchaseExportFormats.filter((format) => can(`${tableModule}.${format}`));
   const canCreate = can(ordered ? 'invoice_backorder_create.create' : 'invoice_create_edit.create');
   const canList = !ordered || can('invoice_backorders.view');
   const title = t(ordered ? 'sales.checkout.orderTitle' : 'sales.title');
@@ -138,11 +143,11 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
             ariaLabel={title}
             loading={loading}
             error={error}
-            onRetry={() => void load()}
+            onRetry={canReload ? () => void load() : undefined}
             fillRows
             options={{
               data: rows,
-              columns: getColumns(t, canViewInvoice, () => void load()),
+              columns: getColumns(t, canViewInvoice, canSearch, () => void load()),
               mode: 'client',
               shallow: true,
               debounceMs: 300,
@@ -154,6 +159,8 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
             actionComponent={SalesTableActions}
             actionProps={{
               canCreate,
+              canReload,
+              formats,
               createLabel,
               onCreate: openCashier,
               onRefresh: () => void load(true)
@@ -189,6 +196,7 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
 function getColumns(
   t: Translate,
   canViewInvoice: boolean,
+  canSearch: boolean,
   onChanged: () => void
 ): ColumnDef<DataTableFeatures, SaleRecord>[] {
   return [
@@ -207,7 +215,7 @@ function getColumns(
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label={t('sales.invoiceNumber')} />
       ),
-      enableColumnFilter: true,
+      enableColumnFilter: canSearch,
       meta: {
         label: t('sales.invoiceNumber'),
         placeholder: t('sales.search'),
@@ -312,6 +320,8 @@ function DeliveryBadge({ status }: { status: SaleRecord['deliveryStatus'] }) {
 interface SalesTableActionsProps {
   table: ReactTable<DataTableFeatures, SaleRecord, unknown>;
   canCreate: boolean;
+  canReload: boolean;
+  formats: Array<(typeof purchaseExportFormats)[number]>;
   createLabel: string;
   onCreate: () => void;
   onRefresh: () => void;
@@ -320,6 +330,8 @@ interface SalesTableActionsProps {
 function SalesTableActions({
   table,
   canCreate,
+  canReload,
+  formats,
   createLabel,
   onCreate,
   onRefresh
@@ -344,20 +356,25 @@ function SalesTableActions({
           {createLabel}
         </Button>
       ) : null}
-      <DataTableExportButtons
-        table={table}
-        columns={exportColumns}
-        fileName='sales-invoices'
-        title={t('sales.title')}
-        locale={locale}
-        labels={{ csv: 'CSV', excel: 'Excel', pdf: 'PDF', print: t('customer.toolbar.print') }}
-        popupBlockedMessage={t('customer.export.popupBlocked')}
-        pdfHintMessage={t('customer.export.pdfHint')}
-      />
-      <Button variant='outline' onClick={onRefresh}>
-        <Icons.refresh data-icon='inline-start' />
-        {t('customer.toolbar.refresh')}
-      </Button>
+      {formats.length > 0 && (
+        <DataTableExportButtons
+          table={table}
+          columns={exportColumns}
+          fileName='sales-invoices'
+          title={t('sales.title')}
+          locale={locale}
+          labels={{ csv: 'CSV', excel: 'Excel', pdf: 'PDF', print: t('customer.toolbar.print') }}
+          popupBlockedMessage={t('customer.export.popupBlocked')}
+          pdfHintMessage={t('customer.export.pdfHint')}
+          formats={formats}
+        />
+      )}
+      {canReload && (
+        <Button variant='outline' onClick={onRefresh}>
+          <Icons.refresh data-icon='inline-start' />
+          {t('customer.toolbar.refresh')}
+        </Button>
+      )}
     </DataTableActionGroup>
   );
 }

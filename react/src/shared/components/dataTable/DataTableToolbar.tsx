@@ -28,10 +28,9 @@ export function DataTableToolbar<TData extends RowData>({
   ...props
 }: DataTableToolbarProps<TData>) {
   const { t } = useSharedI18n();
-  const columns = React.useMemo(
-    () => table.getAllColumns().filter((column) => column.getCanFilter()),
-    [table]
-  );
+  const columns = table
+    .getAllColumns()
+    .filter((column) => column.getCanFilter() && column.columnDef.meta?.variant);
 
   function onReset() {
     table.resetColumnFilters(true);
@@ -51,25 +50,29 @@ export function DataTableToolbar<TData extends RowData>({
         {columns.map((column) => (
           <DataTableToolbarFilter key={column.id} column={column} />
         ))}
-        <Subscribe source={table.atoms.columnFilters} selector={(filters) => filters.length > 0}>
-          {(isFiltered) =>
-            isFiltered && (
-              <Button
-                aria-label={t('table.clearFilters')}
-                variant='outline'
-                className='border-dashed'
-                onClick={onReset}
-              >
-                <IconX />
-                {t('table.reset')}
-              </Button>
-            )
-          }
-        </Subscribe>
+        {columns.length > 0 && (
+          <Subscribe source={table.atoms.columnFilters} selector={(filters) => filters.length > 0}>
+            {(isFiltered) =>
+              isFiltered && (
+                <Button
+                  aria-label={t('table.clearFilters')}
+                  variant='outline'
+                  className='border-dashed'
+                  onClick={onReset}
+                >
+                  <IconX />
+                  {t('table.reset')}
+                </Button>
+              )
+            }
+          </Subscribe>
+        )}
       </div>
       <div className='flex w-full min-w-0 flex-wrap items-center gap-2 2xl:w-auto 2xl:justify-end'>
         {children}
-        {showViewOptions ? <DataTableViewOptions table={table} align='end' /> : null}
+        {showViewOptions && table.getAllLeafColumns().some((column) => column.getCanHide()) ? (
+          <DataTableViewOptions table={table} align='end' />
+        ) : null}
       </div>
     </div>
   );
