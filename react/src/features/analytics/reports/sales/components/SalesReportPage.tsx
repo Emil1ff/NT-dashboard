@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useAccess } from '@core/access/AccessProvider';
+import { purchaseExportFormats } from '@core/access/accessConfig';
 import { formatCurrency, localeTags, type TranslationKey } from '@core/i18n/i18n';
 import PageContainer from '@core/layout/PageContainer';
 import { Icons } from '@shared/components/Icons';
@@ -333,6 +335,11 @@ function SalesReportActions({
   table: ReactTable<DataTableFeatures, SalesReportRow, unknown>;
 }) {
   const { locale, t } = useI18n();
+  const { can } = useAccess();
+  const formats = purchaseExportFormats.filter((format) =>
+    can(format === 'print' ? 'sales_reports.print.view' : 'sales_reports.export')
+  );
+  if (!formats.length) return null;
   const columns: DataTableExportColumn<SalesReportRow>[] = [
     { label: 'ID', getValue: (item) => item.id },
     { label: t('salesReport.invoiceId'), getValue: (item) => item.invoiceId },
@@ -350,6 +357,7 @@ function SalesReportActions({
     <DataTableActionGroup>
       <DataTableExportButtons
         table={table}
+        formats={formats}
         columns={columns}
         fileName='sales-report'
         title={t('salesReport.title')}

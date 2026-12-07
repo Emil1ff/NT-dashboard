@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useAccess } from '@core/access/AccessProvider';
+import { purchaseExportFormats } from '@core/access/accessConfig';
 import { formatCurrency, localeTags, type TranslationKey } from '@core/i18n/i18n';
 import PageContainer from '@core/layout/PageContainer';
 import { Icons } from '@shared/components/Icons';
@@ -85,7 +87,9 @@ export function ExpenseReportPage({ data }: { data: ExpenseReportResponse }) {
           month: '2-digit',
           year: 'numeric'
         }).format(new Date(`${item.date}T00:00:00`)),
-        description: descriptionKeys[item.description] ? t(descriptionKeys[item.description]) : item.description,
+        description: descriptionKeys[item.description]
+          ? t(descriptionKeys[item.description])
+          : item.description,
         category: categoryKeys[item.category] ? t(categoryKeys[item.category]) : item.category,
         total: item.total,
         note: noteKeys[item.note] ? t(noteKeys[item.note]) : item.note
@@ -245,6 +249,11 @@ function ExpenseReportActions({
   table: ReactTable<DataTableFeatures, ExpenseReportRow, unknown>;
 }) {
   const { locale, t } = useI18n();
+  const { can } = useAccess();
+  const formats = purchaseExportFormats.filter((format) =>
+    can(format === 'print' ? 'expense_reports.print.view' : `expense_reports.${format}.export`)
+  );
+  if (!formats.length) return null;
   const columns: DataTableExportColumn<ExpenseReportRow>[] = [
     { label: 'ID', getValue: (item) => item.id },
     { label: t('expenseReport.date'), getValue: (item) => item.date },
@@ -258,6 +267,7 @@ function ExpenseReportActions({
     <DataTableActionGroup>
       <DataTableExportButtons
         table={table}
+        formats={formats}
         columns={columns}
         fileName='expense-report'
         title={t('expenseReport.title')}

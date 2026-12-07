@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useAccess } from '@core/access/AccessProvider';
 import { formatCurrency, localeTags, type TranslationKey } from '@core/i18n/i18n';
 import PageContainer from '@core/layout/PageContainer';
 import { Icons } from '@shared/components/Icons';
@@ -119,7 +120,7 @@ export function ProductionSnapshotReportPage({
               initialState: { pagination: { pageIndex: 0, pageSize: 10 } }
             }}
             actionComponent={ProductionActions}
-            actionProps={{ title: t(titles[kind]), currencyTotal }}
+            actionProps={{ title: t(titles[kind]), costReport: kind === 'productionCost' }}
           />
         </div>
       </div>
@@ -174,14 +175,21 @@ function ProductionTotal({ value }: { value: number }) {
 
 interface ProductionActionsProps {
   title: string;
-  currencyTotal: boolean;
+  costReport: boolean;
 }
 
 function ProductionActions({
   table,
-  title
+  title,
+  costReport
 }: ProductionActionsProps & { table: ReactTable<DataTableFeatures, ProductionRow, unknown> }) {
   const { locale, t } = useI18n();
+  const { can } = useAccess();
+  if (
+    !can('production_integration.production_reports.export') &&
+    !(costReport && can('production_integration.production_costs.export'))
+  )
+    return null;
   const columns: DataTableExportColumn<ProductionRow>[] = [
     { label: 'ID', getValue: (item) => item.id },
     { label: t('reportSuite.production.remoteId'), getValue: (item) => item.remoteId },
