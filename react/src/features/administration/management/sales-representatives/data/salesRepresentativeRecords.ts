@@ -1,3 +1,4 @@
+﻿import type { SalesRepresentativeInput } from '@services/api/management/sales-representatives/salesRepresentativeApi';
 import {
   deleteManagementSalesRepresentative,
   getManagementSalesRepresentatives,
@@ -14,7 +15,7 @@ export async function loadSalesRepresentativeRecords(): Promise<SalesRepresentat
 }
 
 export async function saveSalesRepresentativeRecord(
-  record: Omit<SalesRepresentativeRecord, 'id'>,
+  record: SalesRepresentativeInput,
   representativeId?: string
 ): Promise<void> {
   await saveManagementSalesRepresentative(record, representativeId);

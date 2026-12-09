@@ -2,6 +2,9 @@
 
 import { useState } from 'react';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useAccess } from '@core/access/AccessProvider';
+import { usePosBranch } from '@core/layout/PosBranchGate';
+import { loadCustomerLookupPage } from '@services/api/customer/customerApi';
 import { Button } from '@shared/components/ui/Button';
 import {
   Dialog,
@@ -14,7 +17,6 @@ import {
 import { FieldGroup } from '@shared/components/ui/Field';
 import { useAppForm } from '@shared/lib/form';
 import type {
-  GiftCardCustomerOption,
   GiftCardIssueInput,
   GiftCardRecord
 } from '@services/api/marketing/gift-cards/giftCardTypes';
@@ -26,7 +28,7 @@ import {
 interface GiftCardIssueDialogProps {
   open: boolean;
   card: GiftCardRecord;
-  customers: GiftCardCustomerOption[];
+  defaults: { notes?: string | null };
   saving: boolean;
   onOpenChange: (open: boolean) => void;
   onIssue: (values: GiftCardIssueInput) => Promise<void>;
@@ -35,38 +37,46 @@ interface GiftCardIssueDialogProps {
 export function GiftCardIssueDialog({
   open,
   card,
-  customers,
+  defaults,
   saving,
   onOpenChange,
   onIssue
 }: GiftCardIssueDialogProps) {
   const { t } = useI18n();
+  const { can } = useAccess();
+  const { selectedBranch } = usePosBranch();
   const [submitError, setSubmitError] = useState('');
-  const defaults: GiftCardIssueFormValues = {
+  const canPickCustomer =
+    can('customers.view') && can('gift_card_create_edit.fields.customer_id.update');
+  const editDate = can('gift_card_create_edit.fields.payment_date.update');
+  const editBank = can('gift_card_create_edit.fields.bank_info.update');
+  const editNote = can('gift_card_create_edit.fields.notes.update');
+  const defaultValues: GiftCardIssueFormValues = {
     customerId: '',
-    issueAmount: '',
+    issueAmount: undefined,
     paymentType: 'cash',
     paymentDate: '',
     bankAccountNumber: '',
     bankTransactionNumber: '',
     bankDate: '',
-    note: card.note ?? ''
+    note: defaults.notes ?? ''
   };
   const form = useAppForm({
-    defaultValues: defaults,
+    defaultValues,
     validators: { onSubmit: createGiftCardIssueSchema(t) },
     onSubmit: async ({ value }) => {
+      if (value.issueAmount === undefined) return;
       setSubmitError('');
       try {
         await onIssue({
-          customerId: value.customerId ? Number(value.customerId) : undefined,
-          issueAmount: Number(value.issueAmount),
+          customerId: canPickCustomer && value.customerId ? Number(value.customerId) : undefined,
+          issueAmount: value.issueAmount,
           paymentType: value.paymentType,
-          paymentDate: value.paymentDate || undefined,
+          paymentDate: editDate && value.paymentDate ? value.paymentDate : undefined,
           bankAccountNumber: value.bankAccountNumber || undefined,
           bankTransactionNumber: value.bankTransactionNumber || undefined,
           bankDate: value.bankDate || undefined,
-          note: value.note
+          note: editNote ? value.note : undefined
         });
       } catch (reason) {
         setSubmitError(reason instanceof Error ? reason.message : String(reason));
@@ -91,19 +101,20 @@ export function GiftCardIssueDialog({
           }}
         >
           <FieldGroup>
-            <form.AppField
-              name='customerId'
-              children={(field) => (
-                <field.SelectField
-                  label={t('marketing.cards.assign.customer')}
-                  placeholder={t('marketing.cards.issue.noCustomer')}
-                  options={customers.map((customer) => ({
-                    value: String(customer.id),
-                    label: customer.name
-                  }))}
-                />
-              )}
-            />
+            {canPickCustomer && (
+              <form.AppField
+                name='customerId'
+                children={(field) => (
+                  <field.ComboboxField
+                    label={t('marketing.cards.assign.customer')}
+                    placeholder={t('marketing.cards.issue.noCustomer')}
+                    loadPage={loadCustomerLookupPage}
+                    lookupKey={['customer-options', selectedBranch.id]}
+                    clearable
+                  />
+                )}
+              />
+            )}
             <form.AppField
               name='issueAmount'
               children={(field) => (
@@ -124,24 +135,28 @@ export function GiftCardIssueDialog({
                   required
                   options={[
                     { value: 'cash', label: t('marketing.cards.issue.cash') },
-                    { value: 'bank', label: t('marketing.cards.issue.bank') },
+                    ...(editBank
+                      ? [{ value: 'bank', label: t('marketing.cards.issue.bank') }]
+                      : []),
                     { value: 'online', label: t('marketing.cards.issue.online') }
                   ]}
                 />
               )}
             />
-            <form.AppField
-              name='paymentDate'
-              children={(field) => (
-                <field.TextField
-                  type='datetime-local'
-                  label={t('marketing.cards.issue.paymentDate')}
-                />
-              )}
-            />
+            {editDate && (
+              <form.AppField
+                name='paymentDate'
+                children={(field) => (
+                  <field.TextField
+                    type='datetime-local'
+                    label={t('marketing.cards.issue.paymentDate')}
+                  />
+                )}
+              />
+            )}
             <form.Subscribe selector={(state) => state.values.paymentType}>
               {(paymentType) =>
-                paymentType === 'bank' ? (
+                paymentType === 'bank' && editBank ? (
                   <div className='grid gap-3 rounded-md border p-3 sm:grid-cols-2'>
                     <form.AppField
                       name='bankAccountNumber'
@@ -175,17 +190,19 @@ export function GiftCardIssueDialog({
                 ) : null
               }
             </form.Subscribe>
-            <form.AppField
-              name='note'
-              children={(field) => (
-                <field.TextareaField
-                  label={t('marketing.cards.field.note')}
-                  rows={3}
-                  maxLength={1000}
-                  showCount
-                />
-              )}
-            />
+            {editNote && (
+              <form.AppField
+                name='note'
+                children={(field) => (
+                  <field.TextareaField
+                    label={t('marketing.cards.field.note')}
+                    rows={3}
+                    maxLength={1000}
+                    showCount
+                  />
+                )}
+              />
+            )}
             {submitError ? (
               <p role='alert' className='text-sm text-destructive'>
                 {submitError}

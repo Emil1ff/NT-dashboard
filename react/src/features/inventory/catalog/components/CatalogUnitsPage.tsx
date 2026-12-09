@@ -3,12 +3,15 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
+import { useAccess } from '@core/access/AccessProvider';
+import { unitCatalogAccess } from '@core/access/accessConfig';
 import type { TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
 import PageContainer from '@core/layout/PageContainer';
 import { Icons } from '@shared/components/Icons';
 import { DataTableActionGroup } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useServerList } from '@shared/hooks/useServerList';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import {
   AlertDialog,
@@ -44,11 +47,7 @@ import {
   getCatalogUnits,
   saveCatalogUnit
 } from '@services/api/catalog/catalogApi';
-import type {
-  CatalogResponse,
-  CatalogUnit,
-  CatalogUnitKind
-} from '@services/api/catalog/catalogTypes';
+import type { CatalogUnit, CatalogUnitKind } from '@services/api/catalog/catalogTypes';
 import { createCatalogUnitSchema, type CatalogUnitFormValues } from '../schemas/catalogUnitSchema';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
@@ -69,46 +68,66 @@ const unitCopy: Record<
   }
 };
 
-export function CatalogUnitsPage({
-  data,
-  kind
-}: {
-  data: CatalogResponse<CatalogUnit>;
-  kind: CatalogUnitKind;
-}) {
+export function CatalogUnitsPage({ kind }: { kind: CatalogUnitKind }) {
   const { t } = useI18n();
-  const [items, setItems] = useState(data.items);
+  const { can } = useAccess();
   const [editing, setEditing] = useState<CatalogUnit | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const { list: listModule, form: formModule } = unitCatalogAccess[kind];
+  const canWriteName = can(`${formModule}.fields.name.update`);
+  const canCreate = can(`${formModule}.create`) && canWriteName;
+  const canEdit = can(`${formModule}.update`) && canWriteName;
+  const canDelete = can(`${listModule}.delete`);
+  const canSeeActions = can(`${listModule}.fields.action.view`) && (canEdit || canDelete);
+  const canSearch = can(`${listModule}.search`);
+  const canRefresh = can(`${listModule}.reload`);
+  const visibleColumns = new Set([
+    can(`${listModule}.fields.row_index.view`) && 'id',
+    can(`${listModule}.fields.name.view`) && 'name',
+    canSeeActions && 'actions'
+  ]);
 
   async function save(name: string) {
-    const response = await saveCatalogUnit(kind, { name }, editing?.id);
-    setItems(response.items);
+    await saveCatalogUnit(kind, { name }, editing?.id);
+    void list.refresh().catch(() => undefined);
     setFormOpen(false);
     setEditing(null);
     toast.success(t(editing ? 'catalog.updated' : 'catalog.created'));
   }
 
   async function remove(id: number) {
-    const response = await deleteCatalogUnit(kind, id);
-    setItems(response.items);
+    await deleteCatalogUnit(kind, id);
+    void list.refresh().catch(() => undefined);
     toast.success(t('catalog.deleted'));
   }
 
   async function refresh() {
-    const response = await getCatalogUnits(kind);
-    setItems(response.items);
+    await list.refresh();
     toast.success(t('catalog.refreshed'));
   }
 
   const columns = getUnitColumns(
     t,
     kind,
-    (item) => {
-      setEditing(item);
-      setFormOpen(true);
-    },
-    remove
+    canSearch,
+    canEdit
+      ? (item) => {
+          setEditing(item);
+          setFormOpen(true);
+        }
+      : undefined,
+    canDelete ? remove : undefined
+  ).filter((column) =>
+    visibleColumns.has('accessorKey' in column ? column.accessorKey : (column.id ?? ''))
+  );
+  const showRows = columns.length > 0;
+
+  const list = useServerList(
+    ['catalog-units', kind],
+    columns,
+    (options) => getCatalogUnits(kind, options),
+    (page) => page.total,
+    { enabled: showRows }
   );
 
   return (
@@ -118,10 +137,15 @@ export function CatalogUnitsPage({
           key={kind}
           ariaLabel={t(unitCopy[kind].title)}
           fillRows
+          showRows={showRows}
+          loading={list.loading}
+          error={list.error}
+          onRetry={canRefresh ? () => void list.refresh().catch(() => undefined) : undefined}
           options={{
-            data: items,
+            data: list.data?.items ?? [],
             columns,
-            mode: 'client',
+            mode: 'server',
+            pageCount: list.pageCount,
             shallow: true,
             debounceMs: 300,
             initialState: {
@@ -131,15 +155,17 @@ export function CatalogUnitsPage({
           }}
           actionComponent={UnitTableActions}
           actionProps={{
-            onCreate: () => {
-              setEditing(null);
-              setFormOpen(true);
-            },
-            onRefresh: refresh
+            onCreate: canCreate
+              ? () => {
+                  setEditing(null);
+                  setFormOpen(true);
+                }
+              : undefined,
+            onRefresh: canRefresh && showRows ? refresh : undefined
           }}
         />
       </div>
-      {formOpen ? (
+      {formOpen && (editing ? canEdit : canCreate) ? (
         <UnitFormDialog
           key={`${kind}-${editing?.id ?? 'create'}`}
           kind={kind}
@@ -159,8 +185,9 @@ export function CatalogUnitsPage({
 function getUnitColumns(
   t: Translate,
   kind: CatalogUnitKind,
-  onEdit: (item: CatalogUnit) => void,
-  onDelete: (id: number) => void
+  canSearch: boolean,
+  onEdit?: (item: CatalogUnit) => void,
+  onDelete?: (id: number) => void
 ): ColumnDef<DataTableFeatures, CatalogUnit>[] {
   return [
     {
@@ -178,7 +205,7 @@ function getUnitColumns(
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label={t(unitCopy[kind].field)} />
       ),
-      enableColumnFilter: true,
+      enableColumnFilter: canSearch,
       meta: {
         label: t(unitCopy[kind].field),
         placeholder: t('catalog.search'),
@@ -203,29 +230,31 @@ function UnitRowActions({
   onDelete
 }: {
   item: CatalogUnit;
-  onEdit: (item: CatalogUnit) => void;
-  onDelete: (id: number) => void;
+  onEdit?: (item: CatalogUnit) => void;
+  onDelete?: (id: number) => void;
 }) {
   const { t } = useI18n();
   const [deleteOpen, setDeleteOpen] = useState(false);
   return (
     <>
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('catalog.delete.title')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('catalog.delete.description', { name: item.name })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction variant='destructive' onClick={() => onDelete(item.id)}>
-              {t('customer.actions.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {onDelete ? (
+        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('catalog.delete.title')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('catalog.delete.description', { name: item.name })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+              <AlertDialogAction variant='destructive' onClick={() => onDelete(item.id)}>
+                {t('customer.actions.delete')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger render={<Button variant='outline' size='icon' />}>
           <span className='sr-only'>{t('customer.actions.openMenu')}</span>
@@ -235,14 +264,18 @@ function UnitRowActions({
           <DropdownMenuGroup>
             <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
           </DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => onEdit(item)}>
-            <Icons.edit className='mr-2 size-4' />
-            {t('customer.actions.edit')}
-          </DropdownMenuItem>
-          <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
-            <Icons.trash className='mr-2 size-4' />
-            {t('customer.actions.delete')}
-          </DropdownMenuItem>
+          {onEdit ? (
+            <DropdownMenuItem onClick={() => onEdit(item)}>
+              <Icons.edit className='mr-2 size-4' />
+              {t('customer.actions.edit')}
+            </DropdownMenuItem>
+          ) : null}
+          {onDelete ? (
+            <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
+              <Icons.trash className='mr-2 size-4' />
+              {t('customer.actions.delete')}
+            </DropdownMenuItem>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </>
@@ -251,22 +284,26 @@ function UnitRowActions({
 
 interface UnitTableActionsProps {
   table: ReactTable<DataTableFeatures, CatalogUnit, unknown>;
-  onCreate: () => void;
-  onRefresh: () => void;
+  onCreate?: () => void;
+  onRefresh?: () => void;
 }
 
 function UnitTableActions({ onCreate, onRefresh }: UnitTableActionsProps) {
   const { t } = useI18n();
   return (
     <DataTableActionGroup>
-      <Button onClick={onCreate}>
-        <Icons.add data-icon='inline-start' />
-        {t('warehouse.add')}
-      </Button>
-      <Button variant='outline' onClick={onRefresh}>
-        <Icons.refresh data-icon='inline-start' />
-        {t('customer.toolbar.refresh')}
-      </Button>
+      {onCreate ? (
+        <Button onClick={onCreate}>
+          <Icons.add data-icon='inline-start' />
+          {t('warehouse.add')}
+        </Button>
+      ) : null}
+      {onRefresh ? (
+        <Button variant='outline' onClick={onRefresh}>
+          <Icons.refresh data-icon='inline-start' />
+          {t('customer.toolbar.refresh')}
+        </Button>
+      ) : null}
     </DataTableActionGroup>
   );
 }
@@ -282,14 +319,20 @@ function UnitFormDialog({
   record: CatalogUnit | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (name: string) => void;
+  onSave: (name: string) => Promise<void>;
 }) {
   const { t } = useI18n();
   const defaultValues: CatalogUnitFormValues = { name: record?.name ?? '' };
   const form = useAppForm({
     defaultValues,
     validators: { onSubmit: createCatalogUnitSchema(t) },
-    onSubmit: ({ value }) => onSave(value.name)
+    onSubmit: async ({ value }) => {
+      try {
+        await onSave(value.name);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t('common.error'));
+      }
+    }
   });
 
   return (

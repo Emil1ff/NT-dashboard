@@ -4,6 +4,8 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { useAccess } from '@core/access/AccessProvider';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppSelector } from '@core/store/hooks';
@@ -45,35 +47,55 @@ import { Switch } from '@shared/components/ui/Switch';
 import { Textarea } from '@shared/components/ui/Textarea';
 import {
   createSale,
+  decodeOrderedCheckoutDraft,
   deleteHeldSale,
   getHeldSales,
   getSaleCatalog,
   getSaleCustomers,
+  quoteCheckoutCoupon,
+  quoteCheckoutCards,
   requestSalePriceApproval,
   holdSale,
   openCheckoutShift,
+  orderedDraftSnapshot,
   restoreHeldSale
 } from '@services/api/sales/salesApi';
+import { getOrderedSaleDraft, saveCheckoutOrderedDraft } from '@services/api/accounting/orderedSaleDraftApi';
 import { PosApiError } from '@services/api/pos/posClient';
 import type {
   HeldSale,
   HeldSaleDraft,
   SaleAddress,
+  SaleBankField,
+  SaleBankInfo,
   SaleInput,
+  SaleExpense,
+  SaleExpenseOptions,
   SaleLineInput,
+  SaleMarketingCard,
   SaleMode,
   SaleOption,
   SaleOptions,
   SalePaymentType
 } from '@services/api/sales/salesTypes';
 
+import { summarizeSplitPayments, type SplitPaymentInputs } from '../checkoutPayments';
+import { CheckoutMarketingCards } from './CheckoutMarketingCards';
+import { CheckoutSplitPaymentFields } from './CheckoutSplitPaymentFields';
 import { CheckoutSearchInput, TouchKeypad } from './CheckoutTouchKeys';
 import { CloseCashierShiftDialog } from './CloseCashierShiftDialog';
+import { CheckoutRepresentativePicker } from './CheckoutRepresentativePicker';
+import { CheckoutExpensesDialog } from './CheckoutExpensesDialog';
+import { printSaleReceipt } from '../printSaleReceipt';
+import { CheckoutReceiptDialog } from './CheckoutReceiptDialog';
 import { CheckoutPriceApproval } from './CheckoutPriceApproval';
 import { readCheckoutDraft, saveCheckoutDraft } from '../checkoutDraftStorage';
 
 type SaleProduct = SaleOptions['products'][number];
 type CartLine = SaleLineInput & { stock: number | null };
+
+const initialHeldQuery = { page: 1, date: '', descending: true };
+type HeldQuery = typeof initialHeldQuery;
 
 function localDate(offset = 0) {
   const date = new Date();
@@ -109,12 +131,27 @@ const emptyAddress: SaleAddress = {
   country: ''
 };
 
-export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
+const bankPermissionFields = {
+  ac_no: 'bank_account_number',
+  t_no: 'bank_transaction_no',
+  date: 'bank_transaction_date'
+} as const;
+
+export function SalesCheckoutPage({
+  mode = 'normal',
+  draftId,
+  draftMode = false
+}: {
+  mode?: SaleMode;
+  draftId?: string;
+  draftMode?: boolean;
+}) {
   const ordered = mode === 'ordered';
   const module = ordered ? 'invoice_backorder_create' : 'invoice_create_edit';
   const { can, access } = useAccess();
   const userId = useAppSelector(selectCurrentUser)?.id;
   const { locale, t } = useI18n();
+  const navigate = useNavigate();
   const searchRef = useRef<HTMLInputElement>(null);
   const customerRequest = useRef(false);
   const submitting = useRef(false);
@@ -128,12 +165,31 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const canCreateSale = can(`${module}.create`);
   const canManageItems = can(`${module}.fields.items.update`);
   const canEditQuantity = can(`${module}.fields.quantity.update`);
+  const canListOrderDrafts = ordered && can('invoice_backorder_create.draft.update');
+  const canSaveOrderDraft = ordered && canManageItems && canEditQuantity &&
+    can('invoice_backorder_create.fields.product_stock_id.update') &&
+    can('invoice_backorder_create.fields.product_info_id.update') &&
+    (draftId ? canListOrderDrafts : can('invoice_backorder_create.draft.create'));
+  const canOpenCheckout = canCreateSale && (!draftMode || canSaveOrderDraft);
+  const canConfirmOrderDraft = canSaveOrderDraft && can('invoice_backorder_create.draft.confirm');
+  const orderDraft = useQuery({
+    queryKey: ['ordered-checkout-draft', access.branch_id, userId, draftId],
+    queryFn: ({ signal }) => getOrderedSaleDraft(draftId!, signal),
+    enabled: canOpenCheckout && Boolean(draftId),
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false
+  });
+  const draftRequest = useRef<{ id: string; fingerprint: string; version?: number } | null>(null);
   const canEditPrice = can(`${module}.fields.selling_price.update`);
   const canEditDiscount = can(`${module}.fields.discount.update`);
   const canApplyLineDiscount = canEditDiscount && can(`${module}.discount.line.apply`);
+  const canUseCoupon =
+    canEditDiscount && can(`${module}.payment.coupon.use`) && can('coupons.apply');
   const canApplyGlobalDiscount = canEditDiscount && can(`${module}.discount.global.apply`);
   const canEditWarehouse = can(`${module}.fields.warehouse_id.update`);
   const canEditCustomer = can(`${module}.fields.customer_id.update`);
+  const canEditRepresentative = can(`${module}.fields.sale_representative_id.update`);
   const canEditDate = can(`${module}.fields.date.update`);
   const canEditDueDate = can(`${module}.fields.due_date.update`);
   const canEditNotes = can(`${module}.fields.notes.update`);
@@ -141,7 +197,19 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
 
   const canEditBilling = can(`${module}.fields.billing_name.update`);
   const canEditShipping = can(`${module}.fields.shipping_name.update`);
+  const canAddGiftCard = can(`${module}.payment.gift_card.use`);
+  const canAddCustomerCard = can(`${module}.payment.customer_card.use`);
+  const canScanCards =
+    can(`${module}.fields.payment_cards.update`) && (canAddGiftCard || canAddCustomerCard);
+  const canCollectBonus =
+    can(`${module}.fields.marketing_customer_card_id.update`) && canAddCustomerCard;
   const canEditPaymentType = can(`${module}.fields.payment_type.update`);
+  const canSplitPayment =
+    canEditPaymentType &&
+    can(`${module}.fields.payment_breakdowns.update`) &&
+    can(`${module}.fields.payment_breakdown_type.update`) &&
+    can(`${module}.fields.payment_breakdown_amount.update`) &&
+    can(`${module}.fields.payment_breakdown_received_amount.update`);
   const canEditPaid = can(`${module}.fields.total_paid.update`);
   const canEditReceived = can(`${module}.fields.received_amount.update`);
   const canSendStore = can(`${module}.fields.store_id.update`);
@@ -156,7 +224,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const canSetOpeningNote = can('cashier_shifts.fields.opening_note.update');
   const canCreateCreditSale = !ordered && can('invoice_create_edit.credit_sale.create');
   const canSearchProducts = can(`${module}.fields.product_picker_search.update`);
-  const canHoldSales = canManageItems && canEditQuantity && can(`${module}.cart.visibility.toggle`);
+  const canHoldSales = !draftMode && canManageItems && canEditQuantity && can(`${module}.cart.visibility.toggle`);
   const canEditHoldDuration = can(`${module}.cart.duration.update`);
   const paymentTypes = (['cash', 'card', 'bank'] as const).filter((type) => {
     if (type === 'cash') return can(`${module}.payment.cash.use`);
@@ -164,11 +232,13 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     return can(`${module}.payment.bank.use`);
   });
 
+  const canUseBank = paymentTypes.includes('bank');
   const [catalog, setCatalog] = useState<SaleProduct[]>([]);
   const [customers, setCustomers] = useState<SaleOptions['customers'] | null>(null);
   const [customerLoading, setCustomerLoading] = useState(false);
   const [customerError, setCustomerError] = useState('');
   const [catalogPage, setCatalogPage] = useState(1);
+  const [catalogDescending, setCatalogDescending] = useState(false);
   const [catalogHasMore, setCatalogHasMore] = useState(false);
   const [catalogRevision, setCatalogRevision] = useState(0);
   const [categories, setCategories] = useState<SaleOption[]>([]);
@@ -188,6 +258,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [customerId, setCustomerId] = useState('');
+  const [representativeId, setRepresentativeId] = useState<number>();
   const [query, setQuery] = useState('');
   const [productSearch, setProductSearch] = useState('');
   const [categoryId, setCategoryId] = useState('all');
@@ -195,9 +266,15 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const [date, setDate] = useState(today);
   const [dueDate, setDueDate] = useState('');
   const [paymentType, setPaymentType] = useState<SalePaymentType>(paymentTypes[0] ?? 'cash');
-  const [paid, setPaid] = useState('');
+  const [paidInput, setPaid] = useState<string | null>(null);
+  const [couponCode, setCouponCode] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [marketingCards, setMarketingCards] = useState<SaleMarketingCard[]>([]);
+  const [splitPayments, setSplitPayments] = useState<SplitPaymentInputs>();
   const [discountPercent, setDiscountPercent] = useState(0);
+  const [fixedDiscount, setFixedDiscount] = useState<number>();
   const [discountDraft, setDiscountDraft] = useState('0');
+  const [discountDraftType, setDiscountDraftType] = useState<'percent' | 'fixed'>('percent');
   const [creditSale, setCreditSale] = useState(false);
   const [delivery, setDelivery] = useState(false);
   const [notes, setNotes] = useState('');
@@ -207,12 +284,34 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     printOnReceipt: false
   });
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const canPrintReceipt = can('invoice_detail.print');
+  const [autoPrintReceipt, setAutoPrintReceipt] = useState(false);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [expenseOpen, setExpenseOpen] = useState(false);
+  const [expenses, setExpenses] = useState<SaleExpense[]>([]);
+  const [catalogBankFields, setBankFields] = useState<SaleBankField[]>([]);
+  const bankFields = useMemo(
+    () => canUseBank && can(`${module}.fields.bank_info.update`)
+      ? catalogBankFields.filter((field) => can(`${module}.fields.${bankPermissionFields[field]}.update`))
+      : [],
+    [canUseBank, can, module, catalogBankFields]
+  );
+  const [bankInput, setBankInput] = useState<SaleBankInfo>({});
+  const [expenseOptions, setExpenseOptions] = useState<SaleExpenseOptions>();
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [editingLineId, setEditingLineId] = useState<number | null>(null);
   const editingLine = cart.find((item) => item.productStockId === editingLineId);
   const [reservationMinutes, setReservationMinutes] = useState('15');
-  const [heldSales, setHeldSales] = useState<HeldSale[] | null>(null);
+  const [customerList, setCustomerList] = useState({
+    search: '',
+    page: 1,
+    lastPage: 1,
+    descending: false
+  });
+  const [heldResult, setHeldResult] = useState<Awaited<ReturnType<typeof getHeldSales>>>();
+  const [heldQuery, setHeldQuery] = useState(initialHeldQuery);
+  const heldRequest = useRef<AbortController>(null);
   const [heldOpen, setHeldOpen] = useState(false);
   const [heldLoading, setHeldLoading] = useState(false);
   const [holding, setHolding] = useState(false);
@@ -220,19 +319,25 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const [deletingId, setDeletingId] = useState('');
   const [saving, setSaving] = useState(false);
   const draftKey =
-    canCreateSale && canManageItems && userId && storeId === access.branch_id && warehouseId
-      ? `pos:checkout:v1:${userId}:${storeId}:${warehouseId}:${mode}`
+    canOpenCheckout && canManageItems && userId && storeId === access.branch_id && warehouseId
+      ? `pos:checkout:v1:${userId}:${storeId}:${warehouseId}:${draftId ?? (draftMode ? 'ordered-draft' : mode)}`
       : '';
   const [restoredKey, setRestoredKey] = useState('');
 
   const restoreDraft = useEffectEvent((key: string) => {
     const saved = readCheckoutDraft(key);
-    if (saved) {
+    const matchesDraft = !draftId ||
+      saved?.orderedDraftVersion === orderDraft.data?.version ||
+      saved?.orderedDraftWrite?.version === orderDraft.data?.version;
+    if (saved && matchesDraft) {
       applyHeldDraft(saved.form);
-      setPaid(canEditPaid || canEditReceived ? (saved.paidInput ?? '') : '');
+      setPaid(canEditPaid || canEditReceived ? (saved.paidInput ?? null) : null);
       reservation.current = saved.reservation;
       setActiveHold(saved.reservation?.cart ?? null);
       submission.current = saved.submission;
+      draftRequest.current = saved.orderedDraftWrite ?? null;
+    } else if (orderDraft.data) {
+      applyHeldDraft(decodeOrderedCheckoutDraft(orderDraft.data.warehouseId, orderDraft.data.snapshot));
     } else if (restoredKey && restoredKey !== key) {
       resetSale();
     }
@@ -246,11 +351,19 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
 
   const loadCatalog = useCallback(
     async (signal?: AbortSignal) => {
-      if (!canCreateSale) return;
+      if (!canOpenCheckout || (draftId && !orderDraft.data)) return;
       setLoading(true);
       setLoadError('');
       try {
-        const result = await getSaleCatalog(mode, productSearch, categoryId, catalogPage, signal);
+        const result = await getSaleCatalog(
+          mode,
+          productSearch,
+          categoryId,
+          catalogPage,
+          signal,
+          catalogDescending,
+          orderDraft.data?.warehouseId
+        );
         if (signal?.aborted) return;
         setCatalog(result.products);
         setWarehouseId(String(result.warehouseId || ''));
@@ -262,6 +375,8 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
         setCatalogHasMore(result.hasMore);
         if (!productSearch && categoryId === 'all' && catalogPage === 1) {
           setCategories(result.categories);
+          setExpenseOptions(result.expenseOptions);
+          setBankFields(result.bankFields);
           setSuppliers(result.suppliers);
           if (result.date) setDate((current) => (current === today ? result.date : current));
         }
@@ -271,7 +386,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [canCreateSale, catalogPage, categoryId, mode, productSearch]
+    [canOpenCheckout, catalogDescending, catalogPage, categoryId, draftId, mode, orderDraft.data, productSearch]
   );
 
   useEffect(() => {
@@ -305,14 +420,20 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     }
   }
 
-  async function loadCustomers(search = '') {
+  async function loadCustomers(search = '', page = 1, descending = customerList.descending) {
     if (!canEditCustomer || customerRequest.current) return;
     customerRequest.current = true;
     setCustomerLoading(true);
     setCustomerError('');
     try {
       const currentCustomer = customers?.find((customer) => customer.id === Number(customerId));
-      const result = await getSaleCustomers(mode, search.trim());
+      const { items: result, lastPage } = await getSaleCustomers(
+        mode,
+        search.trim(),
+        page,
+        descending
+      );
+      setCustomerList({ search: search.trim(), page, lastPage, descending });
       setCustomers(
         currentCustomer && !result.some((customer) => customer.id === currentCustomer.id)
           ? [currentCustomer, ...result]
@@ -331,28 +452,146 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     [cart]
   );
 
-  const subtotal = cart.reduce(
-    (sum, item) => sum + item.unitPrice * item.quantity * (1 - item.discountPercent / 100),
+  const couponItems = useMemo(
+    () =>
+      cart.map(({ productId, productName, quantity, unitPrice, discountPercent }) => ({
+        productId,
+        productName,
+        quantity,
+        unitPrice,
+        discountPercent
+      })),
+    [cart]
+  );
+  const couponQuote = useQuery({
+    queryKey: ['checkout-coupon', userId, access.branch_id, mode, couponCode, couponItems],
+    queryFn: ({ signal }) => quoteCheckoutCoupon(mode, couponCode, couponItems, signal),
+    enabled: Boolean(
+      canUseCoupon && couponCode && couponItems.length && storeId === access.branch_id
+    ),
+    retry: false
+  });
+  const couponLines = canUseCoupon ? couponQuote.data?.lines : undefined;
+  const couponBlocked = Boolean(
+    couponCode && (!couponLines || couponQuote.isError || couponQuote.isFetching)
+  );
+  const subtotal = cart.reduce((sum, item, index) => {
+    const coupon = couponLines?.[index];
+    const discount =
+      coupon?.discount_type === 'fixed'
+        ? coupon.discount
+        : (item.unitPrice * (coupon?.discount ?? item.discountPercent)) / 100;
+    return sum + item.quantity * (item.unitPrice - discount);
+  }, 0);
+  const discountAmount =
+    fixedDiscount == null
+      ? (subtotal * Math.min(100, Math.max(0, discountPercent))) / 100
+      : Math.min(subtotal, fixedDiscount);
+  const draftDiscount = Math.max(0, Number(discountDraft.replace(',', '.')) || 0);
+  const draftDiscountAmount =
+    discountDraftType === 'fixed'
+      ? Math.min(subtotal, draftDiscount)
+      : (subtotal * Math.min(100, draftDiscount)) / 100;
+  const expenseRecovery = expenses.reduce(
+    (sum, row) => sum + (row.customer_charge ? (row.customer_amount ?? row.amount) : 0),
     0
   );
-  const discountAmount = subtotal * (Math.min(100, Math.max(0, discountPercent)) / 100);
-  const total = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
-  const paidAmount = Math.max(0, Number(paid) || 0);
-  const debt = Math.max(0, Math.round((total - paidAmount) * 100) / 100);
-  const change = paymentType === 'cash' ? Math.max(0, paidAmount - total) : 0;
+  const canApplyExpenses =
+    expenses.length === 0 ||
+    (expenseOptions?.allowed &&
+      expenses.every(
+        (row) => (!row.paid || expenseOptions.canPay) && (!row.notes || expenseOptions.canNote)
+      ));
+  const total = Math.max(0, Math.round((subtotal - discountAmount + expenseRecovery) * 100) / 100);
+  const cardDenied = marketingCards.some(
+    (card) =>
+      !canScanCards ||
+      (card.type === 'gift_card' ? !canAddGiftCard : !canAddCustomerCard) ||
+      (!card.useForPayment && !canCollectBonus)
+  );
+  const cardQuote = useQuery({
+    queryKey: [
+      'checkout-card-plan',
+      userId,
+      access.branch_id,
+      mode,
+      total,
+      marketingCards.map(({ id, useForPayment }) => [id, useForPayment])
+    ],
+    queryFn: ({ signal }) => quoteCheckoutCards(mode, total, marketingCards, signal),
+    enabled: Boolean(
+      !cardDenied && marketingCards.length && !couponBlocked && storeId === access.branch_id
+    ),
+    retry: false
+  });
+  const cardPlan =
+    marketingCards.length && !cardDenied && !couponBlocked ? cardQuote.data : undefined;
+  const cardBlocked = Boolean(
+    marketingCards.length && (!cardPlan || cardQuote.isFetching || cardQuote.isError)
+  );
+  const remaining = Math.max(0, Math.round((total - (cardPlan?.applied ?? 0)) * 100) / 100);
+  const paid =
+    paidInput ??
+    (paymentOpen && paymentTypes.includes(paymentType) && !ordered && !creditSale
+      ? remaining.toFixed(2)
+      : '');
+  const split = useMemo(
+    () => splitPayments && summarizeSplitPayments(splitPayments, remaining, !ordered),
+    [splitPayments, remaining, ordered]
+  );
+  const paidAmount = split?.received ?? Math.max(0, Number(paid) || 0);
+  const debt = split?.debt ?? Math.max(0, Math.round((remaining - paidAmount) * 100) / 100);
+  const change =
+    split?.change ?? (paymentType === 'cash' ? Math.max(0, paidAmount - remaining) : 0);
+  const paymentMethod = split?.allocations[0]?.type ?? paymentType;
+  const cardMethod = marketingCards.find((card) =>
+    cardPlan?.cards.some((entry) => entry.id === card.id && entry.applied > 0)
+  )?.type;
+  const paidWithCardOnly = Boolean(remaining === 0 && cardMethod);
+  const splitDenied = Boolean(
+    split &&
+    (!canSplitPayment || split.allocations.some(({ type }) => !paymentTypes.includes(type)))
+  );
+  const splitInvalid = Boolean(split?.invalid || splitDenied);
+  const cardOverpayment = Boolean(
+    cardMethod && paidAmount > 0 && (paidWithCardOnly || !paymentTypes.includes(paymentMethod))
+  );
+  const hasBankPayment = split
+    ? split.allocations.some((row) => row.type === 'bank' && row.received > 0)
+    : paymentType === 'bank' && paidAmount > 0;
+  const bankDate = bankInput.date ?? date;
+  const bankInfo = useMemo(() => {
+    if (!hasBankPayment || !canUseBank) return;
+    const values = { ...bankInput, date: bankDate };
+    const fields = bankFields.flatMap((key) => {
+      const value = values[key]?.trim();
+      return value ? [[key, value]] : [];
+    });
+    return fields.length ? (Object.fromEntries(fields) as SaleBankInfo) : undefined;
+  }, [hasBankPayment, canUseBank, bankFields, bankInput, bankDate]);
+  const bankIncomplete = hasBankPayment && bankFields.some((field) => !bankInfo?.[field]);
   const shiftBlocked = shiftRequired && !shiftOpen;
 
   const draftForm = useMemo<HeldSaleDraft>(
     () => ({
       customerId: Number(customerId) || 0,
+      representativeId: canEditRepresentative ? representativeId : undefined,
       walkIn: canEnterWalkIn && !customerId && (walkIn.name || walkIn.phone) ? walkIn : undefined,
       warehouseId: Number(warehouseId),
       items: cart,
+      expenses,
       date,
       dueDate,
       discountPercent,
-      paid: paidAmount,
-      paymentType,
+      fixedDiscount,
+      paid: split ? Math.min(paidAmount, remaining) : paidAmount,
+      paymentType: paymentMethod,
+      bankInfo,
+      paymentAllocations: splitDenied ? undefined : split?.allocations,
+      couponCode: couponCode || undefined,
+      couponLines,
+      marketingCards,
+      cardQuote: cardPlan,
       creditSale,
       delivery,
       notes,
@@ -361,15 +600,27 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     }),
     [
       customerId,
+      representativeId,
+      canEditRepresentative,
       canEnterWalkIn,
       walkIn,
       warehouseId,
       cart,
+      expenses,
       date,
       dueDate,
       discountPercent,
+      fixedDiscount,
       paidAmount,
-      paymentType,
+      remaining,
+      paymentMethod,
+      bankInfo,
+      split,
+      splitDenied,
+      couponCode,
+      couponLines,
+      marketingCards,
+      cardPlan,
       creditSale,
       delivery,
       notes,
@@ -382,33 +633,63 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     if (!draftKey || draftKey !== restoredKey) return;
     saveCheckoutDraft(draftKey, {
       form: draftForm,
-      paidInput: paid,
+      paidInput,
       reservation: reservation.current,
-      submission: submission.current
+      submission: submission.current,
+      orderedDraftVersion: orderDraft.data?.version,
+      orderedDraftWrite: draftRequest.current
     });
-  }, [draftKey, restoredKey, draftForm, paid]);
+  }, [draftKey, restoredKey, draftForm, paidInput, orderDraft.data?.version]);
 
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  const refreshHeldSales = useCallback(
-    async (showLoader = false) => {
-      const selectedWarehouse = Number(warehouseId);
-      if (!canHoldSales || !storeId || !selectedWarehouse) {
-        setHeldSales([]);
-        return;
+  useEffect(() => () => heldRequest.current?.abort(), [mode, storeId, warehouseId]);
+
+  const refreshHeldSales = async (showLoader = false, filters = heldQuery) => {
+    const selectedWarehouse = Number(warehouseId);
+    if (!canHoldSales || !storeId || !selectedWarehouse) {
+      setHeldResult(undefined);
+      return;
+    }
+    heldRequest.current?.abort();
+    const controller = new AbortController();
+    heldRequest.current = controller;
+    setHeldQuery(filters);
+    if (showLoader) setHeldLoading(true);
+    const options = {
+      page: filters.page,
+      perPage: 12,
+      signal: controller.signal,
+      query: {
+        exclude_id: reservation.current?.cart.id,
+        list_sort: JSON.stringify([{ id: 'createdAt', desc: filters.descending }]),
+        list_filters: filters.date
+          ? JSON.stringify([
+              { id: 'createdAt', operator: 'eq', variant: 'date', value: filters.date }
+            ])
+          : undefined
       }
-      if (showLoader) setHeldLoading(true);
-      try {
-        const sales = await getHeldSales(storeId, selectedWarehouse, mode);
-        setHeldSales(sales.filter((sale) => sale.id !== reservation.current?.cart.id));
-      } catch (error) {
-        if (showLoader) toast.error(error instanceof Error ? error.message : t('common.error'));
-      } finally {
-        if (showLoader) setHeldLoading(false);
+    };
+    try {
+      let result = await getHeldSales(storeId, selectedWarehouse, mode, options);
+      if (controller.signal.aborted) return;
+      if (filters.page > result.lastPage) {
+        setHeldQuery({ ...filters, page: result.lastPage });
+        result = await getHeldSales(storeId, selectedWarehouse, mode, {
+          ...options,
+          page: result.lastPage
+        });
       }
-    },
-    [canHoldSales, mode, storeId, t, warehouseId]
-  );
+      if (!controller.signal.aborted) setHeldResult(result);
+    } catch (error) {
+      if (!controller.signal.aborted && showLoader) {
+        setHeldResult(undefined);
+        toast.error(error instanceof Error ? error.message : t('common.error'));
+      }
+    } finally {
+      if (!controller.signal.aborted) setHeldLoading(false);
+    }
+  };
 
   function addProduct(product: SaleProduct) {
     if (
@@ -471,7 +752,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     setCart((current) =>
       current.map((item) => (item.productStockId === id ? { ...item, ...patch } : item))
     );
-    if (!ordered && paid === total.toFixed(2)) setPaid('');
+    if (!ordered && paid === total.toFixed(2)) setPaid(null);
     setEditingLineId(null);
   }
 
@@ -497,18 +778,28 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     approvalSubmission.current = null;
     saveCheckoutDraft(draftKey, null);
     submission.current = null;
+    draftRequest.current = null;
     reservation.current = null;
     setActiveHold(null);
     setCart([]);
+    setExpenses([]);
     setQuery('');
     setProductSearch('');
     setCatalogPage(1);
     setCustomerId('');
+    setRepresentativeId(undefined);
     setWalkIn({ name: '', phone: '' });
     setDate(localDate());
     setDueDate('');
-    setPaid('');
+    setPaid(null);
+    setCouponCode('');
+    setCouponInput('');
+    setMarketingCards([]);
+    setBankInput({});
+    setSplitPayments(undefined);
     setDiscountPercent(0);
+    setFixedDiscount(undefined);
+    setDiscountDraftType('percent');
     setDiscountDraft('0');
     setCreditSale(false);
     setDelivery(false);
@@ -521,25 +812,36 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   function persistCurrentDraft() {
     saveCheckoutDraft(draftKey, {
       form: draftForm,
-      paidInput: paid,
+      paidInput,
       reservation: reservation.current,
-      submission: submission.current
+      submission: submission.current,
+      orderedDraftVersion: orderDraft.data?.version,
+      orderedDraftWrite: draftRequest.current
     });
   }
 
   async function holdCurrentSale() {
-    if (!canHoldSales || !storeId || !warehouseId || cart.length === 0) return;
+    if (
+      !canHoldSales ||
+      !canApplyExpenses ||
+      couponBlocked ||
+      cardBlocked ||
+      !storeId ||
+      !warehouseId ||
+      cart.length === 0
+    )
+      return;
     const customerName =
       customers?.find((customer) => String(customer.id) === customerId)?.name ?? '';
     setHolding(true);
     try {
-      const held = await holdSale(storeId, mode, draftForm, customerName, total, {
+      await holdSale(storeId, mode, draftForm, customerName, total, {
         durationMinutes:
           canEditHoldDuration && !reservation.current ? Number(reservationMinutes) : undefined,
         reservation: reservation.current?.cart
       });
       resetSale();
-      setHeldSales((current) => [held, ...(current ?? [])]);
+      void refreshHeldSales(false, initialHeldQuery);
       setCatalogRevision((current) => current + 1);
       toast.success(t('sales.checkout.heldSuccess'));
       searchRef.current?.focus();
@@ -553,6 +855,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   function applyHeldDraft(draft: HeldSaleDraft) {
     if (draft.warehouseId) setWarehouseId(String(draft.warehouseId));
     setCustomerId(draft.customerId ? String(draft.customerId) : '');
+    setRepresentativeId(canEditRepresentative ? draft.representativeId : undefined);
     setWalkIn(draft.walkIn ?? { name: '', phone: '' });
     setCart(
       draft.items.map((item) => ({
@@ -560,11 +863,24 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
         stock: ordered || item.stock === null ? item.stock : Math.max(item.stock, item.quantity)
       }))
     );
+    setExpenses(draft.expenses ?? []);
     setDate(draft.date || today);
     setDueDate(draft.dueDate);
     setDiscountPercent(draft.discountPercent);
-    setDiscountDraft(String(draft.discountPercent));
-    setPaid(draft.paid ? String(draft.paid) : '');
+    setFixedDiscount(draft.fixedDiscount);
+    setDiscountDraftType(draft.fixedDiscount == null ? 'percent' : 'fixed');
+    setDiscountDraft(String(draft.fixedDiscount ?? draft.discountPercent));
+    setPaid(draft.paid ? String(draft.paid) : null);
+    setCouponCode(draft.couponCode ?? '');
+    setCouponInput(draft.couponCode ?? '');
+    setMarketingCards(draft.marketingCards ?? []);
+    setBankInput(draft.bankInfo ?? {});
+    setSplitPayments(
+      draft.paymentAllocations &&
+        Object.fromEntries(
+          draft.paymentAllocations.map(({ type, received }) => [type, String(received)])
+        )
+    );
     setPaymentType(
       paymentTypes.includes(draft.paymentType) ? draft.paymentType : (paymentTypes[0] ?? 'cash')
     );
@@ -634,14 +950,17 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
   }
 
   function applyDiscount() {
-    const value = Math.min(100, Math.max(0, Number(discountDraft) || 0));
-    setDiscountPercent(value);
-    setDiscountDraft(String(value));
+    if (discountDraftType === 'fixed') {
+      setFixedDiscount(draftDiscountAmount || undefined);
+      setDiscountPercent(0);
+    } else {
+      setFixedDiscount(undefined);
+      setDiscountPercent(Math.min(100, draftDiscount));
+    }
     setDiscountOpen(false);
   }
 
-  function openPayment() {
-    if (!cart.length || holding || submitting.current || shiftBlocked) return;
+  function orderSourcesReady() {
     const incompleteLine =
       ordered &&
       cart.find(
@@ -656,35 +975,32 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
           canSourceOrder ? 'sales.checkout.orderSourceRequired' : 'sales.checkout.orderSourceAccess'
         )
       );
-      return;
+      return false;
     }
-    if (!paid && !creditSale) setPaid(ordered ? '0' : total.toFixed(2));
+    return true;
+  }
+
+  function openPayment() {
+    if (!cart.length || holding || submitting.current || shiftBlocked) return;
+    if (!canSaveOrderDraft && !orderSourcesReady()) return;
     setPaymentOpen(true);
     if (!customers) void loadCustomers();
   }
 
-  async function completeSale(approvalReason?: string) {
-    if (submitting.current) return;
-    if (!canManageItems || shiftBlocked) return;
-    if (ordered && !customerId) {
-      toast.error(t('sales.checkout.customerRequired'));
-      return;
+  function toggleSplitPayment() {
+    if (splitPayments) {
+      setSplitPayments(undefined);
+      setPaid(null);
+    } else if (canSplitPayment && paymentTypes.length > 1) {
+      setSplitPayments({ [paymentType]: paid });
     }
-    if (!warehouseId || !storeId || !cart.length || !paymentTypes.includes(paymentType)) {
-      toast.error(t('sales.validation.product'));
-      return;
-    }
-    if (
-      (!canEditPaid && !canEditReceived && paidAmount > 0) ||
-      (!ordered && debt > 0 && (!canCreateCreditSale || !creditSale || !customerId))
-    ) {
-      toast.error(t('sales.validation.payment'));
-      return;
-    }
+  }
 
-    const payload: SaleInput = {
+  function salePayload(): SaleInput {
+    return {
       mode,
       customerId: canEditCustomer && customerId ? Number(customerId) : undefined,
+      representativeId: canEditRepresentative ? representativeId : undefined,
       walkIn: canEnterWalkIn && !customerId && (walkIn.name || walkIn.phone) ? walkIn : undefined,
       storeId: canSendStore ? storeId : undefined,
       warehouseId: canEditWarehouse ? Number(warehouseId) : undefined,
@@ -693,26 +1009,129 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
           ? { ...item, supplierId: undefined, expectedDate: undefined }
           : item
       ),
+      expenses,
+      fixedDiscount: canApplyGlobalDiscount && fixedDiscount != null ? discountAmount : undefined,
       discountPercent: canEditDiscount ? (canApplyGlobalDiscount ? discountPercent : 0) : undefined,
       notes: canEditNotes ? notes : undefined,
       date: canEditDate ? date : undefined,
       dueDate: debt > 0 && canEditDueDate ? dueDate || undefined : undefined,
-      paid: canEditPaid ? Math.min(paidAmount, total) : undefined,
+      paid: canEditPaid ? Math.min(paidAmount, remaining) + (cardPlan?.applied ?? 0) : undefined,
       received: canEditReceived
-        ? paymentType === 'cash'
+        ? split || paymentType === 'cash'
           ? paidAmount
-          : Math.min(paidAmount, total)
+          : Math.min(paidAmount, remaining)
         : undefined,
+      bankInfo,
+      paymentAllocations: split?.allocations,
+      couponCode: couponLines ? couponCode : undefined,
       creditSale: !ordered && creditSale && debt > 0,
-      paymentType,
+      paymentType:
+        (paidWithCardOnly || !paymentTypes.includes(paymentMethod)) && cardMethod
+          ? cardMethod
+          : paymentMethod,
+      marketingCards: marketingCards.length ? marketingCards : undefined,
+      loyaltyCardId: canCollectBonus
+        ? marketingCards.find((card) => !card.useForPayment)?.id
+        : undefined,
       deliveryStatus: canEditDelivery ? (delivery ? 'delivered' : 'pending') : undefined,
       ...(canEditBilling ? { billing } : {}),
       ...(canEditShipping ? { shipping } : {})
     };
+  }
+
+  async function saveOrderDraft(payload: SaleInput) {
+    const customerName = customers?.find((customer) => String(customer.id) === customerId)?.name
+      ?? (orderDraft.data?.customerId === payload.customerId ? orderDraft.data?.customerName : '');
+    const snapshot = orderedDraftSnapshot(
+      payload,
+      { sendPrice: canEditPrice, sendLineDiscount: canApplyLineDiscount },
+      customerName ?? '',
+      total,
+      canEditPaymentType
+    );
+    const fingerprint = JSON.stringify(snapshot.form);
+    const previous = draftRequest.current;
+    if (previous?.version && previous.fingerprint === fingerprint) {
+      return { id: previous.id, version: previous.version };
+    }
+    if (previous && previous.version === undefined && previous.fingerprint !== fingerprint) {
+      throw new Error(t('orderedSales.retryUncertain'));
+    }
+    const id = previous?.id ?? orderDraft.data?.id ?? crypto.randomUUID();
+    const version = previous?.version ?? orderDraft.data?.version;
+    if (!version) draftRequest.current = { id, fingerprint };
+    persistCurrentDraft();
+    try {
+      const saved = await saveCheckoutOrderedDraft(
+        id, Number(warehouseId), snapshot, version, reservation.current?.cart
+      );
+      draftRequest.current = { ...saved, fingerprint };
+      reservation.current = null;
+      setActiveHold(null);
+      persistCurrentDraft();
+      return saved;
+    } catch (error) {
+      if (error instanceof PosApiError && error.statusCode < 500) {
+        draftRequest.current = previous?.version ? previous : null;
+        persistCurrentDraft();
+      }
+      throw error;
+    }
+  }
+
+  async function saveOrderAndExit() {
+    if (!canSaveOrderDraft || submitting.current || !warehouseId || !cart.length) return;
+    submitting.current = true;
+    setSaving(true);
+    try {
+      await saveOrderDraft(salePayload());
+      resetSale();
+      setPaymentOpen(false);
+      setCatalogRevision((current) => current + 1);
+      toast.success(t(draftId ? 'orderedSales.updated' : 'orderedSales.created'));
+      if (canListOrderDrafts) navigate('/dashboard/accounting/order-sales/drafts');
+      else if (draftMode) navigate('/dashboard/accounting/order-sales/create');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('common.error'));
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function completeSale(approvalReason?: string) {
+    if (submitting.current || (draftMode && !canConfirmOrderDraft)) return;
+    if (!canManageItems || !canApplyExpenses || couponBlocked || cardBlocked || shiftBlocked) return;
+    if (bankIncomplete) {
+      toast.error(t('sales.checkout.bankDetailsRequired'));
+      return;
+    }
+    if (ordered && !customerId) {
+      toast.error(t('sales.checkout.customerRequired'));
+      return;
+    }
+    if (!orderSourcesReady()) {
+      setPaymentOpen(false);
+      return;
+    }
+    if (!warehouseId || !storeId || !cart.length || (!paymentTypes.includes(paymentMethod) && !cardMethod)) {
+      toast.error(t('sales.validation.product'));
+      return;
+    }
+    if (splitInvalid || cardOverpayment ||
+      (!split && !canEditPaid && !canEditReceived && paidAmount > 0) ||
+      (!ordered && debt > 0 && (!canCreateCreditSale || !creditSale || !customerId))
+    ) {
+      toast.error(t('sales.validation.payment'));
+      return;
+    }
+    if (draftMode && !window.confirm(t('orderedSales.confirmPrompt'))) return;
+    const payload = salePayload();
 
     submitting.current = true;
     setSaving(true);
     try {
+      if (draftMode) payload.orderedDraft = await saveOrderDraft(payload);
       const active = reservation.current;
       if (active) {
         const items = reservationItems(cart);
@@ -753,6 +1172,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
       if (submission.current?.payload !== keyInput) {
         submission.current = { payload: keyInput, key: crypto.randomUUID() };
       }
+      persistCurrentDraft();
       const result = await createSale(
         payload,
         submission.current.key,
@@ -783,6 +1203,18 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
         setCatalogRevision((current) => current + 1);
       }
       toast.success(t(ordered ? 'sales.checkout.orderCreated' : 'sales.created'));
+      if (draftMode) navigate(canListOrderDrafts
+        ? '/dashboard/accounting/order-sales/drafts'
+        : '/dashboard/accounting/order-sales/create');
+      if (autoPrintReceipt && canPrintReceipt) {
+        void printSaleReceipt(result.id, t('sales.checkout.receiptTitle')).catch(
+          (error: unknown) => {
+            toast.error(t('sales.checkout.printReceiptFailed'), {
+              description: error instanceof Error ? error.message : undefined
+            });
+          }
+        );
+      }
     } catch (error) {
       if (error instanceof PosApiError && !ordered) {
         if (error.canRequestPriceApproval) {
@@ -801,10 +1233,24 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
     }
   }
 
-  if (!canCreateSale) {
+  if (!canOpenCheckout) {
     return (
       <PageContainer pageTitle={t('sales.checkout.title')} access={false}>
         {null}
+      </PageContainer>
+    );
+  }
+  if (draftId && !orderDraft.data) {
+    return (
+      <PageContainer pageTitle={t('orderedSales.title')}>
+        {orderDraft.isError ? (
+          <div className='space-y-3'>
+            <p role='alert' className='text-destructive'>{orderDraft.error.message}</p>
+            <Button onClick={() => void orderDraft.refetch()}>{t('branch.retry')}</Button>
+          </div>
+        ) : (
+          <p role='status' className='flex items-center gap-2'><Spinner />{t('common.loading')}</p>
+        )}
       </PageContainer>
     );
   }
@@ -815,7 +1261,7 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
         <div className='grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[minmax(0,1.4fr)_minmax(22rem,1fr)]'>
           <Card className='h-[min(58dvh,36rem)] min-h-0 gap-0 py-0 lg:h-auto'>
             <CardHeader className='border-b py-4'>
-              <div className='grid gap-3 2xl:grid-cols-[minmax(0,1fr)_12rem]'>
+              <div className='grid gap-3 2xl:grid-cols-[minmax(0,1fr)_12rem_auto]'>
                 <CheckoutSearchInput
                   inputRef={searchRef}
                   value={query}
@@ -859,6 +1305,20 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
                     </SelectGroup>
                   </SelectContent>
                 </Select>
+                <Button
+                  variant='outline'
+                  size='icon-lg'
+                  className='min-h-11'
+                  aria-label={t(catalogDescending ? 'table.asc' : 'table.desc')}
+                  title={t(catalogDescending ? 'table.asc' : 'table.desc')}
+                  disabled={!canManageItems}
+                  onClick={() => {
+                    setCatalogDescending((previous) => !previous);
+                    setCatalogPage(1);
+                  }}
+                >
+                  <Icons.chevronsUpDown />
+                </Button>
               </div>
               {shiftBlocked ? (
                 <div
@@ -961,13 +1421,13 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
                     disabled={!warehouseId}
                     onClick={() => {
                       setHeldOpen(true);
-                      void refreshHeldSales(true);
+                      void refreshHeldSales(true, initialHeldQuery);
                     }}
                   >
                     <Icons.purchases />
-                    {heldSales ? (
+                    {heldResult ? (
                       <span className='absolute -top-1.5 -right-1.5 min-w-5 rounded-full bg-primary px-1 text-center text-[0.65rem] leading-5 text-primary-foreground'>
-                        {heldSales.length}
+                        {heldResult.total}
                       </span>
                     ) : null}
                   </Button>
@@ -984,7 +1444,9 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
                   <Button
                     variant='secondary'
                     className='h-11'
-                    disabled={holding}
+                    disabled={
+                      holding || saving || !canApplyExpenses || couponBlocked || cardBlocked
+                    }
                     onClick={() => void holdCurrentSale()}
                   >
                     {holding ? <Spinner /> : <Icons.pause data-icon='inline-start' />}
@@ -1068,7 +1530,55 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
                 <Icons.chevronRight className='size-4' />
               </button>
 
-              {discountPercent > 0 ? (
+              {can('invoice_detail.print') && (
+                <Button
+                  type='button'
+                  variant='outline'
+                  className='w-full'
+                  disabled={
+                    !cart.length ||
+                    !storeId ||
+                    !warehouseId ||
+                    !canApplyExpenses ||
+                    couponBlocked ||
+                    cardBlocked ||
+                    saving ||
+                    holding
+                  }
+                  onClick={() => setReceiptOpen(true)}
+                >
+                  {t('sales.receiptPreview')}
+                </Button>
+              )}
+              {expenseOptions?.allowed && (
+                <Button
+                  type='button'
+                  variant='outline'
+                  className='w-full justify-between'
+                  disabled={saving || holding}
+                  onClick={() => setExpenseOpen(true)}
+                >
+                  {t('sales.expense.title')}
+                  {expenses.length > 0 && <Badge variant='secondary'>{expenses.length}</Badge>}
+                </Button>
+              )}
+              {!canApplyExpenses && expenses.length > 0 && (
+                <div className='space-y-2 rounded-lg border border-destructive/40 p-3'>
+                  <p role='alert' className='text-sm text-destructive'>
+                    {t('sales.expense.notAllowed')}
+                  </p>
+                  <Button type='button' size='sm' variant='outline' onClick={() => setExpenses([])}>
+                    {t('sales.expense.removeAll')}
+                  </Button>
+                </div>
+              )}
+              {expenseRecovery > 0 && (
+                <SummaryRow
+                  label={t('sales.expense.recovery')}
+                  value={'+' + formatCurrency(locale, expenseRecovery)}
+                />
+              )}
+              {discountAmount > 0 ? (
                 <div className='flex items-center justify-between text-xs text-muted-foreground'>
                   <span>{t('sales.discount')}</span>
                   <span>-{formatCurrency(locale, discountAmount)}</span>
@@ -1088,7 +1598,8 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
                 className='h-12 flex-1 rounded-none border-0'
                 disabled={
                   cart.length === 0 ||
-                  paymentTypes.length === 0 ||
+                  !canApplyExpenses ||
+                  (paymentTypes.length === 0 && !canScanCards && !canSaveOrderDraft) ||
                   shiftBlocked ||
                   holding ||
                   saving
@@ -1100,7 +1611,16 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
                 <Icons.chevronDown data-icon='inline-end' />
               </Button>
               {canApplyGlobalDiscount ? (
-                <Popover open={discountOpen} onOpenChange={setDiscountOpen}>
+                <Popover
+                  open={discountOpen}
+                  onOpenChange={(open) => {
+                    if (open) {
+                      setDiscountDraftType(fixedDiscount == null ? 'percent' : 'fixed');
+                      setDiscountDraft(String(fixedDiscount ?? discountPercent));
+                    }
+                    setDiscountOpen(open);
+                  }}
+                >
                   <PopoverTrigger
                     render={
                       <Button
@@ -1116,11 +1636,40 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
                     <PopoverHeader>
                       <PopoverTitle>{t('sales.checkout.discountTitle')}</PopoverTitle>
                     </PopoverHeader>
+                    <div
+                      className='grid grid-cols-2 gap-1'
+                      role='group'
+                      aria-label={t('sales.discount')}
+                    >
+                      {(['percent', 'fixed'] as const).map((type) => (
+                        <Button
+                          key={type}
+                          type='button'
+                          aria-pressed={discountDraftType === type}
+                          variant={discountDraftType === type ? 'default' : 'outline'}
+                          onClick={() => {
+                            setDiscountDraftType(type);
+                            setDiscountDraft(
+                              type === 'fixed'
+                                ? String(fixedDiscount ?? 0)
+                                : String(discountPercent)
+                            );
+                          }}
+                        >
+                          {t(type === 'fixed' ? 'documentEditor.fixed' : 'documentEditor.percent')}
+                        </Button>
+                      ))}
+                    </div>
                     <LabeledInput
-                      label={t('sales.discountPercent')}
+                      label={t(
+                        discountDraftType === 'fixed'
+                          ? 'documentEditor.fixed'
+                          : 'sales.discountPercent'
+                      )}
                       type='number'
+                      inputMode='decimal'
                       min={0}
-                      max={100}
+                      max={discountDraftType === 'fixed' ? subtotal : 100}
                       step='0.01'
                       value={discountDraft}
                       onChange={setDiscountDraft}
@@ -1131,14 +1680,13 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
                     <div className='space-y-2 rounded-lg bg-muted/50 p-3 text-xs'>
                       <SummaryRow
                         label={t('sales.discount')}
-                        value={`- ${formatCurrency(locale, subtotal * (Math.min(100, Math.max(0, Number(discountDraft) || 0)) / 100))}`}
+                        value={'- ' + formatCurrency(locale, draftDiscountAmount)}
                       />
                       <SummaryRow
                         label={t('sales.checkout.newTotal')}
                         value={formatCurrency(
                           locale,
-                          subtotal *
-                            (1 - Math.min(100, Math.max(0, Number(discountDraft) || 0)) / 100)
+                          subtotal - draftDiscountAmount + expenseRecovery
                         )}
                       />
                     </div>
@@ -1227,13 +1775,52 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
       <HeldSalesDialog
         open={heldOpen}
         onOpenChange={setHeldOpen}
-        sales={heldSales ?? []}
+        sales={heldResult?.items ?? []}
+        total={heldResult?.total ?? 0}
+        lastPage={heldResult?.lastPage ?? 1}
+        query={heldQuery}
+        onQueryChange={(query) => void refreshHeldSales(true, query)}
         loading={heldLoading}
         restoringId={restoringId}
         deletingId={deletingId}
         onContinue={(sale) => void continueHeldSale(sale)}
         onDelete={(sale) => void removeHeldSale(sale)}
       />
+
+      {receiptOpen && !couponBlocked && !cardBlocked && can('invoice_detail.print') && (
+        <CheckoutReceiptDialog
+          draft={draftForm}
+          storeId={storeId}
+          mode={mode}
+          total={total}
+          customerName={
+            customers?.find((customer) => String(customer.id) === customerId)?.name || walkIn.name
+          }
+          onClose={() => setReceiptOpen(false)}
+        />
+      )}
+
+      {expenseOpen && expenseOptions?.allowed && (
+        <CheckoutExpensesDialog
+          options={expenseOptions}
+          expenses={expenses}
+          onChange={setExpenses}
+          onClose={() => setExpenseOpen(false)}
+          onCategoryAdded={(category) =>
+            setExpenseOptions((current) =>
+              current
+                ? {
+                    ...current,
+                    categories: [
+                      ...current.categories.filter(({ id }) => id !== category.id),
+                      category
+                    ]
+                  }
+                : current
+            )
+          }
+        />
+      )}
 
       <InvoiceInfoDialog
         open={invoiceOpen}
@@ -1286,13 +1873,130 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
           if (!submitting.current) setPaymentOpen(open);
         }}
         customerId={customerId}
+        printReceipt={canPrintReceipt ? autoPrintReceipt : undefined}
+        onPrintReceiptChange={setAutoPrintReceipt}
+        bankIncomplete={bankIncomplete}
+        bankPanel={
+          hasBankPayment && bankFields.length > 0 && (
+            <div className='space-y-2 rounded-lg border p-3'>
+              <div className='grid gap-3 sm:grid-cols-3'>
+                {bankFields.map((field) => {
+                  const label = t(field === 'ac_no'
+                    ? 'financePayment.account'
+                    : field === 't_no'
+                      ? 'financePayment.transaction'
+                      : 'financePayment.transactionDate');
+                  const update = (value: string) => setBankInput((previous) => ({ ...previous, [field]: value }));
+                  if (field === 'date') {
+                    return <LabeledInput key={field} label={label} type='date' className='h-11'
+                      value={bankDate} disabled={saving} required onChange={update} />;
+                  }
+                  const id = 'checkout-bank-' + field;
+                  return <Field key={field}>
+                    <FieldLabel htmlFor={id}>{label}</FieldLabel>
+                    <CheckoutSearchInput id={id} value={bankInput[field] ?? ''} onChange={update}
+                      placeholder={label} searchLabel={t('common.apply')} disabled={saving} required />
+                  </Field>;
+                })}
+              </div>
+              {bankIncomplete && <p role='status' className='text-sm text-muted-foreground'>{t('sales.checkout.bankDetailsRequired')}</p>}
+            </div>
+          )
+        }
+        couponBlocked={couponBlocked}
+        cardBlocked={cardBlocked}
+        cardOverpayment={cardOverpayment}
+        cardApplied={cardPlan?.applied ?? 0}
+        cardPanel={
+          paymentOpen &&
+          (canScanCards || marketingCards.length > 0) && (
+            <CheckoutMarketingCards
+              mode={mode}
+              cards={marketingCards}
+              quote={cardPlan}
+              quoteLoading={cardQuote.isFetching}
+              quoteError={cardDenied ? t('common.actionDenied') : cardQuote.error?.message}
+              canScan={canScanCards}
+              canCollectBonus={canCollectBonus}
+              onChange={setMarketingCards}
+              disabled={saving}
+            />
+          )
+        }
+        couponPanel={
+          (canUseCoupon || couponCode) && (
+            <div className='space-y-2 rounded-lg border p-3'>
+              {canUseCoupon && (
+                <CheckoutSearchInput
+                  value={couponInput}
+                  onChange={setCouponInput}
+                  onSearch={(value) => {
+                    const code = value.trim();
+                    if (couponCode === code) void couponQuote.refetch();
+                    else setCouponCode(code);
+                  }}
+                  placeholder={t('marketing.coupon.field.code')}
+                  searchLabel={t('sales.checkout.applyCoupon')}
+                  searching={couponQuote.isFetching}
+                  disabled={saving}
+                />
+              )}
+              {couponCode && (
+                <div className='flex flex-wrap items-center justify-between gap-2'>
+                  <p className='break-all text-sm font-medium'>
+                    {couponLines && !couponQuote.isError
+                      ? t('sales.checkout.appliedCoupon', { code: couponCode })
+                      : couponCode}
+                  </p>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    disabled={saving}
+                    onClick={() => {
+                      setCouponCode('');
+                      setCouponInput('');
+                    }}
+                  >
+                    {t('sales.checkout.removeCoupon')}
+                  </Button>
+                </div>
+              )}
+              {couponCode && (couponQuote.isError || !canUseCoupon) && (
+                <p role='alert' className='text-sm text-destructive'>
+                  {couponQuote.error?.message ?? t('common.actionDenied')}
+                </p>
+              )}
+            </div>
+          )
+        }
+        representativePicker={
+          paymentOpen &&
+          canEditRepresentative && (
+            <CheckoutRepresentativePicker
+              mode={mode}
+              value={representativeId}
+              disabled={saving}
+              onChange={setRepresentativeId}
+            />
+          )
+        }
         customers={customers ?? []}
         customerLoading={customerLoading}
         customerError={customerError}
         onSearchCustomers={(search) => void loadCustomers(search)}
+        customerList={customerList}
+        onCustomerPage={(page, descending) =>
+          void loadCustomers(customerList.search, page, descending)
+        }
         returnFocus={searchRef}
         paymentTypes={paymentTypes}
         paymentType={paymentType}
+        splitPayment={splitPayments}
+        canSplitPayment={canSplitPayment && paymentTypes.length > 1}
+        splitDenied={splitDenied}
+        splitInvalid={splitInvalid}
+        onToggleSplit={toggleSplitPayment}
+        onSplitChange={setSplitPayments}
         paid={paid}
         creditSale={creditSale}
         dueDate={dueDate}
@@ -1300,6 +2004,9 @@ export function SalesCheckoutPage({ mode = 'normal' }: { mode?: SaleMode }) {
         debt={debt}
         change={change}
         saving={saving}
+        onSaveDraft={canSaveOrderDraft ? () => void saveOrderAndExit() : undefined}
+        canComplete={!draftMode || canConfirmOrderDraft}
+        draftMode={draftMode}
         canEditCustomer={canEditCustomer}
         canEditPaymentType={canEditPaymentType}
         canEditPaid={canEditPaid || canEditReceived}
@@ -1763,6 +2470,10 @@ function HeldSalesDialog({
   open,
   onOpenChange,
   sales,
+  total,
+  lastPage,
+  query,
+  onQueryChange,
   loading,
   restoringId,
   deletingId,
@@ -1772,6 +2483,10 @@ function HeldSalesDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sales: HeldSale[];
+  total: number;
+  lastPage: number;
+  query: HeldQuery;
+  onQueryChange: (query: HeldQuery) => void;
   loading: boolean;
   restoringId: string;
   deletingId: string;
@@ -1781,7 +2496,7 @@ function HeldSalesDialog({
   const { locale, t } = useI18n();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-2xl'>
+      <DialogContent className='grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-2xl'>
         <DialogHeader className='border-b px-6 py-5 pr-12'>
           <div className='flex items-center gap-3'>
             <span className='flex size-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600'>
@@ -1790,9 +2505,24 @@ function HeldSalesDialog({
             <div>
               <DialogTitle>{t('sales.checkout.heldSales')}</DialogTitle>
               <DialogDescription>
-                {t('sales.checkout.heldCount', { count: sales.length })}
+                {t('sales.checkout.heldCount', { count: total })}
               </DialogDescription>
             </div>
+          </div>
+          <div className='mt-3 flex flex-wrap gap-2'>
+            <Input
+              type='date'
+              className='w-auto'
+              aria-label={t('reportSuite.column.date')}
+              value={query.date}
+              onChange={(event) => onQueryChange({ ...query, page: 1, date: event.target.value })}
+            />
+            <Button
+              variant='outline'
+              onClick={() => onQueryChange({ ...query, page: 1, descending: !query.descending })}
+            >
+              {t('reportSuite.column.date')} ? {t(query.descending ? 'table.desc' : 'table.asc')}
+            </Button>
           </div>
         </DialogHeader>
         <ScrollArea className='max-h-[65dvh] p-4'>
@@ -1858,6 +2588,25 @@ function HeldSalesDialog({
             </div>
           )}
         </ScrollArea>
+        <DialogFooter className='m-0 flex-row items-center justify-between rounded-none px-4 py-3'>
+          <Button
+            variant='outline'
+            disabled={loading || query.page <= 1}
+            onClick={() => onQueryChange({ ...query, page: query.page - 1 })}
+          >
+            {t('table.previousPage')}
+          </Button>
+          <span className='text-sm tabular-nums text-muted-foreground'>
+            {t('table.pageOf', { page: query.page, total: lastPage })}
+          </span>
+          <Button
+            variant='outline'
+            disabled={loading || query.page >= lastPage}
+            onClick={() => onQueryChange({ ...query, page: query.page + 1 })}
+          >
+            {t('table.nextPage')}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -2008,13 +2757,32 @@ function PaymentDialog({
   onWalkInChange,
   onOpenChange,
   customerId,
+  representativePicker,
+  couponPanel,
+  couponBlocked,
+  cardBlocked,
+  cardOverpayment,
+  cardApplied,
+  cardPanel,
+  bankPanel,
+  bankIncomplete,
+  printReceipt,
+  onPrintReceiptChange,
   customers,
   customerLoading,
   customerError,
   onSearchCustomers,
+  customerList,
+  onCustomerPage,
   returnFocus,
   paymentTypes,
   paymentType,
+  splitPayment,
+  canSplitPayment,
+  splitDenied,
+  splitInvalid,
+  onToggleSplit,
+  onSplitChange,
   paid,
   creditSale,
   dueDate,
@@ -2033,6 +2801,9 @@ function PaymentDialog({
   onCreditSaleChange,
   onDueDateChange,
   onComplete,
+  onSaveDraft,
+  canComplete,
+  draftMode,
   approvalPanel
 }: {
   open: boolean;
@@ -2042,13 +2813,32 @@ function PaymentDialog({
   onWalkInChange: (value: { name: string; phone: string }) => void;
   onOpenChange: (open: boolean) => void;
   customerId: string;
+  representativePicker: React.ReactNode;
+  couponPanel: React.ReactNode;
+  couponBlocked: boolean;
+  cardBlocked: boolean;
+  cardOverpayment: boolean;
+  cardApplied: number;
+  cardPanel: React.ReactNode;
+  bankPanel: React.ReactNode;
+  bankIncomplete: boolean;
+  printReceipt?: boolean;
+  onPrintReceiptChange: (value: boolean) => void;
   customers: SaleOptions['customers'];
   customerLoading: boolean;
   customerError: string;
   onSearchCustomers: (search: string) => void;
+  customerList: { page: number; lastPage: number; descending: boolean };
+  onCustomerPage: (page: number, descending: boolean) => void;
   returnFocus: React.RefObject<HTMLInputElement | null>;
   paymentTypes: SalePaymentType[];
   paymentType: SalePaymentType;
+  splitPayment?: SplitPaymentInputs;
+  canSplitPayment: boolean;
+  splitDenied: boolean;
+  splitInvalid: boolean;
+  onToggleSplit: () => void;
+  onSplitChange: (values: SplitPaymentInputs) => void;
   paid: string;
   creditSale: boolean;
   dueDate: string;
@@ -2067,11 +2857,29 @@ function PaymentDialog({
   onCreditSaleChange: (value: boolean) => void;
   onDueDateChange: (value: string) => void;
   onComplete: () => void;
+  onSaveDraft?: () => void;
+  canComplete: boolean;
+  draftMode: boolean;
   approvalPanel?: React.ReactNode;
 }) {
   const { locale, t } = useI18n();
   const [customerSearch, setCustomerSearch] = useState('');
   const customerLabel = customers.find((customer) => String(customer.id) === customerId)?.name;
+  const totals = (
+    <div className='space-y-2 rounded-xl bg-muted/40 p-3 sm:col-start-1 [&_strong]:text-lg sm:[&_strong]:text-xl'>
+      <SummaryRow label={t('sales.total')} value={formatCurrency(locale, total)} />
+      {cardApplied > 0 && (
+        <SummaryRow
+          label={t('sales.checkout.marketingCardPaid')}
+          value={formatCurrency(locale, cardApplied)}
+        />
+      )}
+      <SummaryRow label={t('sales.debt')} value={formatCurrency(locale, debt)} />
+      {(splitPayment ? change > 0 : paymentType === 'cash') ? (
+        <SummaryRow label={t('sales.change')} value={formatCurrency(locale, change)} />
+      ) : null}
+    </div>
+  );
   const customerFields = (
     <>
       {canEditCustomer || ordered ? (
@@ -2120,6 +2928,37 @@ function PaymentDialog({
               </SelectGroup>
             </SelectContent>
           </Select>
+          {canEditCustomer && customerList.lastPage > 1 && (
+            <div className='flex flex-wrap items-center justify-between gap-2'>
+              <Button
+                variant='outline'
+                size='sm'
+                disabled={customerLoading || customerList.page <= 1}
+                onClick={() => onCustomerPage(customerList.page - 1, customerList.descending)}
+              >
+                {t('table.previousPage')}
+              </Button>
+              <span className='text-sm tabular-nums'>
+                {t('table.pageOf', { page: customerList.page, total: customerList.lastPage })}
+              </span>
+              <Button
+                variant='outline'
+                size='sm'
+                disabled={customerLoading || customerList.page >= customerList.lastPage}
+                onClick={() => onCustomerPage(customerList.page + 1, customerList.descending)}
+              >
+                {t('table.nextPage')}
+              </Button>
+              <Button
+                variant='outline'
+                size='sm'
+                disabled={customerLoading}
+                onClick={() => onCustomerPage(1, !customerList.descending)}
+              >
+                {t(customerList.descending ? 'table.desc' : 'table.asc')}
+              </Button>
+            </div>
+          )}
           {customerError ? (
             <div className='flex flex-wrap items-center gap-2'>
               <p role='alert' className='text-sm text-destructive'>
@@ -2180,56 +3019,91 @@ function PaymentDialog({
                 <div className='space-y-3 border-t py-3'>{customerFields}</div>
               </details>
             ) : null}
-            <div className='grid grid-cols-3 gap-2'>
-              {paymentTypes.map((type) => (
-                <button
-                  key={type}
-                  type='button'
-                  data-active={paymentType === type}
-                  className='rounded-xl border px-3 py-4 text-sm font-medium transition-colors hover:bg-muted/50 data-[active=true]:border-primary data-[active=true]:bg-primary/10 data-[active=true]:text-primary'
-                  disabled={saving || !canEditPaymentType}
-                  onClick={() => onPaymentTypeChange(type)}
-                >
-                  {t(`sales.payment.${type}`)}
-                </button>
-              ))}
-            </div>
-            <div className='grid gap-3 sm:grid-cols-2'>
+            {representativePicker}
+            {couponPanel}
+            {cardPanel}
+            {cardOverpayment && (
+              <p role='alert' className='text-sm text-destructive'>
+                {t('sales.checkout.cardPaidInFull')}
+              </p>
+            )}
+            {(canSplitPayment || splitPayment) && (
+              <Button
+                type='button'
+                variant='outline'
+                className='min-h-11'
+                disabled={saving}
+                onClick={onToggleSplit}
+              >
+                {t(splitPayment ? 'sales.checkout.singlePayment' : 'sales.checkout.splitPayment')}
+              </Button>
+            )}
+            {splitPayment ? (
               <div className='space-y-3'>
-                <LabeledInput
-                  label={t(ordered ? 'sales.checkout.advance' : 'sales.amountReceived')}
-                  value={paid}
-                  className='h-12 text-xl font-semibold tabular-nums sm:h-14 sm:text-2xl md:text-2xl'
-                  inputMode='decimal'
-                  disabled={saving || !canEditPaid}
-                  onChange={(value) => {
-                    const normalized = value.replace(',', '.');
-                    if (/^\d{0,8}(\.\d{0,2})?$/.test(normalized)) onPaidChange(normalized);
-                  }}
-                />
-                <Button
-                  type='button'
-                  variant='outline'
-                  className='h-11 w-full'
-                  disabled={saving || !canEditPaid}
-                  onClick={() => onPaidChange(total.toFixed(2))}
-                >
-                  {t('sales.checkout.exactPayment')}
-                </Button>
+                {splitDenied ? (
+                  <p role='alert' className='text-sm text-destructive'>
+                    {t('common.actionDenied')}
+                  </p>
+                ) : (
+                  <CheckoutSplitPaymentFields
+                    types={paymentTypes}
+                    values={splitPayment}
+                    total={Math.max(0, total - cardApplied)}
+                    onChange={onSplitChange}
+                    disabled={saving}
+                    invalid={splitInvalid}
+                  />
+                )}
+                {totals}
               </div>
-              {canEditPaid ? (
-                <div className='sm:col-start-2 sm:row-span-2 sm:row-start-1'>
-                  <TouchKeypad value={paid} onChange={onPaidChange} disabled={saving} large />
+            ) : (
+              <>
+                <div className='grid grid-cols-3 gap-2'>
+                  {paymentTypes.map((type) => (
+                    <button
+                      key={type}
+                      type='button'
+                      data-active={paymentType === type}
+                      className='rounded-xl border px-3 py-4 text-sm font-medium transition-colors hover:bg-muted/50 data-[active=true]:border-primary data-[active=true]:bg-primary/10 data-[active=true]:text-primary'
+                      disabled={saving || !canEditPaymentType}
+                      onClick={() => onPaymentTypeChange(type)}
+                    >
+                      {t(`sales.payment.${type}`)}
+                    </button>
+                  ))}
                 </div>
-              ) : null}
-              <div className='space-y-2 rounded-xl bg-muted/40 p-3 sm:col-start-1 [&_strong]:text-lg sm:[&_strong]:text-xl'>
-                <SummaryRow label={t('sales.total')} value={formatCurrency(locale, total)} />
-                <SummaryRow label={t('sales.debt')} value={formatCurrency(locale, debt)} />
-                {paymentType === 'cash' ? (
-                  <SummaryRow label={t('sales.change')} value={formatCurrency(locale, change)} />
-                ) : null}
-              </div>
-            </div>
+                <div className='grid gap-3 sm:grid-cols-2'>
+                  <div className='space-y-3'>
+                    <LabeledInput
+                      label={t(ordered ? 'sales.checkout.advance' : 'sales.amountReceived')}
+                      value={paid}
+                      className='h-12 text-xl font-semibold tabular-nums sm:h-14 sm:text-2xl md:text-2xl'
+                      inputMode='decimal'
+                      disabled={saving || !canEditPaid}
+                      onChange={(value) => {
+                        const normalized = value.replace(',', '.');
+                        if (/^\d{0,8}(\.\d{0,2})?$/.test(normalized)) onPaidChange(normalized);
+                      }}
+                    />
+                    <Button
+                      type='button'
+                      variant='outline'
+                      className='h-11 w-full'
+                      disabled={saving || !canEditPaid}
+                      onClick={() => onPaidChange(Math.max(0, total - cardApplied).toFixed(2))}
+                    >
+                      {t('sales.checkout.exactPayment')}
+                    </Button>
+                  </div>
+                  {canEditPaid ? (
+                    <div className='sm:col-start-2 sm:row-span-2 sm:row-start-1'>
+                      <TouchKeypad value={paid} onChange={onPaidChange} disabled={saving} large />
+                    </div>
+                  ) : null}
+                  {totals}
+                </div>
+              </>
+            )}
             {canCreateCreditSale && customerId ? (
               <div className='flex items-center justify-between rounded-xl border p-4'>
                 <div>
@@ -2255,10 +3129,26 @@ function PaymentDialog({
                 onChange={onDueDateChange}
               />
             ) : null}
+            {printReceipt !== undefined && (
+              <label className='flex min-h-12 items-center justify-between gap-3 rounded-xl border p-3 text-sm font-medium'>
+                {t('sales.checkout.printReceiptAfterSale')}
+                <Switch
+                  checked={printReceipt}
+                  disabled={saving}
+                  onCheckedChange={onPrintReceiptChange}
+                />
+              </label>
+            )}
+            {bankPanel}
             {approvalPanel}
           </div>
         </ScrollArea>
         <DialogFooter className='m-0 rounded-none px-6 py-4'>
+          {onSaveDraft && (
+            <Button variant='outline' className='h-11' disabled={saving} onClick={onSaveDraft}>
+              {t('orderedSales.save')}
+            </Button>
+          )}
           <Button
             variant='outline'
             className='h-11'
@@ -2267,19 +3157,26 @@ function PaymentDialog({
           >
             {t('common.cancel')}
           </Button>
-          <Button
-            className='h-11'
-            disabled={
-              saving ||
-              (ordered && !customerId) ||
-              paymentTypes.length === 0 ||
-              (!ordered && debt > 0 && (!creditSale || !customerId))
-            }
-            onClick={onComplete}
-          >
-            {saving ? <Spinner /> : <Icons.check data-icon='inline-start' />}
-            {t(ordered ? 'sales.checkout.completeOrder' : 'sales.completeSale')}
-          </Button>
+          {canComplete && (
+            <Button
+              className='h-11'
+              disabled={
+                saving ||
+                (ordered && !customerId) ||
+                (paymentTypes.length === 0 && cardApplied <= 0) ||
+                splitInvalid ||
+                bankIncomplete ||
+                couponBlocked ||
+                cardBlocked ||
+                cardOverpayment ||
+                (!ordered && debt > 0 && (!creditSale || !customerId))
+              }
+              onClick={onComplete}
+            >
+              {saving ? <Spinner /> : <Icons.check data-icon='inline-start' />}
+              {t(draftMode ? 'orderedSales.confirm' : ordered ? 'sales.checkout.completeOrder' : 'sales.completeSale')}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

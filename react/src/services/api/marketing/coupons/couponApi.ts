@@ -5,9 +5,10 @@ import type {
   CouponRecord,
   CouponResponse
 } from './couponTypes';
+import { posPage, type PosPageOptions } from '@services/api/pos/posCollection';
 import { posRequest } from '@services/api/pos/posClient';
-import { id, number, status, text, type PosRecord } from '@services/api/pos/posPayload';
-import { marketingCollection, marketingRecord, marketingRows } from '../marketingPayload';
+import { id, number, record, status, text, type PosRecord } from '@services/api/pos/posPayload';
+import { marketingRecord, marketingRows } from '../marketingPayload';
 
 function couponRecord(value: PosRecord): CouponRecord {
   return {
@@ -47,17 +48,16 @@ function couponProductAssignment(value: PosRecord): CouponProductAssignment {
   };
 }
 
-export async function getCoupons(): Promise<CouponResponse> {
-  const items = (await marketingCollection('api/v100/admin/coupons')).map(couponRecord);
-  return { success: true, items, total: items.length };
+export async function getCoupons(options?: PosPageOptions): Promise<CouponResponse> {
+  const page = await posPage('api/v100/admin/coupons', options);
+  return { success: true, items: page.items.map(couponRecord), total: page.total };
 }
 
-export async function createCoupon(values: CouponInput): Promise<CouponResponse> {
+export async function createCoupon(values: CouponInput): Promise<void> {
   await posRequest('api/v100/admin/coupons', {
     method: 'POST',
     body: JSON.stringify(couponBody(values))
   });
-  return getCoupons();
 }
 
 export async function getCoupon(couponId: number): Promise<CouponRecord> {
@@ -66,25 +66,30 @@ export async function getCoupon(couponId: number): Promise<CouponRecord> {
   );
 }
 
-export async function updateCoupon(couponId: number, values: CouponInput): Promise<CouponResponse> {
+export async function updateCoupon(couponId: number, values: CouponInput): Promise<void> {
   await posRequest(`api/v100/admin/coupons/${couponId}`, {
     method: 'PUT',
     body: JSON.stringify(couponBody(values))
   });
-  return getCoupons();
 }
 
-export async function deleteCoupon(couponId: number): Promise<CouponResponse> {
+export async function deleteCoupon(couponId: number): Promise<void> {
   await posRequest(`api/v100/admin/coupons/${couponId}`, { method: 'DELETE' });
-  return getCoupons();
 }
 
-export async function getCouponProducts(couponId: number): Promise<CouponProductDetails> {
+export async function getCouponProducts(
+  couponId: number,
+  options: PosPageOptions = {}
+): Promise<CouponProductDetails> {
   const payload = marketingRecord(
-    await posRequest<unknown>(`api/v100/admin/coupon-products/${couponId}`)
+    await posRequest<unknown>(`api/v100/admin/coupon-products/${couponId}`, {
+      query: { ...options.query, page: options.page ?? 1, per_page: options.perPage ?? 20 },
+      signal: options.signal
+    })
   );
   return {
     couponId: id(payload.coupon_id) || couponId,
+    lastPage: number(record(payload.pagination).last_page, 1),
     assignments: marketingRows(payload.coupon_products).map(couponProductAssignment),
     products: marketingRows(payload.products).map((product) => ({
       id: id(product.id),
@@ -101,7 +106,7 @@ export async function syncCouponProducts(
     selectedProductIds.filter((productId) => Number.isInteger(productId) && productId > 0)
   );
 
-  const current = await getCouponProducts(couponId);
+  const current = await getCouponProducts(couponId, { query: { assignments_only: true } });
   const currentIds = new Set(current.assignments.map((item) => item.productId));
   for (const productId of desiredIds) {
     if (currentIds.has(productId)) continue;
@@ -115,5 +120,5 @@ export async function syncCouponProducts(
     if (desiredIds.has(assignment.productId)) continue;
     await posRequest(`api/v100/admin/coupon-products/${assignment.id}`, { method: 'DELETE' });
   }
-  return getCouponProducts(couponId);
+  return getCouponProducts(couponId, { query: { assignments_only: true } });
 }

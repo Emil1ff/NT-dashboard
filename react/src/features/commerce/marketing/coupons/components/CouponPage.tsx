@@ -15,6 +15,7 @@ import {
   type DataTableExportColumn
 } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useServerList } from '@shared/hooks/useServerList';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
 import {
@@ -44,29 +45,23 @@ import {
   getCoupons,
   updateCoupon
 } from '@services/api/marketing/coupons/couponApi';
-import type {
-  CouponInput,
-  CouponRecord,
-  CouponResponse
-} from '@services/api/marketing/coupons/couponTypes';
+import type { CouponInput, CouponRecord } from '@services/api/marketing/coupons/couponTypes';
 import { CouponFormDialog } from './CouponFormDialog';
 import { CouponProductsDialog } from './CouponProductsDialog';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
-export function CouponPage({ data }: { data: CouponResponse }) {
+export function CouponPage() {
   const { t } = useI18n();
   const { can } = useAccess();
-  const [items, setItems] = useState(data.items);
   const [formOpen, setFormOpen] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<CouponRecord | null>(null);
   const [productCoupon, setProductCoupon] = useState<CouponRecord | null>(null);
 
   async function save(values: CouponInput) {
-    const response = editingCoupon
-      ? await updateCoupon(editingCoupon.id, values)
-      : await createCoupon(values);
-    setItems(response.items);
+    if (editingCoupon) await updateCoupon(editingCoupon.id, values);
+    else await createCoupon(values);
+    void list.refresh().catch(() => undefined);
     setFormOpen(false);
     setEditingCoupon(null);
     toast.success(editingCoupon ? t('management.form.updated') : t('marketing.coupon.created'));
@@ -83,8 +78,7 @@ export function CouponPage({ data }: { data: CouponResponse }) {
 
   async function refresh() {
     try {
-      const response = await getCoupons();
-      setItems(response.items);
+      await list.refresh();
       toast.success(t('marketing.refreshed'));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('product.loadError'));
@@ -93,8 +87,8 @@ export function CouponPage({ data }: { data: CouponResponse }) {
 
   async function remove(item: CouponRecord) {
     try {
-      const response = await deleteCoupon(item.id);
-      setItems(response.items);
+      await deleteCoupon(item.id);
+      void list.refresh().catch(() => undefined);
       toast.success(t('marketing.coupon.deleted'));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('marketing.coupon.deleteError'));
@@ -102,22 +96,29 @@ export function CouponPage({ data }: { data: CouponResponse }) {
     }
   }
 
+  const columns = getCouponColumns(
+    t,
+    can('coupons.search'),
+    openDetails,
+    setProductCoupon,
+    remove
+  ).filter((column) => column.id !== 'actions' || can('coupons.fields.action.view'));
+  const list = useServerList(['coupons'], columns, getCoupons, (data) => data.total);
+
   return (
     <PageContainer pageTitle={t('marketing.coupon.title')} scrollMode='contained'>
       <div className='flex min-h-0 flex-1 flex-col'>
         <DataListTable<CouponRecord, Omit<CouponActionsProps, 'table'>>
           ariaLabel={t('marketing.coupon.title')}
           fillRows
+          loading={list.loading}
+          error={list.error}
+          onRetry={() => void list.refresh().catch(() => undefined)}
           options={{
-            data: items,
-            columns: getCouponColumns(
-              t,
-              can('coupons.search'),
-              openDetails,
-              setProductCoupon,
-              remove
-            ).filter((column) => column.id !== 'actions' || can('coupons.fields.action.view')),
-            mode: 'client',
+            data: list.data?.items ?? [],
+            columns,
+            mode: 'server',
+            pageCount: list.pageCount,
             shallow: true,
             debounceMs: 300,
             initialState: {

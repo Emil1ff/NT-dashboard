@@ -1,4 +1,6 @@
+import { posPage, type PosPageOptions } from '@services/api/pos/posCollection';
 import type {
+  CombinedReportQuery,
   PosProductionReport,
   ProductionReportItem,
   ProductionReportKind,
@@ -9,12 +11,20 @@ import type {
 } from './reportSuiteTypes';
 import { posRequest } from '../pos/posClient';
 import { number, record, rows, text } from '../pos/posPayload';
-import { reportCollection, reportRecord, reportRows } from './reportPayload';
+import { reportRecord, reportRows } from './reportPayload';
 
-export async function getReportSuite(kind: ReportSuiteKind): Promise<ReportSuiteResponse> {
+export async function getReportSuite(
+  kind: ReportSuiteKind,
+  options: PosPageOptions = {}
+): Promise<ReportSuiteResponse> {
   if (kind === 'warehouseSalePrice') {
-    const payload = await posRequest<unknown>('api/v100/admin/warehouse-price-report');
+    const payload = await posRequest<unknown>('api/v100/admin/warehouse-price-report', {
+      signal: options.signal,
+      query: { ...options.query, page: options.page ?? 1, per_page: options.perPage ?? 10 }
+    });
     return {
+      total: number(record(payload).total),
+      summary: suiteSummary(record(record(payload).summary)),
       items: reportRows(payload).map((item) => ({
         id: number(item.id),
         warehouse: text(item.warehouse),
@@ -27,8 +37,13 @@ export async function getReportSuite(kind: ReportSuiteKind): Promise<ReportSuite
   }
 
   if (kind === 'warehouseStock') {
-    const payload = await posRequest<unknown>('api/v100/admin/warehouse-stock-report');
+    const payload = await posRequest<unknown>('api/v100/admin/warehouse-stock-report', {
+      signal: options.signal,
+      query: { ...options.query, page: options.page ?? 1, per_page: options.perPage ?? 10 }
+    });
     return {
+      total: number(record(payload).total),
+      summary: suiteSummary(record(record(payload).summary)),
       items: reportRows(payload).flatMap((product) =>
         rows(product.stocks).map((stock) => ({
           id: number(stock.id ?? product.id),
@@ -47,8 +62,13 @@ export async function getReportSuite(kind: ReportSuiteKind): Promise<ReportSuite
   }
 
   if (kind === 'defectiveProducts') {
-    const payload = await posRequest<unknown>('api/v100/admin/unusable-products-report');
+    const payload = await posRequest<unknown>('api/v100/admin/unusable-products-report', {
+      signal: options.signal,
+      query: { ...options.query, page: options.page ?? 1, per_page: options.perPage ?? 10 }
+    });
     return {
+      total: number(record(payload).total),
+      summary: suiteSummary(record(record(payload).summary)),
       items: reportRows(payload).map((item) => ({
         id: number(item.id),
         searchText: `${text(item.product_name)} ${text(item.sku)}`,
@@ -67,9 +87,17 @@ export async function getReportSuite(kind: ReportSuiteKind): Promise<ReportSuite
 
   const route = kind === 'purchases' ? 'purchase-report' : 'payment-report';
   const payload = await posRequest<unknown>(`api/v100/admin/${route}`, {
-    query: { q: 'all-time' }
+    signal: options.signal,
+    query: {
+      q: 'all-time',
+      ...options.query,
+      page: options.page ?? 1,
+      per_page: options.perPage ?? 10
+    }
   });
   return {
+    total: number(record(record(payload).pagination).total),
+    summary: suiteSummary(record(payload)),
     items: reportRows(payload).map((item): ReportSuiteItem => {
       const warehouse = text(item.warehouse);
       if (kind === 'payments') {
@@ -109,8 +137,9 @@ export async function getReportSuite(kind: ReportSuiteKind): Promise<ReportSuite
 }
 
 export async function getProductionReport(
-  kind: ProductionReportKind
-): Promise<ProductionReportItem[]> {
+  kind: ProductionReportKind,
+  options: PosPageOptions
+): Promise<{ items: ProductionReportItem[]; total: number }> {
   const type = {
     productionSummary: 'summary',
     productionStock: 'stock',
@@ -118,16 +147,44 @@ export async function getProductionReport(
     productionDevices: 'devices',
     productionDefectiveLoss: 'defective_loss'
   }[kind];
-  return (await reportCollection(`api/v100/admin/production-dashboard/reports/${type}`)).map(
-    (item) => ({
+  const page = await posPage(`api/v100/admin/production-dashboard/reports/${type}`, options);
+  return {
+    total: page.total,
+    items: page.items.map((item) => ({
       id: number(item.id),
       remoteId: text(item.remote_id),
       date: text(item.date),
       status: text(item.status) === 'completed' ? ('completed' as const) : ('processing' as const),
       quantity: number(item.quantity),
       total: number(item.total)
-    })
+    }))
+  };
+}
+
+function suiteSummary(data: Record<string, unknown>): Record<string, number> {
+  const fields: Record<string, string> = {
+    total: 'total',
+    netCost: 'net_expense_total',
+    orderTotal: 'ordered_total',
+    receivedTotal: 'received_total',
+    defectiveCost: 'damaged_total',
+    cancelledTotal: 'cancelled_total',
+    returnedTotal: 'returned_total',
+    productKinds: 'product_count',
+    totalQuantity: 'total_quantity',
+    defectiveQuantity: 'total_damaged_quantity',
+    returnedDefective: 'total_damaged_return_quantity',
+    remainingDefective: 'total_outstanding_damaged_quantity',
+    remainingDefectiveCost: 'total_outstanding_damaged_cost'
+  };
+  const summary = Object.fromEntries(
+    Object.entries(fields).flatMap(([key, field]) =>
+      Object.hasOwn(data, field) ? [[key, number(data[field])]] : []
+    )
   );
+  if (Object.hasOwn(data, 'total_damaged_cost'))
+    summary.defectiveCost = number(data.total_damaged_cost);
+  return summary;
 }
 
 export async function getProfitLossReport(from?: string, to?: string): Promise<ProfitLossReport> {
@@ -170,35 +227,6 @@ export async function getProfitLossReport(from?: string, to?: string): Promise<P
   };
 }
 
-export async function getPosProductionReport(): Promise<PosProductionReport> {
-  const [sales, purchases, expenses, stock, warehousePrices] = await Promise.all([
-    posRequest<unknown>('api/v100/admin/sale-report', { query: { q: 'all-time' } }),
-    posRequest<unknown>('api/v100/admin/purchase-report', { query: { q: 'all-time' } }),
-    posRequest<unknown>('api/v100/admin/expense-report', { query: { q: 'all-time' } }),
-    posRequest<unknown>('api/v100/admin/warehouse-stock-report'),
-    posRequest<unknown>('api/v100/admin/warehouse-price-report')
-  ]);
-  const sale = reportRecord(sales);
-  const purchase = reportRecord(purchases);
-  const expense = reportRecord(expenses);
-  return {
-    grossSales: number(sale.gross_total),
-    saleReturns: number(sale.returns_total),
-    paid: number(sale.total_paid),
-    due: number(sale.due_total),
-    payments: number(sale.total_paid),
-    orderedPurchases: number(purchase.ordered_total),
-    receivedPurchases: number(purchase.received_total),
-    purchaseCost: number(purchase.net_expense_total),
-    expenses: number(expense.total),
-    stockQuantity: reportRows(stock).reduce(
-      (sum, product) =>
-        sum + rows(product.stocks).reduce((qty, item) => qty + number(item.quantity), 0),
-      0
-    ),
-    stockValue: reportRows(warehousePrices).reduce(
-      (sum, warehouse) => sum + number(warehouse.total_value),
-      0
-    )
-  };
+export function getPosProductionReport(query: CombinedReportQuery, signal?: AbortSignal) {
+  return posRequest<PosProductionReport>('api/v100/admin/combined-report', { query, signal });
 }

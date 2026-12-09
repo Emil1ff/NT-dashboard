@@ -10,5 +10,7 @@ export interface ExpenseReportRecord {
 }
 
 export interface ExpenseReportResponse {
+  total: number;
+  summary: number;
   items: ExpenseReportRecord[];
 }

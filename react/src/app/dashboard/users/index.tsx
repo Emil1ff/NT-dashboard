@@ -1,5 +1,5 @@
 import PageContainer from '@core/layout/PageContainer';
-import loadUserListing from '@features/administration/user/components/UserListing';
+import { UserTable } from '@features/administration/user/components/userTable/UserTable';
 import { getServerI18n } from '@core/i18n/serverI18n';
 import { getUsersInfoContent } from '@features/administration/user/infoContent';
 
@@ -10,7 +10,6 @@ export async function generateMetadata() {
 
 export default async function UsersPage() {
   const { t } = await getServerI18n();
-  const listing = await loadUserListing();
 
   return (
     <PageContainer
@@ -18,7 +17,7 @@ export default async function UsersPage() {
       infoContent={getUsersInfoContent(t)}
       scrollMode='contained'
     >
-      {listing}
+      <UserTable />
     </PageContainer>
   );
 }

@@ -5,7 +5,6 @@ import type { ReactTable } from '@tanstack/react-table';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import {
-  fetchProducts,
   openProductCreate,
   openProductImport,
   selectProductListStatus
@@ -21,8 +20,10 @@ import type { Product } from '@services/api/product/productTypes';
 import { useAccess } from '@core/access/AccessProvider';
 
 export function ProductTableActions({
-  table
+  table,
+  onRefresh
 }: {
+  onRefresh: () => Promise<void>;
   table: ReactTable<DataTableFeatures, Product, unknown>;
 }) {
   const dispatch = useAppDispatch();
@@ -59,7 +60,7 @@ export function ProductTableActions({
     }));
   async function refresh() {
     try {
-      await dispatch(fetchProducts({})).unwrap();
+      await onRefresh();
       toast.success(t('product.management.refresh.success'));
     } catch {
       toast.error(t('product.management.refresh.error'));

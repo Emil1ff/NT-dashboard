@@ -1,33 +1,35 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import PageContainer from '@core/layout/PageContainer';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { usePosBranch } from '@core/layout/PosBranchGate';
+import { useAppSelector } from '@core/store/hooks';
+import { selectCurrentUser } from '@core/store/slices/authSlice';
 import { OverviewProvider } from '../providers/OverviewProvider';
 import { getOverview } from '@services/api/overview/overviewApi';
 import type { OverviewData } from '@services/api/overview/overviewTypes';
-
-const loadOverview = () => import('./OverviewPage').then(({ Overview }) => ({ default: Overview }));
-const Overview = lazy(loadOverview);
+import { Overview } from './OverviewPage';
+import { savedPeriodFilter } from '../utils/periodPreferences';
 
 export function OverviewRoute() {
   const { t } = useI18n();
+  const userId = useAppSelector(selectCurrentUser)?.id;
+  const { selectedBranch } = usePosBranch();
+  const preferenceKey = userId ? 'overview-preferences:' + userId + ':' + selectedBranch.id : null;
   const [data, setData] = useState<OverviewData | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    let active = true;
-    void loadOverview();
-    getOverview().then(
+    const controller = new AbortController();
+    getOverview(savedPeriodFilter(preferenceKey), controller.signal).then(
       (value) => {
-        if (active) setData(value);
+        if (!controller.signal.aborted) setData(value);
       },
       (reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : String(reason));
+        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : String(reason));
       }
     );
-    return () => {
-      active = false;
-    };
-  }, []);
+    return () => controller.abort();
+  }, [preferenceKey]);
 
   const fallback = (
     <PageContainer pageTitle={t('overview.title')} isLoading>
@@ -47,10 +49,8 @@ export function OverviewRoute() {
   if (!data) return fallback;
 
   return (
-    <Suspense fallback={fallback}>
-      <OverviewProvider initialData={data}>
-        <Overview />
-      </OverviewProvider>
-    </Suspense>
+    <OverviewProvider initialData={data}>
+      <Overview />
+    </OverviewProvider>
   );
 }

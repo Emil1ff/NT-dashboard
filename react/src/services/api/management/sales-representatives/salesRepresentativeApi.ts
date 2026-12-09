@@ -1,76 +1,142 @@
+﻿import { apiDelete, apiGet, apiPost, apiPut, type ApiQuery } from '@services/api/core/apiClient';
+import { posPage, type PosPageOptions } from '@services/api/pos/posCollection';
+import { record, text, type PosRecord } from '@services/api/pos/posPayload';
 import type { ManagementRecord } from '../managementTypes';
-import { createUser, deleteUser, getUsers, updateUser } from '@services/api/user/userApi';
-import type { User, UserMutationPayload } from '@services/api/user/userTypes';
 
-const sellerRole = 'Satıcı';
+const path = 'api/v100/admin/sale-representatives';
 
-function salesRepresentative(user: User): ManagementRecord {
-  const tiers = user.bonusTiers ?? [];
+interface BonusTier {
+  min: number | null;
+  max: number | null;
+  percent: number;
+}
+
+export interface SalesRepresentativeEditOptions {
+  name?: string;
+  email?: string | null;
+  bonus_method?: 1 | 2 | null;
+  bonus_percent?: string | null;
+  bonus_percent_tier_base?: string | null;
+  bonus_tiers?: BonusTier[] | null;
+}
+
+export interface SalesRepresentativeInput extends Omit<
+  SalesRepresentativeEditOptions,
+  'bonus_tiers' | 'bonus_percent' | 'bonus_percent_tier_base'
+> {
+  bonus_percent?: number | null;
+  bonus_percent_tier_base?: number | null;
+  tiers?: BonusTier[];
+}
+
+export interface RepresentativeHistoryPage<T> {
+  data: T[];
+  current_page: number;
+  last_page: number;
+}
+
+export interface RepresentativeBonusRecord {
+  id: number;
+  date?: string;
+  invoice_id?: number;
+  warehouse?: { id: number; name: string } | null;
+  customer?: { first_name?: string; last_name?: string } | null;
+  total_paid?: string | number | null;
+  amount?: string;
+}
+
+export interface RepresentativePaymentRecord {
+  id: number;
+  payment_date?: string;
+  amount?: string;
+  payment_method?: 'cash' | 'card' | 'bank';
+  warehouse_id?: number | null;
+  reference?: string | null;
+  note?: string | null;
+  status?: 'completed' | 'cancelled';
+  cancellation_note?: string | null;
+  created_by?: number | null;
+  can_cancel?: true;
+}
+
+export interface SalesRepresentativeDetail {
+  representative: SalesRepresentativeEditOptions;
+  warehouses: { id: number; name: string }[];
+  bonus_amount?: string;
+  bonus_count?: number;
+  bonuses?: RepresentativeHistoryPage<RepresentativeBonusRecord>;
+  payments?: RepresentativeHistoryPage<RepresentativePaymentRecord>;
+  payment_summary?: { earned?: number; paid?: number; balance?: number };
+}
+
+function salesRepresentative(row: PosRecord): ManagementRecord {
+  const tiers = Array.isArray(row.bonus_tiers) ? row.bonus_tiers.map(record) : [];
   return {
-    id: String(user.id),
-    name: `${user.first_name} ${user.last_name}`.trim(),
-    email: user.email,
-    phone: user.phone,
-    status: user.status,
-    bonusMethod: user.bonusMethod === 'tiered' ? 'staged' : 'flat',
-    bonusPercent: `${user.bonusPercent ?? 0}%`,
-    bonusStages:
-      tiers.length > 0 ? tiers.map((tier) => `${tier.from}:${tier.percent}`).join(', ') : '—'
+    id: text(row.id),
+    name: text(row.name),
+    email: text(row.email),
+    bonusMethod: row.bonus_method === 2 ? 'staged' : row.bonus_method === 1 ? 'flat' : '',
+    bonusPercent: row.bonus_percent == null ? '' : `${text(row.bonus_percent)}%`,
+    bonusStages: tiers
+      .map((tier) => `${text(tier.min, '0')} - ${text(tier.max, '\u221e')}: ${text(tier.percent)}%`)
+      .join(', ')
+  };
+}
+
+export async function getManagementSalesRepresentativePage(options: PosPageOptions = {}) {
+  const page = await posPage(path, options);
+  return {
+    records: page.items.map(salesRepresentative),
+    total: page.total,
+    lastPage: page.lastPage
   };
 }
 
 export async function getManagementSalesRepresentatives(): Promise<ManagementRecord[]> {
-  const response = await getUsers({ limit: 100, roles: [sellerRole] });
-  if (!response.success) throw new Error(response.message);
-  return response.users.map(salesRepresentative);
+  return (await getManagementSalesRepresentativePage()).records;
 }
 
-function splitName(name: string): [string, string] {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return [parts.shift() ?? '', parts.join(' ')];
-}
-
-function parseBonusStages(value: string): { from: number; percent: number }[] {
-  if (!value.trim() || value.trim() === '—') return [];
-  return value.split(',').map((stage) => {
-    const [fromValue, percentValue] = stage.split(':').map((part) => part.trim());
-    return { from: Number(fromValue), percent: Number(percentValue) };
+export function getSalesRepresentativeEditOptions(id: string, signal: AbortSignal) {
+  return apiGet<SalesRepresentativeEditOptions>(`${path}/${id}/edit-options`, {
+    signal
   });
 }
 
-function salesRepresentativePayload(
-  representative: Omit<ManagementRecord, 'id'>
-): UserMutationPayload {
-  const [firstName, lastName] = splitName(representative.name);
-  const bonusMethod = representative.bonusMethod === 'staged' ? 'tiered' : 'fixed';
-  return {
-    first_name: firstName,
-    last_name: lastName,
-    email: representative.email.trim(),
-    phone: representative.phone?.trim() ?? '',
-    role: sellerRole,
-    status: representative.status === 'inactive' ? 'inactive' : 'active',
-    bonusMethod,
-    bonusPercent: Number.parseFloat(representative.bonusPercent) || 0,
-    bonusTiers: bonusMethod === 'tiered' ? parseBonusStages(representative.bonusStages ?? '') : [],
-    ...(representative.password ? { password: representative.password } : {})
-  };
+export function getSalesRepresentativeDetail(id: string, query: ApiQuery, signal: AbortSignal) {
+  return apiGet<SalesRepresentativeDetail>(`${path}/${id}`, { query, signal });
 }
 
 export async function saveManagementSalesRepresentative(
-  representative: Omit<ManagementRecord, 'id'>,
-  representativeId?: string
+  representative: SalesRepresentativeInput,
+  id?: string
 ): Promise<void> {
-  const response = representativeId
-    ? await updateUser({
-        id: Number(representativeId),
-        values: salesRepresentativePayload(representative)
-      })
-    : await createUser(salesRepresentativePayload(representative));
-  if (!response.success) throw new Error(response.message);
+  if (id) await apiPut(`${path}/${id}`, representative);
+  else await apiPost(path, representative);
 }
 
-export async function deleteManagementSalesRepresentative(representativeId: string): Promise<void> {
-  const response = await deleteUser(Number(representativeId));
-  if (!response.success) throw new Error(response.message);
+export async function deleteManagementSalesRepresentative(id: string): Promise<void> {
+  await apiDelete(`${path}/${id}`);
+}
+
+export interface RepresentativeBonusPaymentInput {
+  request_key: string;
+  amount: number;
+  payment_date: string;
+  payment_method: 'cash' | 'card' | 'bank';
+  warehouse_id?: number;
+  reference?: string;
+  note?: string;
+}
+
+export function createRepresentativeBonusPayment(
+  id: string,
+  values: RepresentativeBonusPaymentInput
+) {
+  return apiPost(`${path}/${id}/bonus-payments`, values);
+}
+
+export function cancelRepresentativeBonusPayment(id: string, paymentId: number, note: string) {
+  return apiPost(`${path}/${id}/bonus-payments/${paymentId}/cancel`, {
+    cancellation_note: note
+  });
 }

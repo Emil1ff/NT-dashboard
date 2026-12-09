@@ -22,12 +22,7 @@ export function ThemeSelector() {
   const { t } = useSharedI18n();
   const themes = THEMES.map((theme) => ({
     ...theme,
-    label:
-      theme.value === 'notebook'
-        ? t('theme.notebook')
-        : theme.value === 'light-green'
-          ? t('theme.lightGreen')
-          : theme.name
+    label: theme.labelKey ? t(theme.labelKey) : theme.name
   }));
 
   return (

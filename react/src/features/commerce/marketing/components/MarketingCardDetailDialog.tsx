@@ -21,6 +21,8 @@ export function MarketingCardDetailDialog({
   title,
   description,
   fields,
+  status,
+  error,
   closeLabel
 }: {
   open: boolean;
@@ -28,6 +30,8 @@ export function MarketingCardDetailDialog({
   title: string;
   description: string;
   fields: DetailField[];
+  status?: string;
+  error?: string;
   closeLabel: string;
 }) {
   return (
@@ -37,14 +41,24 @@ export function MarketingCardDetailDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <dl className='grid gap-3 sm:grid-cols-2'>
-          {fields.map((field) => (
-            <div key={field.label} className='rounded-lg border bg-muted/25 p-3'>
-              <dt className='text-muted-foreground text-xs font-medium'>{field.label}</dt>
-              <dd className='mt-1 break-words font-medium'>{field.value ?? '—'}</dd>
-            </div>
-          ))}
-        </dl>
+        {error ? (
+          <p role='alert' className='text-destructive'>
+            {error}
+          </p>
+        ) : null}
+        {status && !error ? <p role='status'>{status}</p> : null}
+        {fields.length > 0 ? (
+          <dl className='grid gap-3 sm:grid-cols-2'>
+            {fields
+              .filter((field) => field.value !== undefined)
+              .map((field) => (
+                <div key={field.label} className='rounded-lg border bg-muted/25 p-3'>
+                  <dt className='text-muted-foreground text-xs font-medium'>{field.label}</dt>
+                  <dd className='mt-1 break-words font-medium'>{field.value ?? '—'}</dd>
+                </div>
+              ))}
+          </dl>
+        ) : null}
         <DialogFooter>
           <Button type='button' variant='outline' onClick={() => onOpenChange(false)}>
             {closeLabel}

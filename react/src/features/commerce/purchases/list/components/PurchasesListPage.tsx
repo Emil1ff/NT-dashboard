@@ -1,14 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { parseAsInteger, useQueryState } from 'nuqs';
 import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import { formatCurrency, type TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
 import PageContainer from '@core/layout/PageContainer';
-import { usePosBranch } from '@core/layout/PosBranchGate';
 import { useAccess } from '@core/access/AccessProvider';
 import { purchaseExportFormats, purchaseTablePermissionModules } from '@core/access/accessConfig';
 import { Icons } from '@shared/components/Icons';
@@ -18,6 +16,7 @@ import {
   type DataTableExportColumn
 } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useServerList } from '@shared/hooks/useServerList';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
@@ -52,9 +51,7 @@ const pageCopy: Record<PurchasePageKind, { title: TranslationKey; fileName: stri
 export function PurchasesListPage({ kind = 'list' }: { kind?: PurchasePageKind }) {
   const { t } = useI18n();
   const { can } = useAccess();
-  const { selectedBranch } = usePosBranch();
-  const [page, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
-  const [pageSize] = useQueryState('perPage', parseAsInteger.withDefault(10));
+  const [, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   const [approvalOpen, setApprovalOpen] = useState(false);
@@ -64,10 +61,22 @@ export function PurchasesListPage({ kind = 'list' }: { kind?: PurchasePageKind }
   const canCreate = (kind === 'list' || kind === 'orders') && can('purchase_create_edit.create');
   const canImport = (kind === 'list' || kind === 'orders') && can('purchases.import');
   const canReview = kind === 'receipts' && can('purchase_receive_detail.view');
-  const purchases = useQuery({
-    queryKey: ['purchases', selectedBranch.id, kind, page, pageSize, canSearch ? search : ''],
-    queryFn: ({ signal }) => getPurchases(kind, page, pageSize, canSearch ? search : '', signal)
-  });
+  const columns = getColumns(t, kind, reloadCurrentPage);
+  const purchases = useServerList(
+    ['purchases', kind, canSearch ? search : ''],
+    columns,
+    (options) =>
+      getPurchases(
+        kind,
+        options.page,
+        options.perPage,
+        canSearch ? search : '',
+        options.signal,
+        options.query
+      ),
+    (data) => data.total,
+    { pageSize: 10 }
+  );
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [purchaseOptions, setPurchaseOptions] = useState<PurchaseOptions | null>(null);
@@ -93,14 +102,16 @@ export function PurchasesListPage({ kind = 'list' }: { kind?: PurchasePageKind }
   }
 
   async function refresh() {
-    const response = await purchases.refetch();
-    if (response.isSuccess) toast.success(t('purchase.refreshed'));
+    try {
+      await purchases.refresh();
+      toast.success(t('purchase.refreshed'));
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : t('common.error'));
+    }
   }
 
   function reloadCurrentPage() {
-    void purchases.refetch().then((response) => {
-      if (response.isSuccess && response.data.lastPage < page) void setPage(response.data.lastPage);
-    });
+    void purchases.refresh().catch(() => undefined);
   }
 
   async function save(values: PurchaseInput, submissionKey: string) {
@@ -149,18 +160,18 @@ export function PurchasesListPage({ kind = 'list' }: { kind?: PurchasePageKind }
           key={kind}
           ariaLabel={t(pageCopy[kind].title)}
           fillRows
-          loading={purchases.isPending}
-          error={purchases.error?.message}
-          onRetry={() => void purchases.refetch()}
+          loading={purchases.loading}
+          error={purchases.error}
+          onRetry={reloadCurrentPage}
           options={{
             data: purchases.data?.items ?? [],
-            columns: getColumns(t, kind, reloadCurrentPage),
+            columns,
             mode: 'server',
-            pageCount: purchases.data?.lastPage ?? 1,
+            pageCount: purchases.pageCount,
             shallow: true,
             debounceMs: 300,
             initialState: {
-              pagination: { pageIndex: 0, pageSize },
+              pagination: { pageIndex: 0, pageSize: 10 },
               columnPinning: { start: [], end: ['actions'] }
             }
           }}
@@ -208,12 +219,16 @@ function sortableColumn(
   accessorKey: keyof PurchaseRecord,
   label: TranslationKey,
   t: Translate,
-  options?: { filter?: boolean; cell?: ColumnDef<DataTableFeatures, PurchaseRecord>['cell'] }
+  options?: {
+    filter?: boolean;
+    sort?: boolean;
+    cell?: ColumnDef<DataTableFeatures, PurchaseRecord>['cell'];
+  }
 ): ColumnDef<DataTableFeatures, PurchaseRecord> {
   return {
     accessorKey,
     header: ({ column }) => <DataTableColumnHeader column={column} label={t(label)} />,
-    enableSorting: false,
+    enableSorting: options?.sort === true,
     enableColumnFilter: false,
     meta: {
       label: t(label),
@@ -243,6 +258,7 @@ function getColumns(
     },
     sortableColumn('purchaseNumber', 'purchase.field.number', t, {
       filter: true,
+      sort: true,
       cell: ({ cell }) => <span className='font-medium'>{cell.getValue<string>()}</span>
     }),
     sortableColumn('supplierName', 'purchase.field.supplier', t),
@@ -252,8 +268,9 @@ function getColumns(
   if (kind === 'receipts') columns.push(sortableColumn('type', 'purchase.field.type', t));
 
   columns.push(
-    sortableColumn('date', 'purchase.field.date', t),
+    sortableColumn('date', 'purchase.field.date', t, { sort: true }),
     sortableColumn('total', 'purchase.field.total', t, {
+      sort: kind !== 'receipts',
       cell: ({ cell }) => <CurrencyCell value={cell.getValue<number>()} />
     })
   );
@@ -278,6 +295,7 @@ function getColumns(
         cell: ({ cell }) => <NumberCell value={cell.getValue<number>()} />
       }),
       sortableColumn('purchaseStatus', 'purchase.field.status', t, {
+        sort: true,
         cell: ({ row }) => <PurchaseStatusBadge status={row.original.purchaseStatus} />
       }),
       sortableColumn('receivedQuantity', 'purchase.field.receivedQuantity', t, {

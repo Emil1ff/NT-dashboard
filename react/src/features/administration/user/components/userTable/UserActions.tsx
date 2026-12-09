@@ -3,13 +3,15 @@
 import { useState } from 'react';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
+import { selectCurrentUser } from '@core/store/slices/authSlice';
 import {
   closeUserDelete,
   deleteUser,
   openEditUser,
   openUserDelete,
   selectDeleteUserId,
-  selectUserDeleteStatus
+  selectUserDeleteStatus,
+  selectUsers
 } from '@core/store/slices/userSlice';
 import { Icons } from '@shared/components/Icons';
 import {
@@ -44,59 +46,16 @@ export function CellAction({ data }: CellActionProps) {
   const dispatch = useAppDispatch();
   const { t } = useI18n();
   const { can } = useAccess();
-  const canView = can('user_detail.view');
-  const canUpdate = can('user_create_edit.update');
-  const canDelete = can('users.delete');
+  const currentUserId = useAppSelector(selectCurrentUser)?.id;
+  const canView = can('user_detail.view') && (data.abilities?.view ?? data.abilities === undefined);
+  const canUpdate = can('user_create_edit.update') && (data.abilities?.update ?? data.abilities === undefined);
+  const canDelete = can('users.delete') && String(data.id) !== String(currentUserId) &&
+    (data.abilities?.delete ?? data.abilities === undefined);
   const showActions = can('users.fields.list_actions.view') && (canView || canUpdate || canDelete);
   const [detailOpen, setDetailOpen] = useState(false);
-  const deleteUserId = useAppSelector(selectDeleteUserId);
-  const deleteStatus = useAppSelector(selectUserDeleteStatus);
-  const isDeleteOpen = deleteUserId === data.id;
-  const isDeleting = isDeleteOpen && deleteStatus === 'loading';
-  const fullName = `${data.first_name} ${data.last_name}`.trim();
-
-  async function handleDelete() {
-    try {
-      await dispatch(deleteUser(data.id)).unwrap();
-      toast.success(t('user.deleted'));
-    } catch {
-      toast.error(t('user.deleteError'));
-    }
-  }
-
   return (
     <>
       {detailOpen && <UserDetailDialog user={data} onClose={() => setDetailOpen(false)} />}
-      {canDelete ? (
-        <AlertDialog
-          open={isDeleteOpen}
-          onOpenChange={(open) => {
-            if (!open) dispatch(closeUserDelete());
-          }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t('user.delete.title')}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t('user.delete.description', { name: fullName })}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={isDeleting}>{t('customer.cancel')}</AlertDialogCancel>
-              <AlertDialogAction
-                variant='destructive'
-                disabled={isDeleting}
-                onClick={(event) => {
-                  event.preventDefault();
-                  void handleDelete();
-                }}
-              >
-                {isDeleting ? t('user.deleting') : t('customer.actions.delete')}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      ) : null}
       {showActions ? (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
@@ -133,5 +92,58 @@ export function CellAction({ data }: CellActionProps) {
         </DropdownMenu>
       ) : null}
     </>
+  );
+}
+
+export function UserDeleteDialog() {
+  const dispatch = useAppDispatch();
+  const { t } = useI18n();
+  const { can } = useAccess();
+  const deleteUserId = useAppSelector(selectDeleteUserId);
+  const users = useAppSelector(selectUsers);
+  const isDeleting = useAppSelector(selectUserDeleteStatus) === 'loading';
+  const user = users.find((item) => item.id === deleteUserId);
+
+  if (!user || !can('users.fields.list_actions.view') || !can('users.delete') ||
+    (user.abilities && !user.abilities.delete)) return null;
+
+  const name = [user.first_name, user.last_name].filter(Boolean).join(' ');
+
+  async function handleDelete(id: number) {
+    try {
+      await dispatch(deleteUser(id)).unwrap();
+      toast.success(t('user.deleted'));
+    } catch {
+      toast.error(t('user.deleteError'));
+    }
+  }
+
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !isDeleting) dispatch(closeUserDelete());
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('user.delete.title')}</AlertDialogTitle>
+          <AlertDialogDescription>{t('user.delete.description', { name })}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={isDeleting}>{t('customer.cancel')}</AlertDialogCancel>
+          <AlertDialogAction
+            variant='destructive'
+            disabled={isDeleting}
+            onClick={(event) => {
+              event.preventDefault();
+              void handleDelete(user.id);
+            }}
+          >
+            {isDeleting ? t('user.deleting') : t('customer.actions.delete')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

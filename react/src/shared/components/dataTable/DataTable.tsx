@@ -22,6 +22,7 @@ import {
   getVisibleSelectedRows
 } from '@shared/lib/dataTableUtils';
 import { DataTablePagination } from '@shared/components/dataTable/DataTablePagination';
+import { DataTableSkeleton } from '@shared/components/dataTable/DataTableSkeleton';
 import {
   DataTableEmptyState,
   type DataTableEmptyStateVariant
@@ -42,12 +43,14 @@ interface DataTableProps<TData extends RowData> extends React.ComponentProps<'di
   table: ReactTable<DataTableFeatures, TData, unknown>;
   actionBar?: React.ReactNode;
   fillRows?: boolean;
+  loading?: boolean;
 }
 
 export function DataTable<TData extends RowData>({
   table,
   actionBar,
   fillRows = false,
+  loading = false,
   children,
   className,
   'aria-label': ariaLabel,
@@ -60,39 +63,52 @@ export function DataTable<TData extends RowData>({
   return (
     <div
       data-slot='data-table'
+      aria-busy={loading}
       dir={dir}
       className={cn('flex min-h-0 min-w-0 flex-1 flex-col space-y-4', styles.root, className)}
       {...props}
     >
       {children}
-      <DataTableMobileCards table={table} />
-      {/* Local layout patch: table fills the remaining page height and scrolls on both axes */}
-      <div
-        className={cn(
-          'relative min-w-0 flex-1 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-500',
-          styles.tableViewport
-        )}
-      >
-        <div className='absolute inset-0 isolate flex overflow-hidden rounded-lg border'>
-          {/* ui/table's overflow-x wrapper would trap the sticky header; let ScrollArea own both axes */}
-          <ScrollArea className='h-full w-full [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:z-40 [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:w-3 [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:rounded-full [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:bg-muted/80 [&_[data-slot=scroll-area-thumb]]:bg-muted-foreground/55 [&_[data-slot=table-container]]:overflow-visible'>
-            <DataTableLayout
-              table={table}
-              stretchRows={stretchRows}
-              aria-label={ariaLabel}
-              aria-labelledby={ariaLabelledBy}
-            >
-              <DataTableHeader table={table} />
-              <DataTableBody table={table} stretchRows={stretchRows} />
-            </DataTableLayout>
-            <ScrollBar orientation='horizontal' />
-          </ScrollArea>
-        </div>
-      </div>
-      <div className='flex flex-col gap-2.5'>
-        <DataTablePagination table={table} />
-        {actionBar ? <DataTableActionBar table={table} actionBar={actionBar} /> : null}
-      </div>
+      {loading ? (
+        <DataTableSkeleton
+          aria-label={ariaLabel}
+          columnCount={table.getVisibleLeafColumns().length}
+          rowCount={8}
+          withViewOptions={false}
+          withPagination={false}
+        />
+      ) : (
+        <>
+          <DataTableMobileCards table={table} />
+          {/* Local layout patch: table fills the remaining page height and scrolls on both axes */}
+          <div
+            className={cn(
+              'relative min-w-0 flex-1 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-500',
+              styles.tableViewport
+            )}
+          >
+            <div className='absolute inset-0 isolate flex overflow-hidden rounded-lg border'>
+              {/* ui/table's overflow-x wrapper would trap the sticky header; let ScrollArea own both axes */}
+              <ScrollArea className='h-full w-full [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:z-40 [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:w-3 [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:rounded-full [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:bg-muted/80 [&_[data-slot=scroll-area-thumb]]:bg-muted-foreground/55 [&_[data-slot=table-container]]:overflow-visible'>
+                <DataTableLayout
+                  table={table}
+                  stretchRows={stretchRows}
+                  aria-label={ariaLabel}
+                  aria-labelledby={ariaLabelledBy}
+                >
+                  <DataTableHeader table={table} />
+                  <DataTableBody table={table} stretchRows={stretchRows} />
+                </DataTableLayout>
+                <ScrollBar orientation='horizontal' />
+              </ScrollArea>
+            </div>
+          </div>
+          <div className='flex flex-col gap-2.5'>
+            <DataTablePagination table={table} />
+            {actionBar ? <DataTableActionBar table={table} actionBar={actionBar} /> : null}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -124,9 +140,7 @@ function getMobileLabel<TData extends RowData>(cell: Cell<DataTableFeatures, TDa
 
     if (matchingHeader) {
       try {
-        const renderedLabel = getRenderedHeaderLabel(
-          headerDefinition(matchingHeader.getContext())
-        );
+        const renderedLabel = getRenderedHeaderLabel(headerDefinition(matchingHeader.getContext()));
         if (renderedLabel) return renderedLabel;
       } catch {
         // Custom header components may not be directly callable; the column id is the safe fallback.
@@ -159,10 +173,7 @@ function DataTableMobileCards<TData extends RowData>({
           return (
             <DataTableEmptyState
               variant={getEmptyStateVariant(table, columnFilters.length > 0)}
-              className={cn(
-                'rounded-2xl border border-border bg-card',
-                styles.mobileOnly
-              )}
+              className={cn('rounded-2xl border border-border bg-card', styles.mobileOnly)}
             />
           );
         }
@@ -374,10 +385,7 @@ function DataTableBody<TData extends RowData>({ table, stretchRows }: DataTableB
         {({ columnFilters }) => (
           <TableBody>
             <TableRow>
-              <TableCell
-                colSpan={table.getVisibleLeafColumns().length || 1}
-                className='h-auto p-0'
-              >
+              <TableCell colSpan={table.getVisibleLeafColumns().length || 1} className='h-auto p-0'>
                 <DataTableEmptyState
                   variant={getEmptyStateVariant(table, columnFilters.length > 0)}
                 />

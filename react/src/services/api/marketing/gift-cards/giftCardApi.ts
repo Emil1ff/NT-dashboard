@@ -2,12 +2,12 @@ import type {
   GiftCardInput,
   GiftCardIssueInput,
   GiftCardRecord,
-  GiftCardResponse,
-  GiftCardCustomerOption
+  GiftCardResponse
 } from './giftCardTypes';
+import { posPage, type PosPageOptions } from '@services/api/pos/posCollection';
 import { posRequest } from '@services/api/pos/posClient';
 import { id, number, record, text, type PosRecord } from '@services/api/pos/posPayload';
-import { marketingCollection, marketingRecord } from '../marketingPayload';
+import { marketingRecord } from '../marketingPayload';
 
 function giftCard(value: PosRecord): GiftCardRecord {
   const cardStatus = text(value.status);
@@ -15,14 +15,21 @@ function giftCard(value: PosRecord): GiftCardRecord {
   return {
     id: id(value.id),
     barcode: text(value.barcode),
-    initialAmount: number(value.initial_amount),
-    currentDebt: number(value.balance),
-    name: text(value.name),
-    phone: text(value.phone),
-    email: text(value.email),
-    status: cardStatus === 'inactive' || cardStatus === 'blank' ? cardStatus : 'active',
-    note: text(value.notes ?? value.note),
+    initialAmount: value.initial_amount == null ? undefined : number(value.initial_amount),
+    currentDebt: value.balance == null ? undefined : number(value.balance),
+    name: value.name === undefined ? undefined : text(value.name),
+    phone: value.phone === undefined ? undefined : text(value.phone),
+    email: value.email === undefined ? undefined : text(value.email),
+    status:
+      cardStatus === 'inactive' || cardStatus === 'blank' || cardStatus === 'active'
+        ? cardStatus
+        : undefined,
+    note:
+      value.notes === undefined && value.note === undefined
+        ? undefined
+        : text(value.notes ?? value.note),
     abilities: {
+      view: abilities.view === true,
       assign: false,
       issue: abilities.issue === true,
       delete: abilities.delete === true
@@ -30,9 +37,9 @@ function giftCard(value: PosRecord): GiftCardRecord {
   };
 }
 
-export async function getGiftCards(): Promise<GiftCardResponse> {
-  const items = (await marketingCollection('api/v100/admin/gift-cards')).map(giftCard);
-  return { success: true, items, total: items.length };
+export async function getGiftCards(options?: PosPageOptions): Promise<GiftCardResponse> {
+  const page = await posPage('api/v100/admin/gift-cards', options);
+  return { success: true, items: page.items.map(giftCard), total: page.total };
 }
 
 export async function getGiftCard(cardId: number): Promise<GiftCardRecord> {
@@ -41,7 +48,7 @@ export async function getGiftCard(cardId: number): Promise<GiftCardRecord> {
   );
 }
 
-export async function createGiftCard(values: GiftCardInput): Promise<GiftCardResponse> {
+export async function createGiftCard(values: GiftCardInput): Promise<void> {
   await posRequest('api/v100/admin/gift-cards', {
     method: 'POST',
     body: JSON.stringify({
@@ -50,26 +57,22 @@ export async function createGiftCard(values: GiftCardInput): Promise<GiftCardRes
       notes: values.note
     })
   });
-  return getGiftCards();
 }
 
-export async function getGiftCardIssueCustomers(): Promise<GiftCardCustomerOption[]> {
-  return (await marketingCollection('api/v100/admin/dropdown-customers'))
-    .map((item) => ({ id: id(item.id), name: text(item.name ?? item.full_name) }))
-    .filter((item) => item.id > 0 && item.name.length > 0);
+export function getGiftCardIssueOptions(cardId: number, signal?: AbortSignal) {
+  return posRequest<{ notes?: string | null }>('api/v100/admin/gift-cards/' + cardId + '/issue', {
+    signal
+  });
 }
 
-export async function issueGiftCard(
-  cardId: number,
-  values: GiftCardIssueInput
-): Promise<GiftCardResponse> {
+export async function issueGiftCard(cardId: number, values: GiftCardIssueInput): Promise<void> {
   await posRequest(`api/v100/admin/gift-cards/${cardId}/issue`, {
     method: 'POST',
     body: JSON.stringify({
-      customer_id: values.customerId || null,
+      customer_id: values.customerId,
       issue_amount: values.issueAmount,
       payment_type: values.paymentType,
-      payment_date: values.paymentDate || null,
+      payment_date: values.paymentDate,
       bank_info:
         values.paymentType === 'bank'
           ? {
@@ -77,14 +80,12 @@ export async function issueGiftCard(
               t_no: values.bankTransactionNumber,
               date: values.bankDate
             }
-          : {},
-      notes: values.note || null
+          : undefined,
+      notes: values.note
     })
   });
-  return getGiftCards();
 }
 
-export async function deleteGiftCard(cardId: number): Promise<GiftCardResponse> {
+export async function deleteGiftCard(cardId: number): Promise<void> {
   await posRequest(`api/v100/admin/gift-cards/${cardId}`, { method: 'DELETE' });
-  return getGiftCards();
 }

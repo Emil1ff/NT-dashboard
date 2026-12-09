@@ -88,12 +88,7 @@ export function GeneralSettings() {
           <CardContent>
             <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5'>
               {THEMES.map((theme) => {
-                const label =
-                  theme.value === 'notebook'
-                    ? t('theme.notebook')
-                    : theme.value === 'light-green'
-                      ? t('theme.lightGreen')
-                      : theme.name;
+                const label = theme.labelKey ? t(theme.labelKey) : theme.name;
                 const selected = activeTheme === theme.value;
 
                 return (
@@ -109,17 +104,24 @@ export function GeneralSettings() {
                   >
                     <span
                       data-theme={theme.value}
+                      aria-hidden='true'
                       className={cn(
-                        'bg-background flex h-20 w-full flex-col overflow-hidden rounded-lg border shadow-xs',
+                        'bg-background font-sans flex h-[5.5rem] w-full overflow-hidden rounded-lg border-(length:--theme-card-border-width) border-border shadow-xs',
                         hydrated && resolvedTheme === 'dark' && 'dark'
                       )}
                     >
-                      <span className='bg-primary h-3 w-full' />
-                      <span className='flex flex-1 gap-1 p-2'>
-                        <span className='bg-muted h-full w-1/4 rounded-sm' />
-                        <span className='flex flex-1 flex-col gap-1'>
-                          <span className='bg-foreground/20 h-2 w-2/3 rounded-sm' />
-                          <span className='bg-muted h-5 w-full rounded-sm' />
+                      <span className='bg-sidebar flex w-1/5 shrink-0 flex-col gap-1.5 border-e border-sidebar-border p-1.5'>
+                        <span className='bg-primary h-2 rounded-sm' />
+                        <span className='bg-sidebar-foreground/20 h-1 w-2/3 rounded-sm' />
+                        <span className='bg-sidebar-foreground/20 h-1 rounded-sm' />
+                      </span>
+                      <span className='flex min-w-0 flex-1 flex-col justify-center gap-1.5 p-2'>
+                        <span data-theme-heading='' className='text-foreground truncate text-xs font-semibold'>
+                          {label}
+                        </span>
+                        <span className='bg-card flex items-center justify-between gap-1 rounded-md border-(length:--theme-control-border-width) border-input px-1.5 py-1'>
+                          <span className='bg-muted-foreground/30 h-1 w-1/2 rounded-sm' />
+                          <span className='bg-primary h-2 w-3 shrink-0 rounded-sm' />
                         </span>
                       </span>
                     </span>

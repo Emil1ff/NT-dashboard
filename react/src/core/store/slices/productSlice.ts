@@ -16,6 +16,7 @@ interface ProductState {
   limit: number;
   listKey: string | null;
   listRequestId: string | null;
+  listRevision: number;
   listStatus: ProductRequestStatus;
   saveStatus: ProductRequestStatus;
   deleteStatus: ProductRequestStatus;
@@ -38,6 +39,7 @@ const initialState: ProductState = {
   limit: 10,
   listKey: null,
   listRequestId: null,
+  listRevision: 0,
   listStatus: 'idle',
   saveStatus: 'idle',
   deleteStatus: 'idle',
@@ -193,6 +195,7 @@ const productSlice = createSlice({
         state.error = null;
       })
       .addCase(createProduct.fulfilled, (state, action) => {
+        state.listRevision += 1;
         state.items.unshift(action.payload);
         state.total += 1;
         state.saveStatus = 'succeeded';
@@ -207,6 +210,7 @@ const productSlice = createSlice({
         state.error = null;
       })
       .addCase(updateProduct.fulfilled, (state, action) => {
+        state.listRevision += 1;
         const index = state.items.findIndex((product) => product.id === action.payload.id);
         if (index !== -1) state.items[index] = action.payload;
         state.saveStatus = 'succeeded';
@@ -222,6 +226,7 @@ const productSlice = createSlice({
         state.error = null;
       })
       .addCase(deleteProduct.fulfilled, (state, action) => {
+        state.listRevision += 1;
         state.items = state.items.filter((product) => product.id !== action.payload);
         state.total = Math.max(0, state.total - 1);
         state.deleteProductId = null;
@@ -233,6 +238,7 @@ const productSlice = createSlice({
       });
   },
   selectors: {
+    selectProductListRevision: (state) => state.listRevision,
     selectProducts: (state) => state.items,
     selectProductTotal: (state) => state.total,
     selectProductListKey: (state) => state.listKey,
@@ -273,3 +279,4 @@ export const {
   selectProductSaveStatus,
   selectProductTotal
 } = productSlice.selectors;
+export const { selectProductListRevision } = productSlice.selectors;

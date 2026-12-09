@@ -13,6 +13,9 @@ import {
   type DataTableExportColumn
 } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { parseAsInteger, useQueryState } from 'nuqs';
+import { useServerList } from '@shared/hooks/useServerList';
+import { getProductionReport } from '@services/api/reports/reportSuiteApi';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
@@ -36,13 +39,7 @@ const titles: Record<ProductionReportKind, TranslationKey> = {
   productionDefectiveLoss: 'reportSuite.production.defectiveLoss'
 };
 
-export function ProductionSnapshotReportPage({
-  kind,
-  data
-}: {
-  kind: ProductionReportKind;
-  data: ProductionReportItem[];
-}) {
+export function ProductionSnapshotReportPage({ kind }: { kind: ProductionReportKind }) {
   const { locale, t } = useI18n();
   const [remoteId, setRemoteId] = useState('');
   const [from, setFrom] = useState('');
@@ -50,22 +47,36 @@ export function ProductionSnapshotReportPage({
   const [filters, setFilters] = useState({ remoteId: '', from: '', to: '' });
   const currencyTotal =
     kind === 'productionCost' || kind === 'productionDefectiveLoss' || kind === 'productionStock';
+  const [, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
+  const columns = getProductionColumns(t, currencyTotal).map((column) =>
+    'accessorKey' in column && ['remoteId', 'date', 'status'].includes(String(column.accessorKey))
+      ? column
+      : { ...column, enableSorting: false }
+  );
+  const list = useServerList(
+    ['production-report', kind, filters],
+    columns,
+    (options) =>
+      getProductionReport(kind, {
+        ...options,
+        query: {
+          ...options.query,
+          remote_id: filters.remoteId || undefined,
+          from_date: filters.from || undefined,
+          to_date: filters.to || undefined
+        }
+      }),
+    (data) => data.total,
+    { pageSize: 10 }
+  );
   const rows = useMemo<ProductionRow[]>(
     () =>
-      data
-        .filter(
-          (item) =>
-            (!filters.remoteId ||
-              item.remoteId.toLowerCase().includes(filters.remoteId.toLowerCase())) &&
-            (!filters.from || item.date >= filters.from) &&
-            (!filters.to || item.date <= filters.to)
-        )
-        .map((item) => ({
-          ...item,
-          date: formatDate(item.date, locale),
-          status: t(`reportSuite.production.status.${item.status}`)
-        })),
-    [data, filters, locale, t]
+      (list.data?.items ?? []).map((item) => ({
+        ...item,
+        date: formatDate(item.date, locale),
+        status: t(`reportSuite.production.status.${item.status}`)
+      })),
+    [list.data, locale, t]
   );
 
   return (
@@ -102,7 +113,12 @@ export function ProductionSnapshotReportPage({
                 onChange={(event) => setTo(event.target.value)}
               />
             </Field>
-            <Button onClick={() => setFilters({ remoteId: remoteId.trim(), from, to })}>
+            <Button
+              onClick={() => {
+                void setPage(1);
+                setFilters({ remoteId: remoteId.trim(), from, to });
+              }}
+            >
               <Icons.search data-icon='inline-start' />
               {t('reportSuite.production.search')}
             </Button>
@@ -112,10 +128,14 @@ export function ProductionSnapshotReportPage({
           <DataListTable<ProductionRow, ProductionActionsProps>
             ariaLabel={t(titles[kind])}
             fillRows
+            loading={list.loading}
+            error={list.error}
+            onRetry={() => void list.refresh().catch(() => undefined)}
             options={{
               data: rows,
-              columns: getProductionColumns(t, currencyTotal),
-              mode: 'client',
+              columns,
+              mode: 'server',
+              pageCount: list.pageCount,
               shallow: true,
               initialState: { pagination: { pageIndex: 0, pageSize: 10 } }
             }}

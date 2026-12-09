@@ -18,10 +18,12 @@ export function SelectField({
   required,
   placeholder,
   alignItemWithTrigger = true,
-  options
+  options,
+  onValueChange
 }: BaseFieldProps & {
   placeholder?: string;
   alignItemWithTrigger?: boolean;
+  onValueChange?: (value: string) => void;
   options: { value: string; label: string; disabled?: boolean }[];
 }) {
   const field = useFieldContext<string>();
@@ -38,7 +40,10 @@ export function SelectField({
         name={field.name}
         items={options}
         value={field.state.value}
-        onValueChange={(value) => field.handleChange(value ?? '')}
+        onValueChange={(value) => {
+          field.handleChange(value ?? '');
+          onValueChange?.(value ?? '');
+        }}
       >
         <SelectTrigger
           id={field.name}

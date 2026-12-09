@@ -48,6 +48,12 @@ const THROTTLE_MS = 50;
 const DEFAULT_PAGE_SIZE = 10;
 const EMPTY_SORTING: SortingState = [];
 
+export function getListColumnId(column: { id?: string }) {
+  if (column.id) return column.id;
+  const key = 'accessorKey' in column ? column.accessorKey : undefined;
+  return typeof key === 'string' ? key.replaceAll('.', '_') : undefined;
+}
+
 interface FiltersDraft {
   filters: ColumnFiltersState;
   urlFiltersKey: string;
@@ -126,8 +132,10 @@ function useDataTable<TData extends RowData>({
     [initialTableState, queryStateOptions]
   );
 
-  const [page, setPage] = useQueryState(pageKey, pageParser);
-  const [perPage, setPerPage] = useQueryState(perPageKey, perPageParser);
+  const [pageValue, setPage] = useQueryState(pageKey, pageParser);
+  const [perPageValue, setPerPage] = useQueryState(perPageKey, perPageParser);
+  const page = Math.max(1, pageValue);
+  const perPage = Math.min(100, Math.max(1, perPageValue));
 
   const pagination = React.useMemo<PaginationState>(
     () => ({ pageIndex: page - 1, pageSize: perPage }),
@@ -145,14 +153,15 @@ function useDataTable<TData extends RowData>({
     const filterableVariants = new Map<string, FilterVariant>();
 
     for (const column of columns) {
-      if (!column.id) continue;
+      const id = getListColumnId(column);
+      if (!id) continue;
       const hasAccessor = 'accessorKey' in column || 'accessorFn' in column;
       if (hasAccessor && column.enableSorting !== false) {
-        sortableIds.add(column.id);
+        sortableIds.add(id);
       }
       if (!column.enableColumnFilter) continue;
 
-      filterableVariants.set(column.id, column.meta?.variant ?? 'text');
+      filterableVariants.set(id, column.meta?.variant ?? 'text');
     }
 
     return {
@@ -177,6 +186,7 @@ function useDataTable<TData extends RowData>({
   const [sorting, setSorting] = useQueryState(sortKey, sortingParser);
 
   function onSortingChange(updater: Updater<SortingState>) {
+    if (isServer) void setPage(1);
     void setSorting(functionalUpdate(updater, sorting));
   }
 
@@ -191,6 +201,7 @@ function useDataTable<TData extends RowData>({
   const [joinOperator, setJoinOperator] = useQueryState(joinOperatorKey, joinOperatorParser);
 
   function onJoinOperatorChange(updater: Updater<JoinOperator>) {
+    if (isServer) void setPage(1);
     void setJoinOperator(functionalUpdate(updater, joinOperator));
   }
 
@@ -207,7 +218,12 @@ function useDataTable<TData extends RowData>({
     [columnIndex, queryStateOptions]
   );
 
-  const [filterParams, setFilterParams] = useQueryStates(filterParsers);
+  const filterPrefix = queryKeys?.filterPrefix ?? '';
+  const filterUrlKeys = React.useMemo(
+    () => Object.fromEntries(columnIndex.filterableIds.map((id) => [id, filterPrefix + id])),
+    [columnIndex, filterPrefix]
+  );
+  const [filterParams, setFilterParams] = useQueryStates(filterParsers, { urlKeys: filterUrlKeys });
 
   const search = React.useSyncExternalStore(
     subscribeToHistory,
@@ -218,9 +234,11 @@ function useDataTable<TData extends RowData>({
   const filterOrder = React.useMemo(() => {
     const filterableIds = new Set(columnIndex.filterableIds);
     return [...new Set(new URLSearchParams(search).keys())]
+      .filter((key) => key.startsWith(filterPrefix))
+      .map((key) => key.slice(filterPrefix.length))
       .filter((key) => filterableIds.has(key))
       .join('&');
-  }, [columnIndex, search]);
+  }, [columnIndex, filterPrefix, search]);
 
   const urlFilters = React.useMemo(
     () =>

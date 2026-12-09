@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import PageContainer from '@core/layout/PageContainer';
@@ -12,6 +12,8 @@ import {
   DataTableExportButtons
 } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { getManagementRolePage } from '@services/api/management/roles/roleApi';
+import { useServerList } from '@shared/hooks/useServerList';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import {
   AlertDialog,
@@ -34,7 +36,6 @@ import {
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import {
-  loadRoleRecords,
   removeRoleRecord,
   saveRoleRecord,
   type RoleRecord as ManagementRecord
@@ -78,76 +79,57 @@ export function RolesPage() {
   )
     .filter(([, permission]) => can(permission))
     .map(([format]) => format);
-  const [records, setRecords] = useState<ManagementRecord[]>([]);
-  const [refreshing, setRefreshing] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [revision, setRevision] = useState(0);
 
-  const load = useCallback(
-    async (notify = false) => {
-      setRefreshing(true);
-      setLoadError('');
-      try {
-        setRecords(await loadRoleRecords());
-        if (notify) toast.success(t('management.form.refreshed'));
-      } catch (error) {
-        const message = errorMessage(error);
-        setLoadError(message);
-        if (notify) toast.error(message);
-      } finally {
-        setRefreshing(false);
-      }
-    },
-    [t]
+  async function load(notify = false) {
+    try {
+      await list.refresh();
+      if (notify) toast.success(t('management.form.refreshed'));
+    } catch (error) {
+      if (notify) toast.error(errorMessage(error));
+    }
+  }
+
+  async function save(values: Omit<ManagementRecord, 'id'>, id?: string) {
+    try {
+      await saveRoleRecord(values, id);
+      setRevision((value) => value + 1);
+      toast.success(t(id ? 'management.form.updated' : 'management.form.saved'));
+    } catch (error) {
+      toast.error(errorMessage(error));
+      throw error;
+    }
+  }
+
+  async function remove(id: string) {
+    try {
+      await removeRoleRecord(id);
+      setRevision((value) => value + 1);
+      toast.success(t('management.form.deleted'));
+    } catch (error) {
+      toast.error(errorMessage(error));
+      throw error;
+    }
+  }
+
+  const columns = getManagementColumns(
+    t,
+    roleColumns,
+    kind,
+    save,
+    remove,
+    canShowActions,
+    canUpdate,
+    canDelete
   );
-
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- Hydrate this client page from the configured API.
-    void load();
-  }, [load]);
-
-  const save = useCallback(
-    async (values: Omit<ManagementRecord, 'id'>, id?: string) => {
-      try {
-        await saveRoleRecord(values, id);
-        setRecords(await loadRoleRecords());
-        toast.success(t(id ? 'management.form.updated' : 'management.form.saved'));
-      } catch (error) {
-        toast.error(errorMessage(error));
-        throw error;
-      }
-    },
-    [t]
+  const list = useServerList(
+    ['management', kind, revision],
+    columns,
+    getManagementRolePage,
+    (data) => data.total
   );
-
-  const remove = useCallback(
-    async (id: string) => {
-      try {
-        await removeRoleRecord(id);
-        setRecords(await loadRoleRecords());
-        toast.success(t('management.form.deleted'));
-      } catch (error) {
-        toast.error(errorMessage(error));
-        throw error;
-      }
-    },
-    [t]
-  );
-
-  const columns = useMemo(
-    () =>
-      getManagementColumns(
-        t,
-        roleColumns,
-        kind,
-        save,
-        remove,
-        canShowActions,
-        canUpdate,
-        canDelete
-      ),
-    [canDelete, canShowActions, canUpdate, remove, save, t]
-  );
+  const refreshing = list.loading;
   return (
     <PageContainer pageTitle={t(title)} pageDescription={t(description)} scrollMode='contained'>
       <div className='flex min-h-0 flex-1 flex-col'>
@@ -155,12 +137,13 @@ export function RolesPage() {
           ariaLabel={t(title)}
           fillRows
           loading={refreshing}
-          error={loadError}
+          error={list.error}
           onRetry={() => void load()}
           options={{
-            data: records,
+            data: list.data?.records ?? [],
             columns,
-            mode: 'client',
+            mode: 'server',
+            pageCount: list.pageCount,
             shallow: true,
             debounceMs: 300,
             initialState: {

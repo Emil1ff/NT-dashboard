@@ -1,3 +1,5 @@
+import type { WarehouseTransfer } from './transfers/warehouseTransferTypes';
+
 export type WarehouseStatus = 'active' | 'inactive';
 
 export interface Warehouse {
@@ -18,15 +20,7 @@ export interface Warehouse {
 
 export type WarehouseInput = Omit<Warehouse, 'id' | 'createdAt'>;
 
-export interface WarehouseTransfer {
-  id: number;
-  date: string;
-  type: string;
-  sourceWarehouse: string;
-  destinationWarehouse: string;
-  status: 'pending' | 'completed' | 'cancelled';
-  createdBy: string;
-}
+export type { WarehouseTransfer } from './transfers/warehouseTransferTypes';
 
 export interface WarehouseDataResponse {
   success: boolean;

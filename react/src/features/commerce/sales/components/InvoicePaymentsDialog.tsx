@@ -1,12 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { useAccess } from '@core/access/AccessProvider';
 import { useI18n } from '@core/i18n/I18nProvider';
-import { formatCurrency } from '@core/i18n/i18n';
+import { formatCurrency, type TranslationKey } from '@core/i18n/i18n';
 import { usePosBranch } from '@core/layout/PosBranchGate';
+import { DataListTable } from '@shared/components/dataTable/DataListTable';
+import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useServerList } from '@shared/hooks/useServerList';
+import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { Button } from '@shared/components/ui/Button';
 import {
   Dialog,
@@ -17,7 +21,41 @@ import {
   DialogTitle
 } from '@shared/components/ui/Dialog';
 import { deleteInvoicePayment, getInvoicePayments } from '@services/api/sales/salesApi';
-import type { SaleRecord } from '@services/api/sales/salesTypes';
+import type { InvoicePaymentRow, SaleRecord } from '@services/api/sales/salesTypes';
+
+const paymentQueryKeys = {
+  page: 'paymentPage',
+  perPage: 'paymentPerPage',
+  sort: 'paymentSort',
+  joinOperator: 'paymentJoin',
+  filterPrefix: 'payment_'
+};
+const paymentLabels = {
+  date: 'reportSuite.column.date',
+  payment_type: 'sales.paymentType',
+  amount: 'reportSuite.metric.total',
+  notes: 'reportSuite.column.notes'
+} as const satisfies Record<string, TranslationKey>;
+
+function paymentColumns(
+  locale: ReturnType<typeof useI18n>['locale'],
+  t: ReturnType<typeof useI18n>['t']
+): ColumnDef<DataTableFeatures, InvoicePaymentRow>[] {
+  return Object.entries(paymentLabels).map(([id, key]) => ({
+    id,
+    accessorKey: id,
+    header: ({ column }) => <DataTableColumnHeader column={column} label={t(key)} />,
+    meta: {
+      label: t(key),
+      variant: id === 'date' ? 'dateRange' : id === 'amount' ? 'number' : 'text'
+    },
+    enableColumnFilter: true,
+    cell: ({ row }) => {
+      const value = row.original[id as keyof typeof paymentLabels];
+      return value == null ? '?' : id === 'amount' ? formatCurrency(locale, Number(value)) : value;
+    }
+  }));
+}
 
 export function InvoicePaymentsDialog({
   invoice,
@@ -35,11 +73,17 @@ export function InvoicePaymentsDialog({
   const [selected, setSelected] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const payments = useQuery({
-    queryKey: ['invoice-payments', selectedBranch.id, invoice.id],
-    queryFn: ({ signal }) => getInvoicePayments(invoice.id, signal),
-    retry: false
-  });
+  const columns = paymentColumns(locale, t);
+  const payments = useServerList(
+    ['invoice-payments', selectedBranch.id, invoice.id],
+    columns,
+    (options) => getInvoicePayments(invoice.id, options),
+    (result) => result.total,
+    { pageSize: 10, queryKeys: paymentQueryKeys }
+  );
+  const visibleColumns = columns.filter((column) =>
+    payments.data?.columns.includes(column.id ?? '')
+  );
 
   async function remove() {
     if (!selected || !canDelete || saving) return;
@@ -55,6 +99,47 @@ export function InvoicePaymentsDialog({
     } finally {
       setSaving(false);
     }
+  }
+
+  function paymentAction(id: number) {
+    if (id !== selected) {
+      return (
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          disabled={saving}
+          onClick={() => {
+            setSelected(id);
+            setError('');
+          }}
+        >
+          {t('sales.paymentHistory.delete')}
+        </Button>
+      );
+    }
+
+    return (
+      <div className='space-y-2 text-sm'>
+        <p>{t('sales.paymentHistory.confirm')}</p>
+        <div className='flex flex-wrap gap-2'>
+          <Button size='sm' disabled={saving} variant='outline' onClick={() => setSelected(null)}>
+            {t('common.cancel')}
+          </Button>
+          <Button size='sm' variant='destructive' disabled={saving} onClick={() => void remove()}>
+            {t('sales.paymentHistory.delete')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (canDelete) {
+    visibleColumns.push({
+      id: 'actions',
+      header: t('customer.actions.title'),
+      cell: ({ row }) => row.original.id > 0 && paymentAction(row.original.id)
+    });
   }
 
   return (
@@ -75,78 +160,25 @@ export function InvoicePaymentsDialog({
           </DialogDescription>
         </DialogHeader>
         <div className='max-h-[65dvh] min-h-32 space-y-3 overflow-auto px-5 py-4'>
-          {payments.isPending && <p role='status'>{t('common.loading')}</p>}
-          {payments.error && (
-            <div className='space-y-2'>
-              <p role='alert' className='text-sm text-destructive'>
-                {payments.error.message}
-              </p>
-              <Button variant='outline' onClick={() => void payments.refetch()}>
-                {t('branch.retry')}
-              </Button>
-            </div>
-          )}
-          {payments.data?.length === 0 && (
-            <p className='text-sm text-muted-foreground'>{t('sales.paymentHistory.empty')}</p>
-          )}
           {error && (
             <p className='text-sm text-destructive' role='alert'>
               {error}
             </p>
           )}
-          {payments.data?.map((payment) => (
-            <article key={payment.id} className='space-y-2 rounded-lg border p-3'>
-              <div className='flex flex-wrap items-center justify-between gap-2 text-sm'>
-                <div className='flex flex-wrap items-center gap-2'>
-                  {payment.amount != null && (
-                    <strong className='tabular-nums'>
-                      {formatCurrency(locale, Number(payment.amount))}
-                    </strong>
-                  )}
-                  {payment.payment_type && <span>{payment.payment_type}</span>}
-                  {payment.date && <span className='text-muted-foreground'>{payment.date}</span>}
-                </div>
-                {canDelete && payment.id > 0 && selected !== payment.id && (
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    disabled={saving}
-                    onClick={() => {
-                      setSelected(payment.id);
-                      setError('');
-                    }}
-                  >
-                    {t('sales.paymentHistory.delete')}
-                  </Button>
-                )}
-              </div>
-              {payment.notes && <p className='text-sm text-muted-foreground'>{payment.notes}</p>}
-              {canDelete && selected === payment.id && (
-                <div className='space-y-2 rounded-md border border-destructive/40 p-2'>
-                  <p className='text-sm'>{t('sales.paymentHistory.confirm')}</p>
-                  <div className='flex flex-wrap gap-2'>
-                    <Button
-                      size='sm'
-                      disabled={saving}
-                      variant='outline'
-                      onClick={() => setSelected(null)}
-                    >
-                      {t('common.cancel')}
-                    </Button>
-                    <Button
-                      size='sm'
-                      variant='destructive'
-                      disabled={saving}
-                      onClick={() => void remove()}
-                    >
-                      {t('sales.paymentHistory.delete')}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </article>
-          ))}
+          <DataListTable<InvoicePaymentRow>
+            ariaLabel={t('sales.paymentHistory.title')}
+            loading={payments.loading}
+            error={payments.error}
+            onRetry={() => void payments.refresh().catch(() => undefined)}
+            options={{
+              data: payments.data?.items ?? [],
+              columns: visibleColumns.length ? visibleColumns : columns,
+              mode: 'server',
+              pageCount: payments.pageCount,
+              queryKeys: paymentQueryKeys,
+              initialState: { pagination: { pageIndex: 0, pageSize: 10 } }
+            }}
+          />
         </div>
         <DialogFooter className='m-0 rounded-none border-t bg-background px-5 py-3'>
           <Button variant='outline' disabled={saving} onClick={onClose}>

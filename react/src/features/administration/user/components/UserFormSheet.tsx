@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import type { TranslationKey } from '@core/i18n/i18n';
+import { usePosBranch } from '@core/layout/PosBranchGate';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import {
@@ -29,7 +30,7 @@ import {
   getUser,
   getUserBranchAssignmentContext,
   getUserBranchIds,
-  getUserRoleOptions
+  loadUserRolePage
 } from '@services/api/user/userApi';
 import type { User, UserBranchOption } from '@services/api/user/userTypes';
 import { toast } from 'sonner';
@@ -94,17 +95,16 @@ function UserDialog({ user, open, onOpenChange }: Props) {
   const dispatch = useAppDispatch();
   const status = useAppSelector(selectUserSaveStatus);
   const { t } = useI18n();
+  const { selectedBranch } = usePosBranch();
   const isEdit = Boolean(user);
   const formId = useId();
   const [detailUser, setDetailUser] = useState<User | null>(null);
   const [defaultValues, setDefaultValues] = useState(() => userFormValues());
-  const [roleOptions, setRoleOptions] = useState<Array<{ value: string; label: string }>>([]);
   const [branchOptions, setBranchOptions] = useState<UserBranchOption[]>([]);
   const [canManageBranches, setCanManageBranches] = useState(false);
   const [loadStatus, setLoadStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
-  const requiredLookupEmpty = loadStatus === 'ready' && roleOptions.length === 0;
   const form = useAppForm({
     defaultValues,
     validators: { onSubmit: createUserSchema(t, isEdit) },
@@ -157,7 +157,6 @@ function UserDialog({ user, open, onOpenChange }: Props) {
     queueMicrotask(() => {
       if (!active) return;
       setDetailUser(null);
-      setRoleOptions([]);
       setBranchOptions([]);
       setCanManageBranches(false);
       setLoadError('');
@@ -165,8 +164,8 @@ function UserDialog({ user, open, onOpenChange }: Props) {
       form.reset();
     });
     const userRequest = user ? getUser(user.id, user) : Promise.resolve(null);
-    void Promise.all([getUserRoleOptions(), userRequest, getUserBranchAssignmentContext()])
-      .then(async ([roles, response, branchContext]) => {
+    void Promise.all([userRequest, getUserBranchAssignmentContext()])
+      .then(async ([response, branchContext]) => {
         if (!active) return;
         const branchIds =
           user && branchContext.canManage
@@ -175,7 +174,6 @@ function UserDialog({ user, open, onOpenChange }: Props) {
               ? [branchContext.selectedBranchId]
               : [];
         if (!active) return;
-        setRoleOptions(roles);
         setBranchOptions(branchContext.branches);
         setCanManageBranches(branchContext.canManage);
         if (user && (!response?.success || !response.user)) {
@@ -234,10 +232,6 @@ function UserDialog({ user, open, onOpenChange }: Props) {
                   ? `${t('common.error')}: ${loadError}`
                   : t('common.loading')}
               </div>
-            ) : requiredLookupEmpty ? (
-              <div role='status' className='text-muted-foreground rounded-lg border p-4 text-sm'>
-                {t('table.empty.noData.title')}
-              </div>
             ) : (
               <FieldGroup className='gap-7'>
                 <FieldSet>
@@ -287,10 +281,11 @@ function UserDialog({ user, open, onOpenChange }: Props) {
                     <form.AppField
                       name='role'
                       children={(field) => (
-                        <field.SelectField
+                        <field.ComboboxField
                           label={t('user.role')}
                           required
-                          options={roleOptions}
+                          loadPage={loadUserRolePage}
+                          lookupKey={['user-roles', selectedBranch.id]}
                           placeholder={t('customer.placeholder.select')}
                         />
                       )}
@@ -497,7 +492,6 @@ function UserDialog({ user, open, onOpenChange }: Props) {
               disabled={
                 status === 'loading' ||
                 loadStatus !== 'ready' ||
-                requiredLookupEmpty ||
                 Boolean(user && detailUser?.id !== user.id)
               }
             >

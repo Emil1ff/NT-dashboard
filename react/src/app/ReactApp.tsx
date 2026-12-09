@@ -22,7 +22,7 @@ import { useI18n } from '@core/i18n/I18nProvider';
 import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE } from '@core/i18n/i18n';
 import { useAppSelector } from '@core/store/hooks';
 import { selectCurrentUser } from '@core/store/slices/authSlice';
-import { DEFAULT_THEME, THEMES } from '@shared/components/themes/themeConfig';
+import { DEFAULT_THEME, resolveThemePreference } from '@shared/components/themes/themeConfig';
 import { fontVariables } from '@shared/components/themes/fontConfig';
 import { AppSplash } from '@shared/components/AppSplash';
 import HomePage from './index';
@@ -51,7 +51,6 @@ const pageModules = import.meta.glob([
 
 const redirects: Record<string, string> = {
   '': '/dashboard/overview',
-  forms: '/dashboard/forms/basic',
   catalog: '/dashboard/catalog/weight-units',
   management: '/dashboard/users',
   marketing: '/dashboard/marketing/coupons',
@@ -217,18 +216,14 @@ function AppRoutes() {
 }
 
 export function ReactApp() {
-  const activeThemeValue = cookieValue('active_theme');
-  const activeTheme = THEMES.some(({ value }) => value === activeThemeValue)
-    ? activeThemeValue!
-    : DEFAULT_THEME;
+  const activeTheme = resolveThemePreference(cookieValue('active_theme')) ?? DEFAULT_THEME;
   const localeValue = cookieValue(LOCALE_COOKIE);
   const locale = isLocale(localeValue) ? localeValue : DEFAULT_LOCALE;
 
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.documentElement.dataset.theme = activeTheme;
     document.body.className = `bg-background overflow-x-hidden overscroll-none font-sans antialiased ${fontVariables}`;
-  }, [activeTheme, locale]);
+  }, [locale]);
 
   return (
     <BrowserRouter basename={routerBasename()}>

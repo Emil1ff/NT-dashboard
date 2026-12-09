@@ -22,6 +22,7 @@ export interface StoreFormOptions {
 
 export interface StoreManagementData {
   records: StoreRecord[];
+  total: number;
   options: StoreFormOptions;
   warnings: string[];
 }

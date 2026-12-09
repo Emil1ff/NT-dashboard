@@ -655,6 +655,11 @@
         "handler":  "Api\\v100\\Admin\\AttributesController@show"
     },
     {
+        "method":  "GET",
+        "path":  "/api/v100/admin/attributes/{attribute}/products",
+        "handler":  "Api\\v100\\Admin\\AttributesController@products"
+    },
+    {
         "method":  "PUT, PATCH",
         "path":  "/api/v100/admin/attributes/{attribute}",
         "handler":  "Api\\v100\\Admin\\AttributesController@update"
@@ -990,6 +995,11 @@
         "handler":  "Api\\v100\\Admin\\MarketingCardController@customerShow"
     },
     {
+        "method":  "GET",
+        "path":  "/api/v100/admin/customer-cards/{customerCard}/assign",
+        "handler":  "Api\\v100\\Admin\\MarketingCardController@assignmentOptions"
+    },
+    {
         "method":  "POST",
         "path":  "/api/v100/admin/customer-cards/{customerCard}/assign",
         "handler":  "Api\\v100\\Admin\\MarketingCardController@assign"
@@ -1128,6 +1138,11 @@
         "method":  "GET",
         "path":  "/api/v100/admin/gift-cards/{giftCard}",
         "handler":  "Api\\v100\\Admin\\MarketingCardController@giftShow"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/gift-cards/{giftCard}/issue",
+        "handler":  "Api\\v100\\Admin\\MarketingCardController@issueOptions"
     },
     {
         "method":  "POST",
@@ -1693,6 +1708,11 @@
         "method":  "GET",
         "path":  "/api/v100/admin/product-list",
         "handler":  "Api\\v100\\Admin\\ProductController@index"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/product-list/attribute-options",
+        "handler":  "Api\\v100\\Admin\\ProductController@attributeOptions"
     },
     {
         "method":  "DELETE",
@@ -2306,6 +2326,16 @@
     },
     {
         "method":  "GET",
+        "path":  "/api/v100/admin/warehouse-transfers/stocks",
+        "handler":  "Api\\v100\\Admin\\WarehouseTransferController@stocks"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/warehouse-transfers/warehouses",
+        "handler":  "Api\\v100\\Admin\\WarehouseTransferController@warehouses"
+    },
+    {
+        "method":  "GET",
         "path":  "/api/v100/admin/warehouse-transfers/{warehouseTransfer}",
         "handler":  "Api\\v100\\Admin\\WarehouseTransferController@show"
     },
@@ -2548,5 +2578,250 @@
         "method":  "POST",
         "path":  "/api/webhook/github",
         "handler":  "Api\\WebhookController@github"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/branches/{store}/employee-permissions/{kind}",
+        "handler":  "Api\\v100\\Admin\\BranchPermissionsController@employeeOverview"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/branches/{store}/permission-audit",
+        "handler":  "Api\\v100\\Admin\\PermissionManagementController@audit"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/branches/{store}/permission-rollout",
+        "handler":  "Api\\v100\\Admin\\BranchPermissionsController@rollout"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/branches/{store}/permission-rollout",
+        "handler":  "Api\\v100\\Admin\\BranchPermissionsController@activateRollout"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/cashbox/report/dashboard",
+        "handler":  "Admin\\Marketing\\CashboxController@reportDashboardData"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/combined-report",
+        "handler":  "Admin\\Report\\ReportsController@combined"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/expenses/{id}/edit-options",
+        "handler":  "Api\\v100\\Admin\\ExpensesController@editOptions"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoices/{id}/receipt",
+        "handler":  "Admin\\Invoice\\InvoicesController@print"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoices/{id}/supplier-orders",
+        "handler":  "Admin\\Invoice\\InvoicesController@supplierOrderDetails"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/checkout",
+        "handler":  "Admin\\Invoice\\InvoicesController@store"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/checkout/cards/lookup/{mode}",
+        "handler":  "Admin\\Invoice\\InvoicesController@checkoutCardLookup"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/checkout/cards/quote/{mode}",
+        "handler":  "Admin\\Invoice\\InvoicesController@checkoutCardQuote"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoices/checkout/catalog/{mode}",
+        "handler":  "Admin\\Invoice\\InvoicesController@checkoutCatalog"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/invoices/checkout/coupon-quote/{mode}",
+        "handler":  "Admin\\Invoice\\InvoicesController@checkoutCouponQuote"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoices/checkout/customers/{mode}",
+        "handler":  "Admin\\Invoice\\InvoicesController@checkoutCustomers"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/invoices/checkout/representatives/{mode}",
+        "handler":  "Admin\\Invoice\\InvoicesController@checkoutRepresentatives"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permission-management/context",
+        "handler":  "Api\\v100\\Admin\\PermissionManagementController@context"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/permission-packages/assignment-users",
+        "handler":  "Admin\\Administration\\PackagePlanAssignmentController@userOptions"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/production-dashboard/batches/{id}/cancel",
+        "handler":  "Api\\v100\\Admin\\ProductionDashboardController@batchAction"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/production-dashboard/batches/{id}/finish",
+        "handler":  "Api\\v100\\Admin\\ProductionDashboardController@batchAction"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/production-dashboard/batches/{id}/pause",
+        "handler":  "Api\\v100\\Admin\\ProductionDashboardController@batchAction"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/production-dashboard/batches/{id}/resume",
+        "handler":  "Api\\v100\\Admin\\ProductionDashboardController@batchAction"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/production-dashboard/batches/{id}/start",
+        "handler":  "Api\\v100\\Admin\\ProductionDashboardController@batchAction"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/orders/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@order"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/orders/{id}/events",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@orderEvents"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/batches/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@batch"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/batches/{id}/events",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@batchEvents"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/batches/{id}/usage",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@batchUsage"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/devices/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@device"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/devices/{id}/maintenance",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@deviceMaintenance"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/production-dashboard/devices/{id}/status",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@updateDevice"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/maintenance",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@maintenance"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/production-dashboard/maintenance/{id}/confirm",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@confirmMaintenance"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/order-options/{kind}",
+        "handler":  "Api\\v100\\Admin\\ProductionDashboardController@orderOptions"
+    },
+    {
+        "method":  "PUT",
+        "path":  "/api/v100/admin/production-dashboard/orders/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductionDashboardController@updateOrder"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/production-dashboard/orders/{id}/cancel",
+        "handler":  "Api\\v100\\Admin\\ProductionDashboardController@cancelOrder"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/packages/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@package"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/packages/{id}/movements",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@movements"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/production-dashboard/packages/{id}/print-label",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@printLabel"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/stock-receipts/{id}",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@receipt"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/production-dashboard/stock-receipts/{id}/confirm",
+        "handler":  "Api\\v100\\Admin\\ProductionDashboardController@receiptAction"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/stock-receipts/{id}/lines",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@receiptLines"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/production-dashboard/stock-receipts/{id}/reject",
+        "handler":  "Api\\v100\\Admin\\ProductionDashboardController@receiptAction"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/production-dashboard/stock-receipts/{id}/reverse",
+        "handler":  "Api\\v100\\Admin\\ProductionDashboardController@receiptAction"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/production-dashboard/trace",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@trace"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/production-dashboard/trace/{id}/recreate-order",
+        "handler":  "Api\\v100\\Admin\\ProductionDetailController@recreateOrder"
+    },
+    {
+        "method":  "GET",
+        "path":  "/api/v100/admin/sale-representatives/{sale_representative}/edit-options",
+        "handler":  "Api\\v100\\Admin\\SaleRepresentativeController@editOptions"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/session/access",
+        "handler":  "Api\\v100\\Admin\\SessionAccessController"
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/v100/admin/session/bootstrap",
+        "handler":  "Api\\v100\\Admin\\SessionBootstrapController"
     }
 ]

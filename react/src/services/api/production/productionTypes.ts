@@ -1,5 +1,3 @@
-export type ProductionStatus = 'draft' | 'planned' | 'active' | 'completed';
-
 export interface ProductionOrder {
   id: number;
   code: string;
@@ -8,10 +6,13 @@ export interface ProductionOrder {
   muk: string;
   templateCode: string;
   warehouse: string;
-  status: ProductionStatus;
+  status: string;
   planQuantity: number;
   priority: string;
   responsible: string;
+  warehouseId?: string;
+  responsibleUserId?: string;
+  productionClientId?: string;
   remoteId: string;
   templateRemoteId: string;
   versionRemoteId: string;
@@ -26,22 +27,22 @@ export interface ProductionOrder {
 
 export type ProductionOrderInput = Omit<ProductionOrder, 'id' | 'remainingQuantity'>;
 
-export interface ProductionOrderOption {
-  value: string;
-  label: string;
-}
-
-export interface ProductionOrderOptions {
-  warehouses: ProductionOrderOption[];
-  responsibles: ProductionOrderOption[];
-}
+export type ProductionAction =
+  | 'start'
+  | 'pause'
+  | 'resume'
+  | 'finish'
+  | 'cancel'
+  | 'confirm'
+  | 'reject'
+  | 'reverse';
 
 export interface ProductionBatch {
   id: number;
   code: string;
   productName: string;
   warehouse: string;
-  status: ProductionStatus;
+  status: string;
   quantities: string;
   operatorDevice: string;
 }
@@ -55,7 +56,7 @@ export interface ProductionStockReceipt {
   usable: number;
   defective: number;
   loss: number;
-  status: ProductionStatus;
+  status: string;
   syncedAt: string;
 }
 
@@ -65,7 +66,7 @@ export interface ProductionDevice {
   device: string;
   workshop: string;
   identity: string;
-  status: ProductionStatus;
+  status: string;
   performance: string;
 }
 
@@ -76,8 +77,8 @@ export interface ProductionPackage {
   productName: string;
   batchOrder: string;
   warehouse: string;
-  quantity: number;
-  status: ProductionStatus;
+  quantity?: number;
+  status: string;
   label: string;
   date: string;
   type: string;
@@ -88,4 +89,36 @@ export interface ProductionResponse<T> {
   items: T[];
   total: number;
   syncStatus?: string;
+}
+
+export type ProductionFields = Record<string, string | number | null>;
+export type ProductionHistoryRow = { id: number } & ProductionFields;
+
+export interface ProductionHistory {
+  columns: string[];
+  items: ProductionHistoryRow[];
+  total: number;
+  last_page: number;
+}
+
+export interface ProductionBatchDetail {
+  fields: ProductionFields;
+  usage?: boolean;
+}
+
+export interface ProductionDeviceDetail {
+  fields: ProductionFields;
+  maintenance: boolean;
+}
+
+export interface ProductionPackageDetail {
+  fields: ProductionFields;
+  trace_available: boolean;
+  movements: boolean;
+}
+
+export interface ProductionTraceDetail {
+  id: number;
+  fields: ProductionFields;
+  package_id: number | null;
 }

@@ -2,8 +2,8 @@
 
 import type { TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
-import { useAppDispatch, useAppSelector } from '@core/store/hooks';
-import { fetchCustomers, selectCustomerListStatus } from '@core/store/slices/customerSlice';
+import { useAppSelector } from '@core/store/hooks';
+import { selectCustomerListStatus } from '@core/store/slices/customerSlice';
 import { Icons } from '@shared/components/Icons';
 import {
   DataTableActionGroup,
@@ -19,6 +19,7 @@ import { useAccess } from '@core/access/AccessProvider';
 
 interface CustomerTableActionsProps {
   table: ReactTable<DataTableFeatures, Customer, unknown>;
+  onRefresh: () => Promise<void>;
 }
 
 interface ExportColumn {
@@ -35,8 +36,7 @@ const exportColumns: ExportColumn[] = [
   { key: 'status', label: 'customer.field.status' }
 ];
 
-export function CustomerTableActions({ table }: CustomerTableActionsProps) {
-  const dispatch = useAppDispatch();
+export function CustomerTableActions({ table, onRefresh }: CustomerTableActionsProps) {
   const listStatus = useAppSelector(selectCustomerListStatus);
   const { locale, t } = useI18n();
   const { can } = useAccess();
@@ -53,7 +53,7 @@ export function CustomerTableActions({ table }: CustomerTableActionsProps) {
 
   async function refreshCustomers(): Promise<void> {
     try {
-      await dispatch(fetchCustomers()).unwrap();
+      await onRefresh();
       toast.success(t('customer.refresh.success'));
     } catch {
       toast.error(t('customer.refresh.error'));

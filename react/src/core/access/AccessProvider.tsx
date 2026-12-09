@@ -35,7 +35,7 @@ export function AccessProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async (force: boolean) => {
-    setLoading(true);
+    if (!force) setLoading(true);
     setError('');
     try {
       const next = force

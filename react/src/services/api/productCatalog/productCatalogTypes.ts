@@ -15,5 +15,6 @@ export type ProductCatalogInput = Omit<ProductCatalogEntity, 'id'>;
 export interface ProductCatalogResponse {
   success: boolean;
   message: string;
+  total: number;
   items: ProductCatalogEntity[];
 }

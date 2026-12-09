@@ -17,6 +17,7 @@ import {
   type DataTableExportColumn
 } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useListRequest } from '@shared/hooks/useListRequest';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
@@ -55,10 +56,20 @@ export function SalesReturnsListPage({ kind = 'list' }: { kind?: SalesReturnPage
   const canSearch =
     canList && can(kind === 'requests' ? 'sales_return_requests.search' : 'sales_returns.search');
   const invoiceSearch = canSearch ? search : '';
+  const columns = getColumns(t, kind, reload).map((column) =>
+    'accessorKey' in column &&
+    ['invoiceNumber', 'date', 'status'].includes(String(column.accessorKey))
+      ? column
+      : { ...column, enableSorting: false }
+  );
+  const { query: tableQuery } = useListRequest(columns, 10);
+  function reload() {
+    void returns.refetch();
+  }
   const returns = useQuery({
-    queryKey: ['sales-returns', selectedBranch.id, kind, page, pageSize, invoiceSearch],
+    queryKey: ['sales-returns', selectedBranch.id, kind, page, pageSize, invoiceSearch, tableQuery],
     queryFn: ({ signal }) =>
-      getSalesReturns(kind, Math.max(1, page), pageSize, invoiceSearch, signal),
+      getSalesReturns(kind, Math.max(1, page), pageSize, invoiceSearch, signal, tableQuery),
     enabled: canList
   });
 
@@ -114,7 +125,7 @@ export function SalesReturnsListPage({ kind = 'list' }: { kind?: SalesReturnPage
             onRetry={() => void returns.refetch()}
             options={{
               data: returns.data?.items ?? [],
-              columns: getColumns(t, kind, () => void returns.refetch()),
+              columns,
               mode: 'server',
               pageCount: returns.data?.lastPage ?? 1,
               shallow: true,

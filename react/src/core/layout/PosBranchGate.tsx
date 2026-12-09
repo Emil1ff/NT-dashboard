@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useHref } from 'react-router-dom';
 import { getAvailableBranches, type PosBranch } from '@services/api/auth/authApi';
 import { getSessionBootstrap } from '@services/api/auth/sessionWarmup';
 import { getPosBranch, setPosBranch } from '@services/api/pos/posClient';
@@ -16,6 +17,7 @@ const PosBranchContext = createContext<PosBranchContextValue | null>(null);
 
 export function PosBranchGate({ children }: { children: ReactNode }) {
   const { t } = useI18n();
+  const dashboardUrl = useHref('/dashboard');
   const [branches, setBranches] = useState<PosBranch[] | null>(null);
   const [selected, setSelected] = useState<string | null>(getPosBranch());
   const [error, setError] = useState('');
@@ -59,14 +61,17 @@ export function PosBranchGate({ children }: { children: ReactNode }) {
             branches,
             selectedBranch,
             selectBranch: (branchId) => {
-              if (branchId === selectedBranch.id) return;
+              if (
+                branchId === selectedBranch.id ||
+                !branches.some((branch) => branch.id === branchId)
+              )
+                return;
               setPosBranch(branchId);
-              setSelected(String(branchId));
-              window.location.reload();
+              window.location.replace(dashboardUrl);
             }
           }
         : null,
-    [branches, selectedBranch]
+    [branches, dashboardUrl, selectedBranch]
   );
 
   if (context) {

@@ -1,14 +1,14 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import {
-  fetchWarehouseData,
-  selectWarehouseError,
-  selectWarehouseListStatus,
-  selectWarehouses
+  hydrateWarehouseData,
+  selectWarehouseListRevision
 } from '@core/store/slices/warehouseSlice';
+import { useServerList } from '@shared/hooks/useServerList';
+import { getWarehouses } from '@services/api/warehouse/warehouseApi';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import type { Warehouse } from '@services/api/warehouse/warehouseTypes';
 import { WarehouseFormDialog } from '../WarehouseFormDialog';
@@ -18,9 +18,7 @@ import { WarehouseTableActions } from './WarehouseTableActions';
 import { useAccess } from '@core/access/AccessProvider';
 
 export function WarehouseTable() {
-  const warehouses = useAppSelector(selectWarehouses);
-  const status = useAppSelector(selectWarehouseListStatus);
-  const error = useAppSelector(selectWarehouseError);
+  const revision = useAppSelector(selectWarehouseListRevision);
   const dispatch = useAppDispatch();
   const { t } = useI18n();
   const { can } = useAccess();
@@ -32,18 +30,37 @@ export function WarehouseTable() {
     [can, t]
   );
 
+  const list = useServerList(
+    ['warehouses', revision],
+    columns,
+    getWarehouses,
+    (data) => data.total
+  );
+  useEffect(() => {
+    if (list.data)
+      dispatch(
+        hydrateWarehouseData({
+          success: true,
+          message: '',
+          warehouses: list.data.items,
+          transfers: []
+        })
+      );
+  }, [dispatch, list.data]);
+
   return (
     <>
-      <DataListTable<Warehouse>
+      <DataListTable<Warehouse, { onRefresh: () => Promise<void> }>
         ariaLabel={t('warehouse.listTitle')}
         fillRows
-        loading={status === 'idle' || status === 'loading'}
-        error={status === 'failed' ? (error ?? t('common.error')) : ''}
-        onRetry={() => void dispatch(fetchWarehouseData())}
+        loading={list.loading}
+        error={list.error}
+        onRetry={() => void list.refresh().catch(() => undefined)}
         options={{
-          data: warehouses,
+          data: list.data?.items ?? [],
           columns,
-          mode: 'client',
+          mode: 'server',
+          pageCount: list.pageCount,
           shallow: true,
           debounceMs: 300,
           initialState: {
@@ -52,6 +69,7 @@ export function WarehouseTable() {
           }
         }}
         actionComponent={WarehouseTableActions}
+        actionProps={{ onRefresh: list.refresh }}
       />
       {can('warehouse_create_edit.create') || can('warehouse_create_edit.update') ? (
         <WarehouseFormDialog />

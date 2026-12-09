@@ -19,8 +19,9 @@ import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { getUserRoleOptions } from '@services/api/user/userApi';
 import type { User, UserFilters, UserStatus } from '@services/api/user/userTypes';
 import { getUserColumns, type UserListAccess } from './UserColumns';
-import { UserFormSheet } from '../UserFormSheet';
+import { UserFormSheet, UserFormSheetTrigger } from '../UserFormSheet';
 import { UserTableActions } from './UserTableActions';
+import { UserDeleteDialog } from './UserActions';
 import { useAccess } from '@core/access/AccessProvider';
 import { parseAsInteger, useQueryState, useQueryStates } from 'nuqs';
 import { getColumnFilterParser, getSortingStateParser } from '@shared/lib/dataTableParsers';
@@ -32,7 +33,7 @@ const queryParsers = {
   status: getColumnFilterParser('status', 'select')
 };
 const sortingParser = getSortingStateParser(
-  new Set(['name', 'email', 'phone', 'role', 'status'])
+  new Set(['name', 'email', 'phone', 'status'])
 ).withDefault([]);
 
 function filterValues(filters: ColumnFilterItem[]): string[] {
@@ -52,7 +53,7 @@ export function UserTable() {
   const loadedListKey = useAppSelector(selectUserListKey);
   const dispatch = useAppDispatch();
   const { t } = useI18n();
-  const { can } = useAccess();
+  const { can, canNavigate } = useAccess();
   const canViewTable = can('users.fields.list_table.view');
   const listAccess = useMemo<UserListAccess>(
     () => ({
@@ -68,37 +69,53 @@ export function UserTable() {
     }),
     [can]
   );
-  const [page] = useQueryState('page', parseAsInteger.withDefault(1));
+  const [page, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
   const [perPage] = useQueryState('perPage', parseAsInteger.withDefault(20));
   const [sorting] = useQueryState('sort', sortingParser);
   const [queryFilters] = useQueryStates(queryParsers);
   const [roleOptions, setRoleOptions] = useState<string[]>([]);
   const filters = useMemo<UserFilters>(() => {
-    const search = filterValues(queryFilters.name)[0];
-    const roles = filterValues(queryFilters.role);
-    const selectedStatus = filterValues(queryFilters.status)[0];
-    const firstSort = sorting[0];
+    const search =
+      listAccess.name && listAccess.search ? filterValues(queryFilters.name)[0] : undefined;
+    const roles = listAccess.role ? filterValues(queryFilters.role) : [];
+    const selectedStatus = listAccess.status ? filterValues(queryFilters.status)[0] : undefined;
+    const visibleSorting = sorting.filter(
+      ({ id }) =>
+        (id === 'name' && listAccess.name) ||
+        (id === 'email' && listAccess.email) ||
+        (id === 'phone' && listAccess.phone) ||
+        (id === 'status' && listAccess.status)
+    );
 
     return {
       page: Math.max(1, page),
-      limit: Math.max(1, perPage),
+      limit: Math.min(100, Math.max(1, perPage)),
       search: search || undefined,
       roles: roles.length > 0 ? roles : undefined,
       status:
         selectedStatus === 'active' || selectedStatus === 'inactive'
           ? (selectedStatus as UserStatus)
           : undefined,
-      sort: firstSort ? `${firstSort.id}.${firstSort.desc ? 'desc' : 'asc'}` : undefined
+      sorting: visibleSorting.length ? visibleSorting : undefined
     };
-  }, [page, perPage, queryFilters, sorting]);
+  }, [listAccess, page, perPage, queryFilters, sorting]);
   const listKey = getUserListKey(filters);
+  const pageCount = Math.max(1, Math.ceil(total / Math.max(1, responseLimit)));
+  const currentListLoaded = loadedListKey === listKey;
+  const outsidePage = currentListLoaded && status === 'succeeded' && page > pageCount;
+  const canLoadRoleOptions = canViewTable && listAccess.role && canNavigate('roles');
 
   useEffect(() => {
-    if (loadedListKey === listKey) return;
+    if (!canViewTable || currentListLoaded) return;
     void dispatch(fetchUsers(filters));
-  }, [dispatch, filters, listKey, loadedListKey]);
+  }, [canViewTable, currentListLoaded, dispatch, filters]);
 
   useEffect(() => {
+    if (canViewTable && outsidePage) void setPage(pageCount);
+  }, [canViewTable, outsidePage, pageCount, setPage]);
+
+  useEffect(() => {
+    if (!canLoadRoleOptions) return;
     let active = true;
     void getUserRoleOptions()
       .then((options) => {
@@ -110,19 +127,27 @@ export function UserTable() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [canLoadRoleOptions]);
 
   const roles = useMemo(
-    () => (roleOptions.length > 0 ? roleOptions : users.map((user) => user.role)),
-    [roleOptions, users]
+    () =>
+      canLoadRoleOptions && roleOptions.length > 0 ? roleOptions : users.map((user) => user.role),
+    [canLoadRoleOptions, roleOptions, users]
   );
   const columns = useMemo(() => getUserColumns(t, roles, listAccess), [listAccess, roles, t]);
 
   if (!canViewTable) {
     return (
-      <div className='grid min-h-72 place-items-center rounded-lg border text-sm text-muted-foreground'>
-        {t('common.noAccess')}
-      </div>
+      <>
+        {can('user_create_edit.create') && (
+          <div className='mb-3 flex justify-end'>
+            <UserFormSheetTrigger />
+          </div>
+        )}
+        <div className='grid min-h-72 place-items-center rounded-lg border text-sm text-muted-foreground'>
+          {t('common.noAccess')}
+        </div>
+      </>
     );
   }
 
@@ -131,14 +156,14 @@ export function UserTable() {
       <DataListTable<User, { filters: UserFilters }>
         ariaLabel={t('user.listTitle')}
         fillRows
-        loading={status === 'idle' || status === 'loading'}
-        error={status === 'failed' ? (error ?? t('common.error')) : ''}
+        loading={!currentListLoaded || outsidePage || status === 'idle' || status === 'loading'}
+        error={currentListLoaded && status === 'failed' ? (error ?? t('common.error')) : ''}
         onRetry={() => void dispatch(fetchUsers(filters))}
         options={{
           data: users,
           columns,
           mode: 'server',
-          pageCount: Math.max(1, Math.ceil(total / Math.max(1, responseLimit))),
+          pageCount,
           shallow: true,
           debounceMs: 300,
           initialState: {
@@ -150,7 +175,9 @@ export function UserTable() {
         actionComponent={UserTableActions}
         actionProps={{ filters }}
       />
-      {selectedUser && can('user_create_edit.update') ? (
+      <UserDeleteDialog />
+      {selectedUser && can('user_create_edit.update') &&
+        (selectedUser.abilities?.update ?? selectedUser.abilities === undefined) ? (
         <UserFormSheet
           key={selectedUser.id}
           user={selectedUser}

@@ -6,6 +6,7 @@ import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import type { TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAccess } from '@core/access/AccessProvider';
+import { useQuery } from '@tanstack/react-query';
 import {
   productCatalogAccess,
   productCatalogFormFields,
@@ -18,6 +19,7 @@ import {
   DataTableExportButtons
 } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useServerList } from '@shared/hooks/useServerList';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import {
   AlertDialog,
@@ -59,8 +61,7 @@ import {
 import type {
   ProductCatalogEntity,
   ProductCatalogInput,
-  ProductCatalogKind,
-  ProductCatalogResponse
+  ProductCatalogKind
 } from '@services/api/productCatalog/productCatalogTypes';
 import {
   createProductCatalogSchema,
@@ -82,19 +83,16 @@ const copy: Record<ProductCatalogKind, { title: TranslationKey; singular: Transl
   }
 };
 
-export function ProductCatalogPage({
-  data,
-  kind
-}: {
-  data: ProductCatalogResponse;
-  kind: ProductCatalogKind;
-}) {
+export function ProductCatalogPage({ kind }: { kind: ProductCatalogKind }) {
   const { t } = useI18n();
-  const { can } = useAccess();
+  const { can, access: sessionAccess } = useAccess();
   const access = productCatalogAccess[kind];
-  const fields = new Set(
+  const fields = new Set<(typeof productCatalogFormFields)[number] | 'parent_id'>(
     productCatalogFormFields.filter((field) => can(`${access.form}.fields.${field}.update`))
   );
+  if (kind === 'categories' && can('product_category_create_edit.fields.parent_id.update')) {
+    fields.add('parent_id');
+  }
   const canCreate = can(`${access.form}.create`) && fields.has('name');
   const canUpdate = can(`${access.form}.update`) && fields.size > 0;
   const canDelete = can(`${access.module}.delete`);
@@ -110,25 +108,32 @@ export function ProductCatalogPage({
   const exportFormats = canSeeRows
     ? purchaseExportFormats.filter((_, index) => can(access.exports[index]))
     : [];
-  const [items, setItems] = useState(data.items);
   const [editing, setEditing] = useState<ProductCatalogEntity | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const parentOptions = useQuery({
+    queryKey: ['catalog-parent-options', sessionAccess.branch_id],
+    queryFn: ({ signal }) => getProductCatalog('categories', { perPage: 100, signal }),
+    enabled: kind === 'categories' && formOpen && canSeeRows && fields.has('parent_id')
+  });
 
   async function save(values: CatalogFormInput) {
     if (editing ? !canUpdate : !canCreate) return;
     try {
-      const response = await saveProductCatalogEntity(
+      await saveProductCatalogEntity(
         kind,
         {
           name: fields.has('name') ? values.name : undefined,
           description: fields.has('desc') ? values.description : undefined,
-          parent: fields.has('parent_id') ? values.parent : undefined,
+          parent:
+            fields.has('parent_id') && (!editing || editing.parent !== values.parent)
+              ? values.parent
+              : undefined,
           status: fields.has('status') ? values.status : undefined,
           image: fields.has('image') ? values.image : undefined
         },
         editing?.id
       );
-      setItems(response.items);
+      void list.refresh().catch(() => undefined);
       setFormOpen(false);
       setEditing(null);
       toast.success(t(editing ? 'product.catalog.updated' : 'product.catalog.created'));
@@ -140,8 +145,8 @@ export function ProductCatalogPage({
   async function remove(id: number) {
     if (!canDelete) return;
     try {
-      const response = await deleteProductCatalogEntity(kind, id);
-      setItems(response.items);
+      await deleteProductCatalogEntity(kind, id);
+      void list.refresh().catch(() => undefined);
       toast.success(t('product.catalog.deleted'));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('common.error'));
@@ -151,8 +156,7 @@ export function ProductCatalogPage({
   async function refresh() {
     if (!canReload) return;
     try {
-      const response = await getProductCatalog(kind);
-      setItems(response.items);
+      await list.refresh();
       toast.success(t('product.catalog.refreshed'));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('common.error'));
@@ -162,8 +166,8 @@ export function ProductCatalogPage({
   async function importFile(file: File) {
     if (!canImport) return;
     try {
-      const response = await importProductCatalog(kind, file);
-      setItems(response.items);
+      await importProductCatalog(kind, file);
+      void list.refresh().catch(() => undefined);
       toast.success(t('product.catalog.imported'));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('common.error'));
@@ -189,6 +193,14 @@ export function ProductCatalogPage({
     );
   });
 
+  const list = useServerList(
+    ['product-catalog', kind],
+    columns,
+    (options) => getProductCatalog(kind, options),
+    (page) => page.total,
+    { enabled: canSeeRows }
+  );
+
   return (
     <PageContainer pageTitle={t(copy[kind].title)} scrollMode='contained'>
       <div className='flex min-h-0 flex-1 flex-col'>
@@ -196,12 +208,16 @@ export function ProductCatalogPage({
           key={kind}
           ariaLabel={t(copy[kind].title)}
           fillRows
+          loading={list.loading}
+          error={list.error}
+          onRetry={() => void list.refresh().catch(() => undefined)}
           showRows={canSeeRows}
           showViewOptions={columns.some((column) => column.enableHiding !== false)}
           options={{
-            data: items,
+            data: list.data?.items ?? [],
             columns,
-            mode: 'client',
+            mode: 'server',
+            pageCount: list.pageCount,
             shallow: true,
             debounceMs: 300,
             initialState: {
@@ -234,7 +250,7 @@ export function ProductCatalogPage({
           open={formOpen}
           onOpenChange={setFormOpen}
           onSave={save}
-          items={items}
+          items={parentOptions.data?.items ?? list.data?.items ?? []}
           fields={fields}
         />
       ) : null}
@@ -490,7 +506,7 @@ function CatalogFormDialog({
   onOpenChange: (open: boolean) => void;
   onSave: (values: CatalogFormInput) => void;
   items: ProductCatalogEntity[];
-  fields: ReadonlySet<(typeof productCatalogFormFields)[number]>;
+  fields: ReadonlySet<(typeof productCatalogFormFields)[number] | 'parent_id'>;
 }) {
   const { t } = useI18n();
   const defaultValues: ProductCatalogFormValues = {

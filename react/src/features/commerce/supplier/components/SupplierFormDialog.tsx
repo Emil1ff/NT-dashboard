@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { usePosBranch } from '@core/layout/PosBranchGate';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import {
@@ -26,7 +27,7 @@ import { ScrollArea } from '@shared/components/ui/ScrollArea';
 import { useAppForm } from '@shared/lib/form';
 import type { Supplier, SupplierInput } from '@services/api/supplier/supplierTypes';
 import { getSupplier } from '@services/api/supplier/supplierApi';
-import { getLocationOptions, type PosLocationOption } from '@services/api/pos/posLocations';
+import { locationPage } from '@services/api/pos/posLocations';
 import { createSupplierSchema, type SupplierFormValues } from '../schemas/supplierSchema';
 
 const defaultValues: SupplierFormValues = {
@@ -66,9 +67,9 @@ function formValues(supplier: Supplier): SupplierFormValues {
     position: supplier.position,
     addressLine1: supplier.addressLine1,
     addressLine2: supplier.addressLine2,
-    country: supplier.country,
-    region: supplier.region,
-    city: supplier.city,
+    country: supplier.countryId ?? supplier.country,
+    region: supplier.regionId ?? supplier.region,
+    city: supplier.cityId ?? supplier.city,
     postalCode: supplier.postalCode,
     shortAddress: supplier.shortAddress,
     avatar: [],
@@ -76,19 +77,23 @@ function formValues(supplier: Supplier): SupplierFormValues {
   };
 }
 
+const locationLoaders = {
+  country: locationPage('countries', 'id'),
+  region: locationPage('states', 'id'),
+  city: locationPage('cities', 'id')
+};
+
 export function SupplierFormDialog() {
   const dispatch = useAppDispatch();
   const open = useAppSelector(selectSupplierFormOpen);
   const supplier = useAppSelector(selectSupplierFormRecord);
   const saveStatus = useAppSelector(selectSupplierSaveStatus);
   const { t } = useI18n();
+  const { selectedBranch } = usePosBranch();
   const editing = supplier !== null;
   const [detailSupplier, setDetailSupplier] = useState<Supplier | null>(null);
   const [loadStatus, setLoadStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [loadError, setLoadError] = useState('');
-  const [countryOptions, setCountryOptions] = useState<PosLocationOption[]>([]);
-  const [regionOptions, setRegionOptions] = useState<PosLocationOption[]>([]);
-  const [cityOptions, setCityOptions] = useState<PosLocationOption[]>([]);
   const form = useAppForm({
     defaultValues,
     validators: { onSubmit: createSupplierSchema(t) },
@@ -96,7 +101,7 @@ export function SupplierFormDialog() {
       const { avatar, ...fields } = value;
       try {
         if (supplier && detailSupplier?.id !== supplier.id)
-          throw new Error('Supplier details are not loaded yet');
+          throw new Error(t('supplier.updateError'));
         const avatarDataUrl = avatar[0]
           ? await readAvatar(avatar[0], t('upload.failed'))
           : undefined;
@@ -110,11 +115,8 @@ export function SupplierFormDialog() {
         toast.success(t(editing ? 'supplier.updated' : 'supplier.created'));
         form.reset();
       } catch (error) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : t(editing ? 'supplier.updateError' : 'supplier.createError')
-        );
+        const message = typeof error === 'string' ? error : error instanceof Error ? error.message : '';
+        toast.error(message || t(editing ? 'supplier.updateError' : 'supplier.createError'));
       }
     }
   });
@@ -130,23 +132,15 @@ export function SupplierFormDialog() {
     });
     form.reset(defaultValues);
     const supplierRequest = supplier ? getSupplier(supplier.id) : Promise.resolve(null);
-    void Promise.all([
-      supplierRequest,
-      getLocationOptions('countries'),
-      getLocationOptions('states'),
-      getLocationOptions('cities')
-    ])
-      .then(([response, countries, regions, cities]) => {
+    void supplierRequest
+      .then((response) => {
         if (controller.signal.aborted) return;
-        setCountryOptions(countries);
-        setRegionOptions(regions);
-        setCityOptions(cities);
         if (supplier) {
           if (!response?.success || !response.supplier) {
             throw new Error(response?.message ?? t('supplier.updateError'));
           }
           setDetailSupplier(response.supplier);
-          form.reset(formValues(response.supplier));
+          form.reset(formValues(response.supplier), { keepDefaultValues: true });
         }
         setLoadStatus('ready');
       })
@@ -306,9 +300,12 @@ export function SupplierFormDialog() {
                     <form.AppField
                       name='country'
                       children={(field) => (
-                        <field.SelectField
+                        <field.ComboboxField
                           label={t('customer.field.country')}
-                          options={countryOptions}
+                          loadPage={locationLoaders.country}
+                          lookupKey={['locations', selectedBranch.id, 'countries', 'id']}
+                          selectedLabel={detailSupplier?.country}
+                          clearable
                           placeholder={t('customer.placeholder.select')}
                         />
                       )}
@@ -316,9 +313,12 @@ export function SupplierFormDialog() {
                     <form.AppField
                       name='region'
                       children={(field) => (
-                        <field.SelectField
+                        <field.ComboboxField
                           label={t('customer.field.region')}
-                          options={regionOptions}
+                          loadPage={locationLoaders.region}
+                          lookupKey={['locations', selectedBranch.id, 'states', 'id']}
+                          selectedLabel={detailSupplier?.region}
+                          clearable
                           placeholder={t('customer.placeholder.select')}
                         />
                       )}
@@ -326,9 +326,12 @@ export function SupplierFormDialog() {
                     <form.AppField
                       name='city'
                       children={(field) => (
-                        <field.SelectField
+                        <field.ComboboxField
                           label={t('customer.field.city')}
-                          options={cityOptions}
+                          loadPage={locationLoaders.city}
+                          lookupKey={['locations', selectedBranch.id, 'cities', 'id']}
+                          selectedLabel={detailSupplier?.city}
+                          clearable
                           placeholder={t('customer.placeholder.select')}
                         />
                       )}

@@ -7,6 +7,8 @@ import { toast } from 'sonner';
 import PageContainer from '@core/layout/PageContainer';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { usePosBranch } from '@core/layout/PosBranchGate';
+import { useListRequest } from '@shared/hooks/useListRequest';
+import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
@@ -58,12 +60,13 @@ export function CashierShiftsPage() {
   const [pageSize] = useQueryState('perPage', parseAsInteger.withDefault(20));
   const [status, setStatus] = useState('');
   const [selected, setSelected] = useState<number>();
-  const shifts = useQuery({
-    queryKey: ['cashier-shifts', selectedBranch.id, page, pageSize, status],
-    queryFn: ({ signal }) =>
-      getCashierShifts(Math.max(1, page), pageSize, status || undefined, signal)
-  });
   const columns = shiftColumns(t, setSelected);
+  const { query: tableQuery } = useListRequest(columns, 20);
+  const shifts = useQuery({
+    queryKey: ['cashier-shifts', selectedBranch.id, page, pageSize, status, tableQuery],
+    queryFn: ({ signal }) =>
+      getCashierShifts(Math.max(1, page), pageSize, status || undefined, signal, tableQuery)
+  });
 
   return (
     <PageContainer
@@ -344,17 +347,25 @@ function shiftColumns(
     { accessorKey: 'id', header: 'ID', enableHiding: false },
     {
       accessorKey: 'cashier_name',
-      header: t('cashierShift.cashier'),
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label={t('cashierShift.cashier')} />
+      ),
+      enableColumnFilter: true,
+      meta: { label: t('cashierShift.cashier'), variant: 'text' },
       cell: ({ row }) => row.original.cashier_name ?? '—'
     },
     {
       accessorKey: 'opened_at',
-      header: t('cashierShift.opened'),
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label={t('cashierShift.opened')} />
+      ),
       cell: ({ row }) => row.original.opened_at ?? '—'
     },
     {
       accessorKey: 'status',
-      header: t('customer.field.status'),
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label={t('customer.field.status')} />
+      ),
       cell: ({ row }) => (
         <Badge variant='outline'>{t(`cashierShift.status.${row.original.status}`)}</Badge>
       )

@@ -5,7 +5,6 @@ import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
 import KBar from '@core/navigation/command/KBar';
 import AppSidebar from '@core/layout/AppSidebar';
 import Header from '@core/layout/Header';
-import { InfoSidebar } from '@core/layout/InfoSidebar';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { CursorGlow } from '@shared/components/CursorGlow';
 import { InfobarProvider } from '@shared/components/ui/Infobar';
@@ -51,7 +50,6 @@ export function DashboardLayout() {
                   <AccessRouteGuard>
                     <QueryClientProvider client={queryClient}><Outlet /></QueryClientProvider>
                   </AccessRouteGuard>
-                  <InfoSidebar side='right' />
                 </InfobarProvider>
               </SidebarInset>
             </SidebarProvider>

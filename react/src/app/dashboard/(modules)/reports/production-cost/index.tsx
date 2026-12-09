@@ -1,6 +1,5 @@
 import { getBusinessModuleMetadata } from '@features/platform/navigation/components/BusinessModuleRoute';
 import { ProductionSnapshotReportPage } from '@features/analytics/reports/suite/components/ProductionSnapshotReportPage';
-import { getProductionReport } from '@services/api/reports/reportSuiteApi';
 
 const route = '/dashboard/reports/production-cost';
 
@@ -9,6 +8,5 @@ export async function generateMetadata() {
 }
 
 export default async function ReportsProductionCostPage() {
-  const data = await getProductionReport('productionCost');
-  return <ProductionSnapshotReportPage kind='productionCost' data={data} />;
+  return <ProductionSnapshotReportPage kind='productionCost' />;
 }

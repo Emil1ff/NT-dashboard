@@ -6,26 +6,35 @@ import type {
   CustomerVerificationRequest,
   UpdateCustomerRequest
 } from './customerTypes';
+import type { LookupPageLoader } from '@shared/lib/lookupPage';
 import { posRequest } from '@services/api/pos/posClient';
-import { posCollection } from '@services/api/pos/posCollection';
-import { locationId, locationValue } from '@services/api/pos/posLocations';
-import { requiredId, status, text, type PosRecord } from '@services/api/pos/posPayload';
+import { posPage, type PosPageOptions } from '@services/api/pos/posCollection';
+import { locationId, locationIdentifier, locationValue } from '@services/api/pos/posLocations';
+import { id, requiredId, status, text, type PosRecord } from '@services/api/pos/posPayload';
 
-async function posCustomer(item: PosRecord): Promise<import('./customerTypes').Customer> {
+async function posCustomer(
+  item: PosRecord,
+  resolveLocations = true
+): Promise<import('./customerTypes').Customer> {
+  const location = (value: unknown, kind: Parameters<typeof locationValue>[1]) =>
+    resolveLocations ? locationValue(value, kind) : locationIdentifier(value);
   const [country, region, city, billingCountry, billingRegion, billingCity] = await Promise.all([
-    locationValue(item.country, 'countries'),
-    locationValue(item.state, 'states'),
-    locationValue(item.city, 'cities'),
-    locationValue(item.b_country, 'countries'),
-    locationValue(item.b_state, 'states'),
-    locationValue(item.b_city, 'cities')
+    location(item.country, 'countries'),
+    location(item.state, 'states'),
+    location(item.city, 'cities'),
+    location(item.b_country, 'countries'),
+    location(item.b_state, 'states'),
+    location(item.b_city, 'cities')
   ]);
   const address = {
     line1: text(item.address_line_1),
     line2: text(item.address_line_2),
     country,
+    countryId: locationIdentifier(item.country),
     region,
+    regionId: locationIdentifier(item.state),
     city,
+    cityId: locationIdentifier(item.city),
     postalCode: text(item.zipcode),
     shortAddress: text(item.short_address)
   };
@@ -47,8 +56,11 @@ async function posCustomer(item: PosRecord): Promise<import('./customerTypes').C
           line1: text(item.b_address_line_1),
           line2: text(item.b_address_line_2),
           country: billingCountry,
+          countryId: locationIdentifier(item.b_country),
           region: billingRegion,
+          regionId: locationIdentifier(item.b_state),
           city: billingCity,
+          cityId: locationIdentifier(item.b_city),
           postalCode: text(item.b_zipcode),
           shortAddress: text(item.b_short_address)
         },
@@ -102,15 +114,30 @@ async function customerBody(
   return body;
 }
 
-export async function getCustomers(): Promise<CustomersResponse> {
-  const items = await posCollection('api/v100/admin/customers');
+export async function getCustomers(options?: PosPageOptions): Promise<CustomersResponse> {
+  const { items, total } = await posPage('api/v100/admin/customers', options);
   return {
     success: true,
     message: 'Customers loaded',
-    customers: await Promise.all(items.map(posCustomer)),
-    total: items.length
+    customers: await Promise.all(items.map((item) => posCustomer(item, false))),
+    total
   };
 }
+
+export const loadCustomerLookupPage: LookupPageLoader = async ({ search, page, signal }) => {
+  const result = await posPage('api/v100/admin/dropdown-customers', {
+    page,
+    perPage: 20,
+    query: { search: search || undefined },
+    signal
+  });
+  const options = result.items.flatMap((item) => {
+    const customerId = id(item.id);
+    const name = text(item.full_name ?? item.name).trim();
+    return customerId > 0 && name ? [{ value: String(customerId), label: name }] : [];
+  });
+  return { options, lastPage: result.lastPage };
+};
 
 export async function getCustomer(id: number): Promise<CustomerResponse> {
   const item = await posRequest<PosRecord>(`api/v100/admin/customers/${id}`);

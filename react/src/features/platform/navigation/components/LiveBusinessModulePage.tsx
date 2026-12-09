@@ -8,6 +8,7 @@ import { useAccess } from '@core/access/AccessProvider';
 import { businessResourcePermissions } from '@core/access/accessConfig';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useListRequest } from '@shared/hooks/useListRequest';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Button } from '@shared/components/ui/Button';
 import { Card, CardContent } from '@shared/components/ui/Card';
@@ -22,7 +23,9 @@ import {
   saveBusinessModuleResource,
   type BusinessModuleMetric
 } from '@services/api/pos/businessModuleApi';
-import { ExpenseCreateDialog } from './ExpenseCreateDialog';
+import { ExpenseCreateDialog, ExpenseEditDialog } from './ExpenseCreateDialog';
+import { ExpenseDetailDialog } from './ExpenseDetailDialog';
+import { deleteExpense } from '@services/api/accounting/accountingApi';
 import { CashOperationCreator } from './CashOperationCreator';
 import {
   canOpenFinancePayment,
@@ -81,12 +84,41 @@ interface LiveTableActions {
   title: string;
   edit: string;
   remove: string;
+  view?: string;
+  expense?: boolean;
+  onView?: (item: PosRecord) => void;
   onEdit?: (item: PosRecord) => void;
   onRemove?: (item: PosRecord) => void;
   payment?: { kind: FinancePaymentKind; onSaved: () => void };
 }
 
-function buildTableColumns(keys: string[], actions?: LiveTableActions) {
+const serverListFields: Record<string, readonly string[]> = {
+  'cashbox/all-sales': ['reference', 'date', 'total'],
+  'cashbox/receivables': ['reference', 'date', 'total_paid', 'status'],
+  'cashbox/payables': ['type', 'barcode', 'balance', 'status'],
+  'cash-operations': ['operation_date', 'direction', 'payment_type', 'amount', 'warehouse_id'],
+  'expenses-categories': ['name', 'description', 'status'],
+  expenses: ['title', 'date', 'notes', 'total'],
+  countries: ['name', 'shortname', 'phonecode'],
+  states: ['name', 'country_id'],
+  cities: ['name', 'state_id'],
+  'production-dashboard/logs': ['direction', 'scope', 'status', 'status_code', 'occurred_at'],
+  'expired-products-report': ['batch', 'expiry_date', 'quantity']
+};
+
+const secondaryQueryKeys = {
+  filterPrefix: 'secondary_',
+  page: 'secondaryPage',
+  perPage: 'secondaryPerPage',
+  sort: 'secondarySort',
+  joinOperator: 'secondaryJoinOperator'
+};
+
+function buildTableColumns(
+  keys: string[],
+  actions?: LiveTableActions,
+  queryFields: readonly string[] = []
+) {
   const columns = keys.map<ColumnDef<DataTableFeatures, PosRecord>>((key) => ({
     id: key,
     accessorFn: (item) => item[key],
@@ -99,7 +131,17 @@ function buildTableColumns(keys: string[], actions?: LiveTableActions) {
         </span>
       );
     },
-    meta: { label: label(key) }
+    enableSorting: queryFields.includes(key),
+    enableColumnFilter: queryFields.includes(key),
+    meta: {
+      label: label(key),
+      variant:
+        key === 'date' || key.endsWith('_date') || key.endsWith('_at')
+          ? 'dateRange'
+          : /amount|balance|count|quantity|total/.test(key)
+            ? 'number'
+            : 'text'
+    }
   }));
 
   if (actions) {
@@ -117,7 +159,12 @@ function buildTableColumns(keys: string[], actions?: LiveTableActions) {
               onSaved={actions.payment.onSaved}
             />
           )}
-          {actions.onEdit && (
+          {actions.onView && row.original.can_view === true && (
+            <Button size='sm' variant='outline' onClick={() => actions.onView?.(row.original)}>
+              {actions.view}
+            </Button>
+          )}
+          {actions.onEdit && (!actions.expense || row.original.can_edit === true) && (
             <Button
               size='sm'
               variant='outline'
@@ -127,7 +174,7 @@ function buildTableColumns(keys: string[], actions?: LiveTableActions) {
               {actions.edit}
             </Button>
           )}
-          {actions.onRemove && (
+          {actions.onRemove && (!actions.expense || row.original.can_delete === true) && (
             <Button
               size='sm'
               variant='outline'
@@ -185,6 +232,8 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
   const [error, setError] = useState('');
   const [responseKey, setResponseKey] = useState('');
   const [refresh, setRefresh] = useState(0);
+  const [expenseDetailId, setExpenseDetailId] = useState<number>();
+  const [expenseEditId, setExpenseEditId] = useState<number>();
   const [editing, setEditing] = useState<PosRecord | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<Record<string, string>>({});
@@ -202,8 +251,62 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
     canFilterLiabilities && liabilityTypes.some(([type]) => type === liabilityType)
       ? liabilityType
       : '';
+  const liabilityColumns: Record<string, string[]> = {
+    customer_liabilities: [
+      'customer_name',
+      'bonus_card_balance',
+      'wallet_balance',
+      'backorder_balance',
+      'undelivered_sale_balance',
+      'balance'
+    ],
+    supplier_liability: ['supplier_name', 'balance'],
+    expense_liability: ['title', 'category_name', 'date', 'payment_type', 'balance'],
+    sale_backorder: [
+      'customer_name',
+      'sale_reference',
+      'reference',
+      'reason',
+      'date',
+      'amount',
+      'status'
+    ]
+  };
+  const groupedPayables =
+    source?.path === 'cashbox/payables' ? liabilityColumns[requestLiabilityType] : undefined;
+  const queryFields = groupedPayables ?? serverListFields[source?.path ?? ''];
+  const ledgerFields =
+    source?.path === 'cashbox/payables'
+      ? ['date', 'liability_type', 'direction', 'amount', 'balance_after']
+      : source?.path === 'cashbox/receivables'
+        ? ['customer_name', 'invoice_count', 'total', 'total_paid', 'due_amount']
+        : [];
+  const queryColumns = buildTableColumns(
+    groupedPayables ?? [...(source?.columns ?? [])],
+    undefined,
+    queryFields
+  );
+  const ledgerColumns = buildTableColumns(
+    [...(source?.secondaryColumns ?? [])],
+    undefined,
+    ledgerFields
+  );
+  const { query: secondaryQuery } = useListRequest(ledgerColumns, 10, secondaryQueryKeys);
+  const ledgerSort = secondaryQuery?.list_sort;
+  const ledgerFilters = secondaryQuery?.list_filters;
+  const ledgerJoin = secondaryQuery?.list_join;
+  const { query: tableQuery } = useListRequest(queryColumns, 10);
+  const listSort = tableQuery?.list_sort;
+  const listFilters = tableQuery?.list_filters;
+  const listJoin = tableQuery?.list_join;
   const requestKey = JSON.stringify({
     route,
+    listSort,
+    listFilters,
+    listJoin,
+    ledgerSort,
+    ledgerFilters,
+    ledgerJoin,
     page,
     perPage,
     secondaryPage,
@@ -261,6 +364,12 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
         secondaryPage,
         secondaryPerPage,
         filters: {
+          list_sort: listSort,
+          list_filters: listFilters,
+          list_join: listJoin,
+          secondary_list_sort: ledgerSort,
+          secondary_list_filters: ledgerFilters,
+          secondary_list_join: ledgerJoin,
           from_date: requestFromDate || undefined,
           to_date: requestToDate || undefined,
           warehouse: requestWarehouse || undefined,
@@ -301,6 +410,12 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
     requestToDate,
     requestWarehouse,
     requestLiabilityType,
+    listSort,
+    listFilters,
+    listJoin,
+    ledgerSort,
+    ledgerFilters,
+    ledgerJoin,
     requestKey
   ]);
 
@@ -347,10 +462,16 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
   }
 
   async function remove(item: PosRecord) {
-    if (!source || !canDelete || !window.confirm(t('customer.actions.delete'))) return;
+    if (
+      !source ||
+      !(isExpenses ? item.can_delete : canDelete) ||
+      !window.confirm(t('customer.actions.delete'))
+    )
+      return;
     setSaving(true);
     try {
-      await deleteBusinessModuleResource(route, item.id as string | number);
+      if (isExpenses) await deleteExpense(Number(item.id));
+      else await deleteBusinessModuleResource(route, item.id as string | number);
       setRefresh((value) => value + 1);
       setError('');
     } catch (reason) {
@@ -374,22 +495,42 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
 
   const tableColumns = buildTableColumns(
     columnKeys,
-    financeAction || (fields && (canUpdate || canDelete))
+    financeAction ||
+      (fields && (canUpdate || canDelete)) ||
+      (isExpenses && currentItems.some((row) => row.can_view || row.can_edit || row.can_delete))
       ? {
           saving,
           title: t('customer.actions.title'),
           edit: t('management.action.edit'),
           remove: t('customer.actions.delete'),
           payment: financeAction,
-          onEdit: canUpdate ? openForm : undefined,
-          onRemove: canDelete ? (item) => void remove(item) : undefined
+          expense: isExpenses,
+          view: t('customer.actions.view'),
+          onView: isExpenses ? (item) => setExpenseDetailId(Number(item.id)) : undefined,
+          onEdit: isExpenses
+            ? (item) => setExpenseEditId(Number(item.id))
+            : canUpdate
+              ? openForm
+              : undefined,
+          onRemove: isExpenses || canDelete ? (item) => void remove(item) : undefined
         }
-      : undefined
+      : undefined,
+    queryFields
   );
-  const secondaryColumns = buildTableColumns(secondaryColumnKeys);
+  const secondaryColumns = buildTableColumns(secondaryColumnKeys, undefined, ledgerFields);
 
   return (
     <PageContainer pageTitle={title} scrollMode='contained'>
+      {expenseDetailId !== undefined && (
+        <ExpenseDetailDialog id={expenseDetailId} onClose={() => setExpenseDetailId(undefined)} />
+      )}
+      {expenseEditId !== undefined && (
+        <ExpenseEditDialog
+          id={expenseEditId}
+          onClose={() => setExpenseEditId(undefined)}
+          onSaved={() => setRefresh((value) => value + 1)}
+        />
+      )}
       <Card className='min-h-0 flex-1'>
         <CardContent className='flex h-full flex-col gap-4 p-4'>
           {(canList || canCreate || canCreateExpense || canCreateCash) && (
@@ -623,42 +764,16 @@ export function LiveBusinessModulePage({ route, title }: { route: string; title:
               <h2 className='text-sm font-semibold'>{secondaryTitle(source.path)}</h2>
               <DataListTable<PosRecord>
                 ariaLabel={secondaryTitle(source.path)}
-                options={
-                  source.path === 'cashbox/payables'
-                    ? {
-                        data: currentSecondaryItems,
-                        columns: secondaryColumns,
-                        mode: 'server',
-                        pageCount: secondaryPages,
-                        shallow: true,
-                        queryKeys: {
-                          page: 'secondaryPage',
-                          perPage: 'secondaryPerPage',
-                          sort: 'secondarySort',
-                          joinOperator: 'secondaryJoinOperator'
-                        },
-                        getRowId: (item, index) => String(item.id ?? item.customer_id ?? index),
-                        initialState: {
-                          pagination: { pageIndex: 0, pageSize: secondaryPerPage }
-                        }
-                      }
-                    : {
-                        data: currentSecondaryItems,
-                        columns: secondaryColumns,
-                        mode: 'client',
-                        shallow: true,
-                        queryKeys: {
-                          page: 'secondaryPage',
-                          perPage: 'secondaryPerPage',
-                          sort: 'secondarySort',
-                          joinOperator: 'secondaryJoinOperator'
-                        },
-                        getRowId: (item, index) => String(item.id ?? item.customer_id ?? index),
-                        initialState: {
-                          pagination: { pageIndex: 0, pageSize: secondaryPerPage }
-                        }
-                      }
-                }
+                options={{
+                  data: currentSecondaryItems,
+                  columns: secondaryColumns,
+                  mode: 'server',
+                  pageCount: secondaryPages,
+                  shallow: true,
+                  queryKeys: secondaryQueryKeys,
+                  getRowId: (item, index) => String(item.id ?? item.customer_id ?? index),
+                  initialState: { pagination: { pageIndex: 0, pageSize: 10 } }
+                }}
               />
             </section>
           ) : null}

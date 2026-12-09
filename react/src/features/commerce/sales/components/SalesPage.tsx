@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
@@ -14,6 +14,7 @@ import {
   type DataTableExportColumn
 } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useServerList } from '@shared/hooks/useServerList';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Badge } from '@shared/components/ui/Badge';
 import { Button } from '@shared/components/ui/Button';
@@ -42,41 +43,37 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
   const canListWarehouses = can('warehouses.list');
   const canViewInvoice = can('invoice_detail.view');
   const canOpenApprovals = !ordered && canNavigate('invoices.price_approvals');
-  const [items, setItems] = useState<SaleRecord[]>([]);
   const [warehouseNames, setWarehouseNames] = useState<Map<number, string> | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [page, setPage] = useState(1);
-  const [lastPage, setLastPage] = useState(1);
-
-  const load = useCallback(
-    async (announce = false) => {
-      if (!canList) return;
-      setLoading(true);
-      setError('');
-      try {
-        const response = await getSales(mode, page);
-        setItems(response.items);
-        setLastPage(response.lastPage);
-        if (announce) toast.success(t('sales.refreshed'));
-      } catch (reason) {
-        setError(reason instanceof Error ? reason.message : String(reason));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [canList, mode, page, t]
+  const canOutputInvoice = can('invoice_detail.print') || can('invoice_detail.download');
+  const columns = getColumns(
+    t,
+    ordered,
+    canViewInvoice || canOutputInvoice,
+    canSearch,
+    () => void load()
   );
-
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- Load sales history while the cashier action is available.
-    void load();
-  }, [load]);
+  const list = useServerList(
+    ['sales', mode],
+    columns,
+    (options) => getSales(mode, options),
+    (data) => data.total,
+    { enabled: canList, pageSize: 10 }
+  );
+  const { loading, error } = list;
+  const items = list.data?.items;
+  async function load(announce = false) {
+    try {
+      await list.refresh();
+      if (announce) toast.success(t('sales.refreshed'));
+    } catch (reason) {
+      if (announce) toast.error(reason instanceof Error ? reason.message : t('common.error'));
+    }
+  }
 
   const needsWarehouseNames =
     canListWarehouses &&
     !warehouseNames &&
-    items.some((item) => !item.warehouse && item.warehouseId > 0);
+    items?.some((item) => !item.warehouse && item.warehouseId > 0);
   useEffect(() => {
     if (!needsWarehouseNames) return;
     let active = true;
@@ -95,7 +92,7 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
 
   const rows = useMemo(
     () =>
-      items.map((item) => ({
+      (items ?? []).map((item) => ({
         ...item,
         warehouse: item.warehouse || warehouseNames?.get(item.warehouseId) || '—'
       })),
@@ -120,7 +117,8 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
               {t('sales.approval.title')}
             </Button>
           )}
-          {ordered && canNavigate('invoices.backorder.create') ? (
+          {ordered && canNavigate('invoices.backorder.create') &&
+            can('invoice_backorder_create.draft.update') ? (
             <Button
               variant='outline'
               onClick={() => navigate('/dashboard/accounting/order-sales/drafts')}
@@ -147,8 +145,9 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
             fillRows
             options={{
               data: rows,
-              columns: getColumns(t, canViewInvoice, canSearch, () => void load()),
-              mode: 'client',
+              columns,
+              mode: 'server',
+              pageCount: list.pageCount,
               shallow: true,
               debounceMs: 300,
               initialState: {
@@ -166,27 +165,6 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
               onRefresh: () => void load(true)
             }}
           />
-          {lastPage > 1 ? (
-            <div className='flex items-center justify-end gap-2'>
-              <Button
-                variant='outline'
-                disabled={loading || page <= 1}
-                onClick={() => setPage(page - 1)}
-              >
-                {t('common.previous')}
-              </Button>
-              <span className='px-2 text-sm tabular-nums'>
-                {page} / {lastPage}
-              </span>
-              <Button
-                variant='outline'
-                disabled={loading || page >= lastPage}
-                onClick={() => setPage(page + 1)}
-              >
-                {t('common.next')}
-              </Button>
-            </div>
-          ) : null}
         </div>
       ) : null}
     </PageContainer>
@@ -195,7 +173,8 @@ export function SalesPage({ mode = 'normal' }: { mode?: SaleMode }) {
 
 function getColumns(
   t: Translate,
-  canViewInvoice: boolean,
+  ordered: boolean,
+  canUseInvoiceActions: boolean,
   canSearch: boolean,
   onChanged: () => void
 ): ColumnDef<DataTableFeatures, SaleRecord>[] {
@@ -224,12 +203,12 @@ function getColumns(
       },
       cell: ({ cell }) => <span className='font-medium'>{cell.getValue<string>()}</span>
     },
-    sortableColumn('warehouse', 'sales.warehouse', t),
+    { ...sortableColumn('warehouse', 'sales.warehouse', t), enableSorting: false },
     sortableColumn('date', 'sales.date', t),
-    sortableColumn('customerName', 'sales.customer', t),
+    { ...sortableColumn('customerName', 'sales.customer', t), enableSorting: false },
     sortableColumn('total', 'sales.total', t, { currency: true }),
     sortableColumn('paid', 'sales.paid', t, { currency: true }),
-    sortableColumn('debt', 'sales.debt', t, { currency: true }),
+    { ...sortableColumn('debt', 'sales.debt', t, { currency: true }), enableSorting: false },
     {
       accessorKey: 'paymentType',
       header: ({ column }) => (
@@ -260,8 +239,8 @@ function getColumns(
       enableHiding: false,
       enableSorting: false,
       cell: ({ row }) =>
-        (canViewInvoice || row.original.canEdit) && (
-          <SaleDetailAction item={row.original} onChanged={onChanged} />
+        (canUseInvoiceActions || row.original.canEdit) && (
+          <SaleDetailAction item={row.original} ordered={ordered} onChanged={onChanged} />
         )
     }
   ];

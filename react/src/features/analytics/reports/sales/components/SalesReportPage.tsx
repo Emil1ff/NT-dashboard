@@ -15,6 +15,10 @@ import {
   type DataTableExportColumn
 } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { parseAsInteger, useQueryState } from 'nuqs';
+import { useServerList } from '@shared/hooks/useServerList';
+import { getSalesReport } from '@services/api/reports/salesReportApi';
+import { loadWarehousePage } from '@services/api/warehouse/warehouseApi';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Button } from '@shared/components/ui/Button';
 import {
@@ -26,19 +30,9 @@ import {
 } from '@shared/components/ui/Card';
 import { Field, FieldLabel } from '@shared/components/ui/Field';
 import { Input } from '@shared/components/ui/Input';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@shared/components/ui/Select';
+import { LookupCombobox } from '@shared/components/forms/LookupCombobox';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import type {
-  SalesReportResponse,
-  SalesReportWarehouse
-} from '@services/api/reports/salesReportTypes';
+import type { SalesReportWarehouse } from '@services/api/reports/salesReportTypes';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 type WarehouseFilter = SalesReportWarehouse | 'all';
@@ -56,9 +50,9 @@ interface SalesReportRow {
   debt: number;
 }
 
-export function SalesReportPage({ data }: { data: SalesReportResponse }) {
+export function SalesReportPage() {
   const { locale, t } = useI18n();
-  const warehouses = Array.from(new Set(data.items.map((item) => item.warehouse).filter(Boolean)));
+  const { access, canNavigate } = useAccess();
   const [draftWarehouse, setDraftWarehouse] = useState<WarehouseFilter>('all');
   const [draftFrom, setDraftFrom] = useState('');
   const [draftTo, setDraftTo] = useState('');
@@ -68,20 +62,33 @@ export function SalesReportPage({ data }: { data: SalesReportResponse }) {
     to: string;
   }>({ warehouse: 'all', from: '', to: '' });
 
-  const filteredItems = useMemo(
-    () =>
-      data.items.filter(
-        (item) =>
-          (filters.warehouse === 'all' || item.warehouse === filters.warehouse) &&
-          (!filters.from || item.date >= filters.from) &&
-          (!filters.to || item.date <= filters.to)
-      ),
-    [data.items, filters]
+  const [, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
+  const columns = getColumns(t).map((column) =>
+    'accessorKey' in column &&
+    ['invoiceId', 'date', 'tax', 'discount', 'total'].includes(String(column.accessorKey))
+      ? column
+      : { ...column, enableSorting: false }
+  );
+  const list = useServerList(
+    ['salesReport', filters],
+    columns,
+    (options) =>
+      getSalesReport({
+        ...options,
+        query: {
+          ...options.query,
+          warehouse: filters.warehouse === 'all' ? undefined : filters.warehouse,
+          from_date: filters.from || (filters.to ? '1900-01-01' : undefined),
+          to_date: filters.to || (filters.from ? '9999-12-31' : undefined)
+        }
+      }),
+    (data) => data.total,
+    { pageSize: 10 }
   );
 
   const rows = useMemo<SalesReportRow[]>(
     () =>
-      filteredItems.map((item) => ({
+      (list.data?.items ?? []).map((item) => ({
         id: item.id,
         invoiceId: item.invoiceId,
         date: formatReportDate(item.date, locale),
@@ -93,24 +100,17 @@ export function SalesReportPage({ data }: { data: SalesReportResponse }) {
         paid: item.paid,
         debt: item.debt
       })),
-    [filteredItems, locale]
+    [list.data, locale]
   );
 
-  const totals = filteredItems.reduce(
-    (summary, item) => ({
-      total: summary.total + item.total,
-      returned: summary.returned + item.returned,
-      paid: summary.paid + item.paid,
-      debt: summary.debt + item.debt
-    }),
-    { total: 0, returned: 0, paid: 0, debt: 0 }
-  );
+  const totals = list.data?.summary ?? { total: 0, returned: 0, paid: 0, debt: 0 };
 
   function applyFilters() {
     if (draftFrom && draftTo && draftFrom > draftTo) {
       toast.error(t('salesReport.validation.period'));
       return;
     }
+    void setPage(1);
     setFilters({ warehouse: draftWarehouse, from: draftFrom, to: draftTo });
   }
 
@@ -118,6 +118,7 @@ export function SalesReportPage({ data }: { data: SalesReportResponse }) {
     setDraftWarehouse('all');
     setDraftFrom('');
     setDraftTo('');
+    void setPage(1);
     setFilters({ warehouse: 'all', from: '', to: '' });
   }
 
@@ -133,25 +134,16 @@ export function SalesReportPage({ data }: { data: SalesReportResponse }) {
           </CardHeader>
           <CardContent className='grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:items-end'>
             <Field>
-              <FieldLabel>{t('salesReport.warehouse')}</FieldLabel>
-              <Select
-                value={draftWarehouse}
-                onValueChange={(value) => setDraftWarehouse((value ?? 'all') as WarehouseFilter)}
-              >
-                <SelectTrigger className='w-full'>
-                  <SelectValue>{getWarehouseLabel(draftWarehouse, t)}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value='all'>{t('salesReport.warehouse.all')}</SelectItem>
-                    {warehouses.map((warehouse) => (
-                      <SelectItem key={warehouse} value={warehouse}>
-                        {getWarehouseLabel(warehouse, t)}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <FieldLabel htmlFor='sales-report-warehouse'>{t('salesReport.warehouse')}</FieldLabel>
+              <LookupCombobox
+                id='sales-report-warehouse'
+                value={draftWarehouse === 'all' ? '' : draftWarehouse}
+                onValueChange={(value) => setDraftWarehouse((value || 'all') as WarehouseFilter)}
+                loadPage={canNavigate('warehouses') ? loadWarehousePage : undefined}
+                lookupKey={['warehouses', access.branch_id]}
+                placeholder={t('salesReport.warehouse.all')}
+                clearable
+              />
             </Field>
             <Field>
               <FieldLabel htmlFor='sales-report-from'>{t('salesReport.from')}</FieldLabel>
@@ -217,10 +209,14 @@ export function SalesReportPage({ data }: { data: SalesReportResponse }) {
           <DataListTable<SalesReportRow, object>
             ariaLabel={t('salesReport.title')}
             fillRows
+            loading={list.loading}
+            error={list.error}
+            onRetry={() => void list.refresh().catch(() => undefined)}
             options={{
               data: rows,
-              columns: getColumns(t),
-              mode: 'client',
+              columns,
+              mode: 'server',
+              pageCount: list.pageCount,
               shallow: true,
               debounceMs: 300,
               initialState: { pagination: { pageIndex: 0, pageSize: 10 } }
@@ -368,10 +364,6 @@ function SalesReportActions({
       />
     </DataTableActionGroup>
   );
-}
-
-function getWarehouseLabel(value: WarehouseFilter, t: Translate) {
-  return value === 'all' ? t('salesReport.warehouse.all') : value;
 }
 
 function formatReportDate(date: string, locale: 'az' | 'en' | 'ru') {

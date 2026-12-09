@@ -4,23 +4,31 @@ import type {
   InvoiceDeliveryStatus,
   InvoicePaymentRow,
   SaleAddress,
+  SaleBankField,
+  SaleBankInfo,
   SaleCreateResult,
+  SaleCouponLine,
+  SaleCardQuote,
+  SaleMarketingCard,
   SaleInput,
+  SaleExpense,
+  SaleExpenseOptions,
   SaleMode,
   SaleOptions,
+  SalePaymentAllocation,
   SalePriceApproval,
   SalePriceReview,
   SaleRecord,
   SalesResponse
 } from './salesTypes';
-import { posRequest } from '@services/api/pos/posClient';
+import { posRawRequest, posRequest } from '@services/api/pos/posClient';
 import type {
   DocumentChoice,
   DocumentEditorData,
   DocumentEditorPatch,
   DocumentProductChoice
 } from '@services/api/core/documentEditorTypes';
-import { posCollection, posPage } from '@services/api/pos/posCollection';
+import { posCollection, posPage, type PosPageOptions } from '@services/api/pos/posCollection';
 import {
   id,
   number,
@@ -96,18 +104,30 @@ export async function getSaleCatalog(
   search = '',
   categoryId = 'all',
   page = 1,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  descending = false,
+  warehouseIdForDraft?: number
 ) {
   const response = record(
     await posRequest(`api/v100/admin/invoices/checkout/catalog/${mode}`, {
       query: {
         search: search || undefined,
         category_id: categoryId === 'all' ? undefined : categoryId,
-        page
+        sort_direction: descending ? 'desc' : 'asc',
+        page,
+        warehouse_id: mode === 'ordered' ? warehouseIdForDraft : undefined
       },
       signal
     })
   );
+  const expense = record(response.expense_options);
+  const expenseOptions: SaleExpenseOptions = {
+    allowed: flag(expense.allowed),
+    canPay: flag(expense.can_pay),
+    canNote: flag(expense.can_note),
+    canCreateCategory: flag(expense.can_create_category),
+    categories: saleOptions(expense.categories)
+  };
   const warehouseId = id(response.warehouse_id);
   const products: SaleOptions['products'] = rows(response.products)
     .map((item) => ({
@@ -139,6 +159,8 @@ export async function getSaleCatalog(
     },
     hasMore: flag(response.has_more),
     categories: saleOptions(response.categories),
+    expenseOptions,
+    bankFields: Array.isArray(response.bank_fields) ? response.bank_fields.filter(isBankField) : [],
     suppliers: saleOptions(response.suppliers)
   };
 }
@@ -154,22 +176,116 @@ export function openCheckoutShift(storeId: number, openingAmount?: number, openi
   });
 }
 
-export async function getSaleCustomers(
-  mode: SaleMode,
-  search: string
-): Promise<SaleOptions['customers']> {
-  const payload = record(
-    await posRequest(`api/v100/admin/invoices/checkout/customers/${mode}`, {
-      query: { search: search || undefined }
-    })
-  );
-  return saleOptions(payload.customers);
+function saleMarketingCard(raw: unknown): SaleMarketingCard | undefined {
+  const row = record(raw);
+  if ((row.type !== 'gift_card' && row.type !== 'customer_card') || id(row.id) <= 0) return;
+  return {
+    id: id(row.id),
+    type: row.type,
+    name: text(row.name) || undefined,
+    barcode: text(row.barcode) || undefined,
+    balance: row.balance == null ? undefined : number(row.balance),
+    useForPayment: row.use_for_payment !== false
+  };
 }
 
-export async function getSales(mode: SaleMode, page: number): Promise<SalesResponse> {
+export async function lookupCheckoutCard(mode: SaleMode, barcode: string, signal: AbortSignal) {
+  const raw = await posRequest<unknown>(`api/v100/admin/invoices/checkout/cards/lookup/${mode}`, {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({ barcode })
+  });
+  return saleMarketingCard(raw);
+}
+
+export function quoteCheckoutCards(
+  mode: SaleMode,
+  payable: number,
+  cards: SaleMarketingCard[],
+  signal: AbortSignal
+) {
+  return posRequest<SaleCardQuote>(`api/v100/admin/invoices/checkout/cards/quote/${mode}`, {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({
+      payable,
+      cards: cards.map(({ id, useForPayment }) => ({ id, use_for_payment: useForPayment }))
+    })
+  });
+}
+
+function saleCardPayment({ id, type, useForPayment }: SaleMarketingCard) {
+  return { id, type, use_for_payment: useForPayment };
+}
+
+export function quoteCheckoutCoupon(
+  mode: SaleMode,
+  code: string,
+  items: Pick<
+    SaleInput['items'][number],
+    'productId' | 'productName' | 'quantity' | 'unitPrice' | 'discountPercent'
+  >[],
+  signal: AbortSignal
+) {
+  return posRequest<{ lines: SaleCouponLine[] }>(
+    `api/v100/admin/invoices/checkout/coupon-quote/${mode}`,
+    {
+      method: 'POST',
+      signal,
+      body: JSON.stringify({
+        code,
+        items: items.map((item) => ({
+          product_id: item.productId,
+          name: item.productName,
+          quantity: item.quantity,
+          price: item.unitPrice,
+          discount: item.discountPercent
+        }))
+      })
+    }
+  );
+}
+
+export async function getCheckoutRepresentatives(
+  mode: SaleMode,
+  search: string,
+  page: number,
+  signal: AbortSignal
+) {
+  const result = await posPage(`api/v100/admin/invoices/checkout/representatives/${mode}`, {
+    page,
+    perPage: 12,
+    query: { search: search.trim() || undefined },
+    signal
+  });
+  return { items: saleOptions(result.items), lastPage: result.lastPage };
+}
+
+export async function getSaleCustomers(
+  mode: SaleMode,
+  search: string,
+  page: number,
+  descending: boolean
+) {
+  const payload = record(
+    await posRequest('api/v100/admin/invoices/checkout/customers/' + mode, {
+      query: {
+        search: search || undefined,
+        page,
+        list_sort: JSON.stringify([{ id: 'name', desc: descending }])
+      }
+    })
+  );
+  return {
+    items: saleOptions(payload.customers),
+    lastPage: number(record(payload.meta).last_page, 1)
+  };
+}
+
+export async function getSales(mode: SaleMode, options: PosPageOptions): Promise<SalesResponse> {
   const invoices = await posPage(
     mode === 'ordered' ? 'api/v100/admin/invoices/backorder' : 'api/v100/admin/invoice-list',
-    { page, perPage: 10, query: mode === 'normal' ? { sale_mode: mode } : undefined }
+    { ...options, query: { ...options.query, sale_mode: mode === 'normal' ? mode : undefined } }
   );
   const items: SaleRecord[] = invoices.items.map((item) => ({
     id: id(item.id),
@@ -200,6 +316,40 @@ export async function getSalesWarehouseNames(): Promise<Map<number, string>> {
   return new Map(warehouses.map((item) => [id(item.id), text(item.name)]));
 }
 
+export interface SupplierSaleOrder {
+  supplier_id: number;
+  supplier_name: string;
+  items: {
+    product_name: string;
+    attribute: string;
+    unit_label?: string;
+    quantity: number;
+    purchase_price: number;
+    total: number;
+  }[];
+  total: number;
+  paid_total: number;
+  due_total: number;
+  message: string;
+  pdf_url?: string | null;
+  whatsapp_url?: string | null;
+  note?: string;
+}
+
+export function getSaleSupplierOrders(invoiceId: number, signal: AbortSignal) {
+  return posRequest<{ orders: SupplierSaleOrder[] }>(
+    `api/v100/admin/invoices/${invoiceId}/supplier-orders`,
+    { signal }
+  );
+}
+
+export function saveSaleSupplierNote(invoiceId: number, supplierId: number, note: string) {
+  return posRequest(`api/v100/admin/invoices/${invoiceId}/supplier-notes`, {
+    method: 'POST',
+    body: JSON.stringify({ supplier_id: supplierId, note })
+  });
+}
+
 export function getSaleDetail(invoiceId: number): Promise<PosRecord> {
   return posRequest<PosRecord>(`api/v100/admin/invoice-details/${invoiceId}`);
 }
@@ -227,18 +377,29 @@ export function updateInvoiceEditor(invoiceId: number, patch: DocumentEditorPatc
   });
 }
 
-export async function lookupInvoiceEditorProducts(id: number, search: string, signal: AbortSignal) {
-  const response = await posRequest<{ products: DocumentProductChoice[] }>(
-    `api/v100/admin/invoices/${id}/editor/products`,
-    { query: { search }, signal }
+export function lookupInvoiceEditorProducts(
+  id: number,
+  search: string,
+  page: number,
+  descending: boolean,
+  signal: AbortSignal
+) {
+  return posRequest<{ products: DocumentProductChoice[]; has_more: boolean }>(
+    'api/v100/admin/invoices/' + id + '/editor/products',
+    { query: { search, page, sort_direction: descending ? 'desc' : 'asc' }, signal }
   );
-  return response.products;
 }
 
-export function getInvoicePayments(invoiceId: number, signal?: AbortSignal) {
-  return posRequest<InvoicePaymentRow[]>(`api/v100/admin/invoices/payments/${invoiceId}`, {
-    signal
+export async function getInvoicePayments(invoiceId: number, options: PosPageOptions) {
+  const response = await posRequest<{
+    items: InvoicePaymentRow[];
+    columns: string[];
+    meta: { total: number };
+  }>('api/v100/admin/invoices/payments/' + invoiceId, {
+    query: { ...options.query, page: options.page, per_page: options.perPage },
+    signal: options.signal
   });
+  return { ...response, total: response.meta.total };
 }
 
 export function deleteInvoicePayment(paymentId: number) {
@@ -259,9 +420,29 @@ function supplierLine(item: SaleInput['items'][number]) {
 
 type SaleSubmissionOptions = { sendPrice: boolean; sendLineDiscount: boolean };
 
+function isBankField(value: unknown): value is SaleBankField {
+  return value === 'ac_no' || value === 't_no' || value === 'date';
+}
+
+function readBankInfo(value: unknown): SaleBankInfo | undefined {
+  const fields = Object.entries(record(value)).filter(([key, value]) => isBankField(key) && typeof value === 'string' && value);
+  return fields.length ? Object.fromEntries(fields) : undefined;
+}
+
+function paymentBreakdowns(allocations?: SalePaymentAllocation[], bankInfo?: SaleBankInfo) {
+  return allocations?.map(({ type, received, amount }) => ({
+    payment_type: type === 'card' ? 'online' : type,
+    amount,
+    received_amount: received,
+    ...(type === 'bank' && bankInfo ? { bank_info: bankInfo } : {})
+  }));
+}
+
 function saleSubmissionBody(values: SaleInput, options: SaleSubmissionOptions) {
   const ordered = values.mode === 'ordered';
   return {
+    ordered_draft_id: ordered ? values.orderedDraft?.id : undefined,
+    ordered_draft_version: ordered ? values.orderedDraft?.version : undefined,
     pos_cart_id: values.reservation?.id,
     pos_cart_version: values.reservation?.version,
     normal_sale: !ordered,
@@ -270,16 +451,24 @@ function saleSubmissionBody(values: SaleInput, options: SaleSubmissionOptions) {
     store_id: values.storeId,
     warehouse_id: values.warehouseId,
     customer_id: values.customerId,
+    sale_representative_id: values.representativeId,
     walkin_customer: values.walkIn
       ? { full_name: values.walkIn.name, phone: values.walkIn.phone }
       : undefined,
     payment_type: values.paymentType === 'card' ? 'online' : values.paymentType,
     total_paid: values.paid,
     received_amount: values.received,
+    payment_breakdowns: paymentBreakdowns(values.paymentAllocations, values.bankInfo),
+    bank_info: values.bankInfo,
+    coupon: values.couponCode ? { code: values.couponCode } : undefined,
+    payment_cards: values.marketingCards?.map(saleCardPayment),
+    marketing_customer_card_id: values.loyaltyCardId,
     credit_sale: values.creditSale || undefined,
-    discount: values.discountPercent,
-    discount_type: values.discountPercent ? 'percent' : undefined,
+    discount: values.fixedDiscount ?? values.discountPercent,
+    discount_type:
+      values.fixedDiscount != null ? 'fixed' : values.discountPercent ? 'percent' : undefined,
     notes: values.notes || undefined,
+    expenses: values.expenses?.length ? values.expenses : undefined,
     billing: values.billing ? addressBody(values.billing) : undefined,
     shipping: values.shipping ? addressBody(values.shipping) : undefined,
     is_delivered: values.deliveryStatus ? values.deliveryStatus === 'delivered' : undefined,
@@ -297,6 +486,29 @@ function saleSubmissionBody(values: SaleInput, options: SaleSubmissionOptions) {
         : {}),
       ...(ordered ? supplierLine(item) : {})
     }))
+  };
+}
+
+export function orderedDraftSnapshot(
+  values: SaleInput,
+  options: SaleSubmissionOptions,
+  customerName: string,
+  total: number,
+  canEditPaymentType: boolean
+) {
+  const { items, payment_type, ...form } = saleSubmissionBody(values, options);
+  return {
+    customer_name: customerName,
+    total,
+    form: {
+      ...form,
+      payment_type: canEditPaymentType || values.paid || values.received ? payment_type : undefined,
+      items: items.map((item, index) => ({
+        ...item,
+        sku: values.items[index].code,
+        stock_quantity: values.items[index].stock
+      }))
+    }
   };
 }
 
@@ -335,12 +547,14 @@ export function getSalePriceReviews(
   report = false,
   fromDate?: string,
   toDate?: string,
-  perPage = 20
+  perPage = 20,
+  tableQuery?: PosPageOptions['query']
 ) {
   return posRequest<{ data: SalePriceReview[]; last_page: number }>(
     'api/v100/admin/sale-price-approvals',
     {
       query: {
+        ...tableQuery,
         page,
         per_page: perPage,
         status: status || undefined,
@@ -433,19 +647,50 @@ function heldSale(value: unknown, includeDraft = false): HeldSale {
     )
   );
   const paymentType = salePaymentType(form.payment_type) ?? 'cash';
+  const paymentAllocations = rows(form.payment_breakdowns).flatMap((row) => {
+    const type = salePaymentType(row.payment_type);
+    const received = number(row.received_amount ?? row.amount);
+    return type && received > 0 ? [{ type, received, amount: number(row.amount, received) }] : [];
+  });
+  const expenses = rows(form.expenses).map((row): SaleExpense => ({
+    title: text(row.title),
+    category: id(row.category),
+    amount: number(row.amount),
+    customer_amount: row.customer_amount == null ? null : number(row.customer_amount),
+    customer_charge: flag(row.customer_charge),
+    show_on_receipt: flag(row.show_on_receipt),
+    paid: flag(row.paid),
+    payment_type:
+      row.payment_type === 'bank' || row.payment_type === 'online' ? row.payment_type : 'cash',
+    notes: text(row.notes) || undefined
+  }));
   const draft: HeldSaleDraft = {
     customerId: id(form.customer_id),
     walkIn: {
       name: text(record(form.walkin_customer).full_name),
       phone: text(record(form.walkin_customer).phone)
     },
+    representativeId: id(form.sale_representative_id) || undefined,
     warehouseId: id(form.warehouse_id),
     items,
+    expenses,
     date: text(form.date),
     dueDate: text(form.due_date),
     discountPercent: text(form.discount_type) === 'percent' ? number(form.discount) : 0,
-    paid: number(form.total_paid),
+    fixedDiscount:
+      form.discount_type === 'fixed' && number(form.discount) > 0
+        ? number(form.discount)
+        : undefined,
+    paid: number(form.received_amount ?? form.total_paid),
     paymentType,
+    bankInfo: readBankInfo(record(rows(form.payment_breakdowns).find((row) => row.payment_type === 'bank')).bank_info)
+      ?? readBankInfo(form.bank_info),
+    paymentAllocations: paymentAllocations.length ? paymentAllocations : undefined,
+    couponCode: text(record(form.coupon).code) || undefined,
+    marketingCards: rows(form.payment_cards).flatMap((row) => {
+      const card = saleMarketingCard(row);
+      return card ? [card] : [];
+    }),
     creditSale: flag(form.credit_sale),
     delivery: flag(form.is_delivered),
     notes: text(form.notes),
@@ -469,36 +714,43 @@ function heldSale(value: unknown, includeDraft = false): HeldSale {
   };
 }
 
+export function decodeOrderedCheckoutDraft(warehouseId: number, snapshot: PosRecord) {
+  return heldSale({
+    snapshot: { ...snapshot, form: { ...record(snapshot.form), warehouse_id: warehouseId } }
+  }, true).draft!;
+}
+
 export async function getHeldSales(
   storeId: number,
   warehouseId: number,
-  mode: SaleMode
-): Promise<HeldSale[]> {
-  if (!storeId || !warehouseId) return [];
+  mode: SaleMode,
+  options: PosPageOptions
+) {
   const payload = record(
     await posRequest<unknown>('api/v100/admin/pos-carts', {
-      query: { store_id: storeId, warehouse_id: warehouseId, sale_mode: mode }
+      query: {
+        ...options.query,
+        store_id: storeId,
+        warehouse_id: warehouseId,
+        sale_mode: mode,
+        page: options.page,
+        per_page: options.perPage
+      },
+      signal: options.signal
     })
   );
-  return rows(payload.carts).map((cart) => heldSale(cart));
+  const items = rows(payload.carts).map((cart) => heldSale(cart));
+  const meta = record(payload.meta);
+  return { items, total: number(meta.total, items.length), lastPage: number(meta.last_page, 1) };
 }
 
-export async function holdSale(
-  storeId: number,
-  mode: SaleMode,
-  draft: HeldSaleDraft,
-  customerName: string,
-  total: number,
-  options: {
-    durationMinutes?: number;
-    reservation?: Pick<HeldSale, 'id' | 'version'>;
-    hold?: boolean;
-  } = {}
-): Promise<HeldSale> {
-  const form = {
+function checkoutSnapshotForm(draft: HeldSaleDraft, mode: SaleMode) {
+  return {
     date: draft.date,
+    expenses: draft.expenses?.length ? draft.expenses : undefined,
     due_date: draft.dueDate,
     customer_id: draft.customerId || null,
+    sale_representative_id: draft.representativeId,
     walkin_customer: draft.walkIn
       ? { full_name: draft.walkIn.name, phone: draft.walkIn.phone }
       : undefined,
@@ -523,11 +775,88 @@ export async function holdSale(
     })),
     payment_type: draft.paymentType === 'card' ? 'online' : draft.paymentType,
     total_paid: draft.paid,
+    payment_breakdowns: paymentBreakdowns(draft.paymentAllocations, draft.bankInfo),
+    bank_info: draft.bankInfo,
+    coupon: draft.couponCode ? { code: draft.couponCode } : undefined,
+    payment_cards: draft.marketingCards?.map((card) => ({
+      ...saleCardPayment(card),
+      name: card.name,
+      barcode: card.barcode,
+      balance: card.balance
+    })),
+    marketing_customer_card_id: draft.marketingCards?.find((card) => !card.useForPayment)?.id,
     credit_sale: draft.creditSale,
     is_delivered: draft.delivery,
-    discount: draft.discountPercent,
-    discount_type: 'percent'
+    discount: draft.fixedDiscount ?? draft.discountPercent,
+    discount_type: draft.fixedDiscount != null ? 'fixed' : 'percent'
   };
+}
+
+export function previewSaleReceipt(
+  draft: HeldSaleDraft,
+  storeId: number,
+  mode: SaleMode,
+  customerName: string,
+  total: number,
+  signal?: AbortSignal
+) {
+  const form = checkoutSnapshotForm(draft, mode);
+  const items = form.items.map((item, index) => ({
+    ...item,
+    stock_quantity: item.stock,
+    ...draft.couponLines?.[index]
+  }));
+  return posRequest<{ html: string }>('api/v100/admin/invoices/receipt-preview', {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({
+      sale_mode: mode,
+      store_id: storeId,
+      warehouse_id: draft.warehouseId,
+      snapshot: {
+        customer_name: customerName,
+        form: {
+          ...form,
+          items,
+          ...(form.due_date ? {} : { due_date: null }),
+          total_paid: Math.min(draft.paid, total),
+          payment_cards: form.payment_cards?.map((card) => ({
+            ...card,
+            balance: draft.cardQuote?.cards.find((quote) => quote.id === card.id)?.applied
+          })),
+          received_amount: draft.paid
+        }
+      }
+    })
+  });
+}
+
+export async function getSaleReceiptHtml(invoiceId: number): Promise<string> {
+  const response = await posRawRequest(`api/v100/admin/invoices/${invoiceId}/receipt`, {
+    headers: { Accept: 'text/html' },
+    signal: AbortSignal.timeout(15000)
+  });
+  return response.text();
+}
+
+export async function downloadSaleInvoice(invoiceId: number) {
+  const path = 'api/v100/admin/invoice-download/' + invoiceId;
+  return (await posRawRequest(path)).blob();
+}
+
+export async function holdSale(
+  storeId: number,
+  mode: SaleMode,
+  draft: HeldSaleDraft,
+  customerName: string,
+  total: number,
+  options: {
+    durationMinutes?: number;
+    reservation?: Pick<HeldSale, 'id' | 'version'>;
+    hold?: boolean;
+  } = {}
+): Promise<HeldSale> {
+  const form = checkoutSnapshotForm(draft, mode);
   const payload = await posRequest<unknown>('api/v100/admin/pos-carts', {
     method: 'POST',
     body: JSON.stringify({

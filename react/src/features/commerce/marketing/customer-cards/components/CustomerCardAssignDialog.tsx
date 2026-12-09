@@ -1,7 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { useAccess } from '@core/access/AccessProvider';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { usePosBranch } from '@core/layout/PosBranchGate';
+import { loadCustomerLookupPage } from '@services/api/customer/customerApi';
 import { Button } from '@shared/components/ui/Button';
 import {
   Dialog,
@@ -15,9 +18,9 @@ import { FieldGroup } from '@shared/components/ui/Field';
 import { useAppForm } from '@shared/lib/form';
 import type {
   CustomerCardAssignInput,
+  CustomerCardAssignmentOptions,
   CustomerCardRecord,
-  MarketingCardBonusTier,
-  MarketingCustomerOption
+  MarketingCardBonusTier
 } from '@services/api/marketing/customer-cards/customerCardTypes';
 import {
   createCustomerCardAssignSchema,
@@ -27,7 +30,7 @@ import {
 interface CustomerCardAssignDialogProps {
   open: boolean;
   card: CustomerCardRecord;
-  customers: MarketingCustomerOption[];
+  defaults: CustomerCardAssignmentOptions;
   saving: boolean;
   onOpenChange: (open: boolean) => void;
   onAssign: (values: CustomerCardAssignInput) => Promise<void>;
@@ -58,34 +61,47 @@ function parseTiers(value: string): MarketingCardBonusTier[] {
 export function CustomerCardAssignDialog({
   open,
   card,
-  customers,
+  defaults,
   saving,
   onOpenChange,
   onAssign
 }: CustomerCardAssignDialogProps) {
   const { t } = useI18n();
+  const { selectedBranch } = usePosBranch();
   const [submitError, setSubmitError] = useState('');
-  const defaults: CustomerCardAssignFormValues = {
+  const { can } = useAccess();
+  const editMethod = can('customer_card_create_edit.fields.bonus_method.update');
+  const editPercent = can('customer_card_create_edit.fields.bonus_percent.update');
+  const editTierBase = can('customer_card_create_edit.fields.bonus_percent_tier_base.update');
+  const editTiers = can('customer_card_create_edit.fields.tiers.update');
+  const editNote = can('customer_card_create_edit.fields.notes.update');
+  const defaultValues: CustomerCardAssignFormValues = {
     customerId: '',
-    bonusMethod: String(card.bonusMethod) as '1' | '2',
-    bonusPercent: card.bonusPercent === undefined ? '' : String(card.bonusPercent),
-    tierBase: '',
-    tiers: '',
-    note: card.note ?? ''
+    bonusMethod: defaults.bonus_mode === 2 ? '2' : '1',
+    bonusPercent: editPercent ? Number(defaults.bonus_percent ?? 1) : undefined,
+    tierBase:
+      defaults.bonus_percent_tier_base == null
+        ? undefined
+        : Number(defaults.bonus_percent_tier_base),
+    tiers: (defaults.tiers ?? [])
+      .map(({ min, max, percent }) => [min, max, percent].join(','))
+      .join('\n'),
+    note: defaults.notes ?? ''
   };
   const form = useAppForm({
-    defaultValues: defaults,
-    validators: { onSubmit: createCustomerCardAssignSchema(t) },
+    defaultValues,
+    validators: { onSubmit: createCustomerCardAssignSchema(t, editTiers) },
     onSubmit: async ({ value }) => {
       setSubmitError('');
       try {
         await onAssign({
           customerId: Number(value.customerId),
-          bonusMethod: value.bonusMethod === '2' ? 2 : 1,
-          bonusPercent: Number(value.bonusPercent),
-          bonusPercentTierBase: value.tierBase ? Number(value.tierBase) : undefined,
-          tiers: value.bonusMethod === '2' ? parseTiers(value.tiers) : [],
-          note: value.note
+          bonusMethod: editMethod ? (value.bonusMethod === '2' ? 2 : 1) : undefined,
+          bonusPercent: value.bonusMethod === '1' && editPercent ? value.bonusPercent : undefined,
+          bonusPercentTierBase:
+            value.bonusMethod === '2' && editTierBase ? value.tierBase : undefined,
+          tiers: value.bonusMethod === '2' && editTiers ? parseTiers(value.tiers) : undefined,
+          note: editNote ? value.note : undefined
         });
       } catch (reason) {
         setSubmitError(reason instanceof Error ? reason.message : String(reason));
@@ -113,87 +129,95 @@ export function CustomerCardAssignDialog({
             <form.AppField
               name='customerId'
               children={(field) => (
-                <field.SelectField
+                <field.ComboboxField
                   label={t('marketing.cards.assign.customer')}
                   required
                   placeholder={t('marketing.cards.assign.selectCustomer')}
-                  options={customers.map((customer) => ({
-                    value: String(customer.id),
-                    label: customer.name
-                  }))}
+                  loadPage={loadCustomerLookupPage}
+                  lookupKey={['customer-options', selectedBranch.id]}
                 />
               )}
             />
-            <form.AppField
-              name='bonusMethod'
-              children={(field) => (
-                <field.SelectField
-                  label={t('marketing.cards.assign.bonusMethod')}
-                  required
-                  options={[
-                    { value: '1', label: t('marketing.cards.assign.fixed') },
-                    { value: '2', label: t('marketing.cards.assign.tiered') }
-                  ]}
-                />
-              )}
-            />
+            {editMethod && (
+              <form.AppField
+                name='bonusMethod'
+                children={(field) => (
+                  <field.SelectField
+                    label={t('marketing.cards.assign.bonusMethod')}
+                    required
+                    options={[
+                      { value: '1', label: t('marketing.cards.assign.fixed') },
+                      { value: '2', label: t('marketing.cards.assign.tiered') }
+                    ]}
+                  />
+                )}
+              />
+            )}
             <form.Subscribe selector={(state) => state.values.bonusMethod}>
               {(bonusMethod) =>
                 bonusMethod === '1' ? (
-                  <form.AppField
-                    name='bonusPercent'
-                    children={(field) => (
-                      <field.TextField
-                        type='number'
-                        min={0}
-                        max={100}
-                        step='0.01'
-                        label={t('marketing.cards.assign.bonusPercent')}
-                        required
-                      />
-                    )}
-                  />
-                ) : (
-                  <>
+                  editPercent ? (
                     <form.AppField
-                      name='tierBase'
+                      name='bonusPercent'
                       children={(field) => (
                         <field.TextField
                           type='number'
                           min={0}
                           max={100}
                           step='0.01'
-                          label={t('marketing.cards.assign.tierBase')}
-                        />
-                      )}
-                    />
-                    <form.AppField
-                      name='tiers'
-                      children={(field) => (
-                        <field.TextareaField
-                          label={t('marketing.cards.assign.tiers')}
-                          description={t('marketing.cards.assign.tiersHelp')}
-                          placeholder={'0,100,1\n100,,2'}
+                          label={t('marketing.cards.assign.bonusPercent')}
                           required
-                          rows={4}
                         />
                       )}
                     />
+                  ) : null
+                ) : (
+                  <>
+                    {editTierBase && (
+                      <form.AppField
+                        name='tierBase'
+                        children={(field) => (
+                          <field.TextField
+                            type='number'
+                            min={0}
+                            max={100}
+                            step='0.01'
+                            label={t('marketing.cards.assign.tierBase')}
+                          />
+                        )}
+                      />
+                    )}
+                    {editTiers && (
+                      <form.AppField
+                        name='tiers'
+                        children={(field) => (
+                          <field.TextareaField
+                            label={t('marketing.cards.assign.tiers')}
+                            description={t('marketing.cards.assign.tiersHelp')}
+                            placeholder={'0,100,1\n100,,2'}
+                            required
+                            rows={4}
+                          />
+                        )}
+                      />
+                    )}
                   </>
                 )
               }
             </form.Subscribe>
-            <form.AppField
-              name='note'
-              children={(field) => (
-                <field.TextareaField
-                  label={t('marketing.cards.field.note')}
-                  rows={3}
-                  maxLength={1000}
-                  showCount
-                />
-              )}
-            />
+            {editNote && (
+              <form.AppField
+                name='note'
+                children={(field) => (
+                  <field.TextareaField
+                    label={t('marketing.cards.field.note')}
+                    rows={3}
+                    maxLength={1000}
+                    showCount
+                  />
+                )}
+              />
+            )}
             {submitError ? (
               <p role='alert' className='text-sm text-destructive'>
                 {submitError}

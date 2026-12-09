@@ -1,19 +1,20 @@
 import { apiGet, type ApiQuery } from '@services/api/core/apiClient';
+import type { ListPageRequest } from '@shared/lib/listPageRequest';
 import { lastPage, number, record, rows, total, type PosRecord } from './posPayload';
 
 function collectionPage(value: unknown): unknown {
   const envelope = record(value);
-  return typeof envelope.status === 'boolean' || typeof envelope.success === 'boolean'
-    ? envelope.data
-    : value;
+  const data = record(envelope.data);
+  const nestedPage = ['items', 'data', 'results', 'records'].some((key) =>
+    Array.isArray(data[key])
+  );
+  if (typeof envelope.status === 'boolean' || typeof envelope.success === 'boolean' || nestedPage) {
+    return envelope.data;
+  }
+  return value;
 }
 
-export interface PosPageOptions {
-  page?: number;
-  perPage?: number;
-  query?: ApiQuery;
-  signal?: AbortSignal;
-}
+export type PosPageOptions = ListPageRequest;
 
 export interface PosPage {
   items: PosRecord[];
@@ -39,17 +40,20 @@ export async function posPage(path: string, options: PosPageOptions = {}): Promi
     })
   );
   const container = record(payload);
-  const meta = record(container.meta);
+  const meta = record(container.meta ?? container.pagination);
   const items = rows(payload);
-  const page = Math.max(1, number(container.current_page ?? meta.current_page, requestedPage));
+  const page = Math.max(
+    1,
+    number(container.current_page ?? meta.current_page ?? meta.page, requestedPage)
+  );
   const perPage = Math.max(1, number(container.per_page ?? meta.per_page, requestedPerPage));
 
   return {
     items,
     page,
     perPage,
-    total: total(payload, items.length),
-    lastPage: Math.max(1, lastPage(payload))
+    total: number(meta.total, total(payload, items.length)),
+    lastPage: Math.max(1, number(meta.last_page, lastPage(payload)))
   };
 }
 
@@ -63,4 +67,10 @@ export async function posCollection(
   signal?: AbortSignal
 ): Promise<PosRecord[]> {
   return (await posPage(path, { page: 1, perPage: 100, query, signal })).items;
+}
+
+export function nameLookupQuery(search: string, operator: 'iLike' | 'eq' = 'iLike'): ApiQuery {
+  return {
+    list_filters: search ? JSON.stringify([{ id: 'name', operator, value: search }]) : undefined
+  };
 }

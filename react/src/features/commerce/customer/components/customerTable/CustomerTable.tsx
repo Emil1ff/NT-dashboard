@@ -1,14 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
-import {
-  fetchCustomers,
-  selectCustomerError,
-  selectCustomerListStatus,
-  selectCustomers
-} from '@core/store/slices/customerSlice';
+import { hydrateCustomers, selectCustomerListRevision } from '@core/store/slices/customerSlice';
+import { useServerList } from '@shared/hooks/useServerList';
+import { getCustomers } from '@services/api/customer/customerApi';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import type { Customer } from '@services/api/customer/customerTypes';
 import { getCustomerColumns } from './CustomerColumns';
@@ -18,9 +15,7 @@ import { CustomerTableActions } from './CustomerTableActions';
 import { useAccess } from '@core/access/AccessProvider';
 
 export function CustomerTable() {
-  const customers = useAppSelector(selectCustomers);
-  const status = useAppSelector(selectCustomerListStatus);
-  const error = useAppSelector(selectCustomerError);
+  const revision = useAppSelector(selectCustomerListRevision);
   const dispatch = useAppDispatch();
   const { t } = useI18n();
   const { can } = useAccess();
@@ -31,18 +26,29 @@ export function CustomerTable() {
       ),
     [can, t]
   );
+  const result = useServerList(
+    ['customers', revision],
+    columns,
+    (options) => getCustomers(options),
+    (data) => data.total
+  );
+  useEffect(() => {
+    if (result.data) dispatch(hydrateCustomers(result.data));
+  }, [dispatch, result.data]);
+
   return (
     <>
-      <DataListTable<Customer>
+      <DataListTable<Customer, { onRefresh: () => Promise<void> }>
         ariaLabel={t('customer.listTitle')}
         fillRows
-        loading={status === 'idle' || status === 'loading'}
-        error={status === 'failed' ? (error ?? t('common.error')) : ''}
-        onRetry={() => void dispatch(fetchCustomers())}
+        loading={result.loading}
+        error={result.error}
+        onRetry={() => void result.refresh().catch(() => undefined)}
         options={{
-          data: customers,
+          data: result.data?.customers ?? [],
           columns,
-          mode: 'client',
+          mode: 'server',
+          pageCount: result.pageCount,
           shallow: true,
           debounceMs: 300,
           initialState: {
@@ -51,6 +57,7 @@ export function CustomerTable() {
           }
         }}
         actionComponent={CustomerTableActions}
+        actionProps={{ onRefresh: result.refresh }}
       />
       {can('customer_detail.view') ? <CustomerDetailDialog /> : null}
       {can('customers.delete') ? <CustomerDeleteDialog /> : null}

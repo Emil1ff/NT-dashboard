@@ -4,11 +4,10 @@ export interface ExpenseMutation {
   category: number;
   title: string;
   date: string;
-  paymentType: 'cash' | 'bank' | 'online';
-  itemName: string;
-  quantity: number;
-  amount: number;
-  notes: string;
+  paymentType?: 'cash' | 'bank' | 'online';
+  items: { item_name: string; item_qty: number; amount: number; note?: string }[];
+  notes?: string;
+  files: File[];
 }
 
 export interface CashOperationMutation {
@@ -104,35 +103,73 @@ export function settleLiability(
   });
 }
 
-interface ExpenseCreateOptions {
+export interface ExpenseFormOptions {
   categories: { id: number; name: string }[];
   missing_fields: string[];
   can_edit_notes: boolean;
+  can_edit_item_note: boolean;
+  can_add_files: boolean;
+  record?: {
+    id: number;
+    title?: string | null;
+    date?: string | null;
+    category_id?: number | null;
+    payment_type?: ExpenseMutation['paymentType'];
+    notes?: string | null;
+  };
+  items?: {
+    id: number;
+    item_name?: string;
+    item_qty?: string | number | null;
+    amount?: string | number | null;
+    note?: string | null;
+  }[];
+  financial_locked?: boolean;
 }
 
-export function getExpenseCreateOptions(signal?: AbortSignal): Promise<ExpenseCreateOptions> {
-  return posRequest('api/v100/admin/expenses/create-options', { signal });
+export function getExpenseFormOptions(expenseId?: number, signal?: AbortSignal) {
+  return posRequest<ExpenseFormOptions>(
+    expenseId
+      ? 'api/v100/admin/expenses/' + expenseId + '/edit-options'
+      : 'api/v100/admin/expenses/create-options',
+    { signal }
+  );
 }
 
-export function createExpense(values: ExpenseMutation, submissionKey: string): Promise<unknown> {
-  return posRequest('api/v100/admin/expenses', {
-    method: 'POST',
-    body: JSON.stringify({
-      category: values.category,
-      title: values.title,
-      date: values.date,
-      payment_type: values.paymentType,
-      data: [
-        {
-          item_name: values.itemName || values.title,
-          item_qty: values.quantity,
-          amount: values.amount
-        }
-      ],
-      notes: values.notes || undefined,
-      submission_key: submissionKey
-    })
+export function saveExpense(values: ExpenseMutation, submissionKey: string, expenseId?: number) {
+  const body = new FormData();
+  if (expenseId) body.set('_method', 'PUT');
+  body.set('category', String(values.category));
+  body.set('title', values.title);
+  body.set('date', values.date);
+  if (values.paymentType) body.set('payment_type', values.paymentType);
+  if (values.notes !== undefined) body.set('notes', values.notes);
+  if (!expenseId) body.set('submission_key', submissionKey);
+  values.items.forEach((item, index) => {
+    for (const [key, value] of Object.entries(item)) {
+      if (value !== undefined) body.set('data[' + index + '][' + key + ']', String(value));
+    }
   });
+  values.files.forEach((file) => body.append('files[]', file));
+  return posRequest(
+    expenseId ? 'api/v100/admin/expenses/' + expenseId : 'api/v100/admin/expenses',
+    {
+      method: 'POST',
+      body
+    }
+  );
+}
+
+export function getExpenseDetail(expenseId: number, signal?: AbortSignal) {
+  return posRequest<Record<string, unknown>>('api/v100/admin/expenses/' + expenseId, { signal });
+}
+
+export function deleteExpense(expenseId: number) {
+  return posRequest('api/v100/admin/expenses/' + expenseId, { method: 'DELETE' });
+}
+
+export function deleteExpenseFile(fileId: number) {
+  return posRequest('api/v100/admin/expenses/file/delete/' + fileId, { method: 'DELETE' });
 }
 
 export function createCashOperation(
@@ -150,5 +187,12 @@ export function createCashOperation(
       transfer_operation: values.transferOperation,
       submission_key: submissionKey
     })
+  });
+}
+
+export function createExpenseCategory(name: string) {
+  return posRequest<{ id: number; name?: string }>('api/v100/admin/expenses-categories', {
+    method: 'POST',
+    body: JSON.stringify({ name, status: 'active' })
   });
 }

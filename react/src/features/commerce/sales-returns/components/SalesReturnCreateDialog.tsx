@@ -8,6 +8,8 @@ import { useAccess } from '@core/access/AccessProvider';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { usePosBranch } from '@core/layout/PosBranchGate';
 import { Icons } from '@shared/components/Icons';
+import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useServerList } from '@shared/hooks/useServerList';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Button } from '@shared/components/ui/Button';
 import {
@@ -35,6 +37,12 @@ import {
 import { returnQuantityPattern, salesReturnFormSchema } from '../schemas/salesReturnFormSchema';
 import { TouchKeypad } from '@features/commerce/sales/components/CheckoutTouchKeys';
 
+const pickerQueryKeys = {
+  page: 'returnInvoicePage',
+  perPage: 'returnInvoicePerPage',
+  sort: 'returnInvoiceSort',
+  joinOperator: 'returnInvoiceJoin'
+};
 const pickerPagination = {
   returnInvoicePage: parseAsInteger.withDefault(1),
   returnInvoicePerPage: parseAsInteger.withDefault(10)
@@ -55,7 +63,7 @@ export function SalesReturnCreateDialog({ children }: { children: ReactNode }) {
   const { selectedBranch } = usePosBranch();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [pagination, setPagination] = useQueryStates(pickerPagination);
+  const [, setPagination] = useQueryStates(pickerPagination);
   const saving = useRef(false);
 
   function close() {
@@ -67,7 +75,12 @@ export function SalesReturnCreateDialog({ children }: { children: ReactNode }) {
     close();
     toast.success(t('returnFlow.saved'));
     void queryClient.invalidateQueries({ queryKey: ['sales-returns', selectedBranch.id] });
-    void queryClient.invalidateQueries({ queryKey: ['returnable-sales', selectedBranch.id] });
+    void queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === 'server-list' &&
+        queryKey[4] === 'returnable-sales' &&
+        queryKey[5] === selectedBranch.id
+    });
   }
 
   return (
@@ -83,8 +96,6 @@ export function SalesReturnCreateDialog({ children }: { children: ReactNode }) {
         <ReturnFlow
           open={open}
           branch={selectedBranch.id}
-          page={pagination.returnInvoicePage}
-          pageSize={pagination.returnInvoicePerPage}
           resetPage={() => void setPagination({ returnInvoicePage: null })}
           onClose={close}
           onSaved={onSaved}
@@ -101,8 +112,6 @@ export function SalesReturnCreateDialog({ children }: { children: ReactNode }) {
 function ReturnFlow({
   open,
   branch,
-  page,
-  pageSize,
   resetPage,
   onClose,
   onSaved,
@@ -110,8 +119,6 @@ function ReturnFlow({
 }: {
   open: boolean;
   branch: number;
-  page: number;
-  pageSize: number;
   resetPage: () => void;
   onClose: () => void;
   onSaved: () => void;
@@ -125,12 +132,14 @@ function ReturnFlow({
   const title = useRef<HTMLDivElement>(null);
   const canSearch = can('sales_return_create_list.search');
   const invoiceSearch = canSearch ? search : '';
-  const sales = useQuery({
-    queryKey: ['returnable-sales', branch, page, pageSize, invoiceSearch],
-    queryFn: ({ signal }) => getReturnableSales(Math.max(1, page), pageSize, invoiceSearch, signal),
-    enabled: open && !selected
-  });
   const columns = returnableColumns(t, setSelected);
+  const sales = useServerList(
+    ['returnable-sales', branch, invoiceSearch],
+    columns,
+    (options) => getReturnableSales(options, invoiceSearch),
+    (data) => data.total,
+    { pageSize: 10, enabled: open && !selected, queryKeys: pickerQueryKeys }
+  );
 
   useEffect(() => {
     if (selected) title.current?.focus();
@@ -187,9 +196,9 @@ function ReturnFlow({
             <DataListTable<ReturnableSale>
               ariaLabel={t('returnFlow.selectInvoice')}
               fillRows
-              loading={sales.isPending}
-              error={sales.error?.message}
-              onRetry={() => void sales.refetch()}
+              loading={sales.loading}
+              error={sales.error}
+              onRetry={sales.refresh}
               showViewOptions={false}
               options={{
                 data: sales.data?.items ?? [],
@@ -197,8 +206,8 @@ function ReturnFlow({
                 mode: 'server',
                 shallow: true,
                 clearOnDefault: true,
-                queryKeys: { page: 'returnInvoicePage', perPage: 'returnInvoicePerPage' },
-                pageCount: sales.data?.lastPage ?? 1,
+                queryKeys: pickerQueryKeys,
+                pageCount: sales.pageCount,
                 initialState: {
                   pagination: { pageIndex: 0, pageSize: 10 },
                   columnPinning: { start: [], end: ['actions'] }
@@ -574,20 +583,33 @@ function returnableColumns(
   setSelected: (item: ReturnableSale) => void
 ): ColumnDef<DataTableFeatures, ReturnableSale>[] {
   return [
-    { accessorKey: 'id', header: 'ID', enableHiding: false },
     {
+      accessorKey: 'id',
+      header: ({ column }) => <DataTableColumnHeader column={column} label='ID' />,
+      enableHiding: false
+    },
+    {
+      id: 'returnInvoiceNumber',
       accessorKey: 'invoiceNumber',
-      header: t('salesReturns.invoiceNumber'),
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label={t('salesReturns.invoiceNumber')} />
+      ),
       cell: ({ row }) => row.original.invoiceNumber || '—'
     },
     {
       accessorKey: 'customer',
       header: t('salesReturns.customerName'),
+      enableSorting: false,
       cell: ({ row }) => row.original.customer || '—'
     },
     {
+      id: 'returnInvoiceDate',
       accessorKey: 'date',
-      header: t('salesReturns.date'),
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label={t('salesReturns.date')} />
+      ),
+      meta: { label: t('salesReturns.date'), variant: 'dateRange' },
+      enableColumnFilter: true,
       cell: ({ row }) => row.original.date || '—'
     },
     {

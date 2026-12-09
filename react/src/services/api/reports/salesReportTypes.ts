@@ -15,5 +15,7 @@ export interface SalesReportRecord {
 }
 
 export interface SalesReportResponse {
+  total: number;
+  summary: { total: number; returned: number; paid: number; debt: number };
   items: SalesReportRecord[];
 }

@@ -2,9 +2,11 @@ import type { HeldSale, HeldSaleDraft } from '@services/api/sales/salesTypes';
 
 export interface CheckoutDraftSnapshot {
   form: HeldSaleDraft;
-  paidInput: string;
+  paidInput: string | null;
   reservation: { cart: HeldSale; items: string } | null;
   submission: { payload: string; key: string } | null;
+  orderedDraftVersion?: number;
+  orderedDraftWrite?: { id: string; fingerprint: string; version?: number } | null;
 }
 
 export function readCheckoutDraft(key: string): CheckoutDraftSnapshot | null {

@@ -34,6 +34,7 @@ export interface CouponProductOption {
 }
 
 export interface CouponProductDetails {
+  lastPage: number;
   couponId: number;
   assignments: CouponProductAssignment[];
   products: CouponProductOption[];

@@ -123,7 +123,9 @@ export function PurchaseDetailAction({
           lookup={(field, search, signal) =>
             lookupPurchaseEditorChoices(item.id, field, search, signal)
           }
-          lookupProducts={(search, signal) => lookupPurchaseEditorProducts(item.id, search, signal)}
+          lookupProducts={(search, page, descending, signal) =>
+            lookupPurchaseEditorProducts(item.id, search, page, descending, signal)
+          }
           save={(patch) => updatePurchaseEditor(item.id, patch)}
           onClose={() => setEditing(false)}
           onSaved={() => onChanged?.()}

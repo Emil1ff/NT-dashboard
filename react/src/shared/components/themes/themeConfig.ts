@@ -1,10 +1,18 @@
+import type { SharedTranslationKey } from '@shared/components/i18n/SharedI18nProvider';
+
 /**
  * Default theme that loads when no user preference is set
  * Change this value to set a different default theme
  */
 export const DEFAULT_THEME = 'vercel';
 
-export const THEMES = [
+type ThemeOption = {
+  name: string;
+  value: string;
+  labelKey?: Extract<SharedTranslationKey, `theme.${string}`>;
+};
+
+export const THEMES: ThemeOption[] = [
   {
     name: 'Claude',
     value: 'claude'
@@ -27,11 +35,13 @@ export const THEMES = [
   },
   {
     name: 'Notebook',
-    value: 'notebook'
+    value: 'notebook',
+    labelKey: 'theme.notebook'
   },
   {
     name: 'Light Green',
-    value: 'light-green'
+    value: 'light-green',
+    labelKey: 'theme.lightGreen'
   },
   {
     name: 'Zen',
@@ -44,5 +54,34 @@ export const THEMES = [
   {
     name: 'WhatsApp',
     value: 'whatsapp'
+  },
+  {
+    name: 'Caspian',
+    value: 'caspian',
+    labelKey: 'theme.caspian'
+  },
+  {
+    name: 'GitHub',
+    value: 'github'
+  },
+  {
+    name: 'Copper',
+    value: 'copper',
+    labelKey: 'theme.copper'
+  },
+  {
+    name: 'Graphite',
+    value: 'graphite',
+    labelKey: 'theme.graphite'
+  },
+  {
+    name: 'Notion',
+    value: 'notion'
   }
 ];
+
+export function resolveThemePreference(value: string | null | undefined): string | undefined {
+  if (value === 'blueberry') return 'github';
+  if (value === 'cherry') return 'notion';
+  return THEMES.find((theme) => theme.value === value)?.value;
+}

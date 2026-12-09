@@ -38,7 +38,12 @@ type Props = {
   load: (signal: AbortSignal) => Promise<DocumentEditorData>;
   save: (patch: DocumentEditorPatch) => Promise<unknown>;
   lookup?: (key: string, search: string, signal: AbortSignal) => Promise<DocumentChoice[]>;
-  lookupProducts?: (search: string, signal: AbortSignal) => Promise<DocumentProductChoice[]>;
+  lookupProducts?: (
+    search: string,
+    page: number,
+    descending: boolean,
+    signal: AbortSignal
+  ) => Promise<{ products: DocumentProductChoice[]; has_more: boolean }>;
   onClose: () => void;
   onSaved: () => void;
 };
@@ -388,19 +393,24 @@ function ProductPicker({
   const id = useId();
   const [search, setSearch] = useState('');
   const [requested, setRequested] = useState<string>();
+  const [page, setPage] = useState(1);
+  const [descending, setDescending] = useState(false);
   const [choice, setChoice] = useState('');
   const query = useQuery({
-    queryKey: ['document-editor-products', id, requested],
+    queryKey: ['document-editor-products', id, requested, page, descending],
     enabled: requested !== undefined,
-    queryFn: ({ signal }) => lookup(requested ?? '', signal),
+    queryFn: ({ signal }) => lookup(requested ?? '', page, descending, signal),
     retry: false
   });
   function find() {
     setChoice('');
-    if (requested === search.trim()) void query.refetch();
-    else setRequested(search.trim());
+    if (requested === search.trim() && page === 1) void query.refetch();
+    else {
+      setPage(1);
+      setRequested(search.trim());
+    }
   }
-  const product = query.data?.find((item) => item.key === choice);
+  const product = query.data?.products.find((item) => item.key === choice);
   return (
     <div className='space-y-2 rounded-lg border p-3'>
       <div className='flex flex-wrap gap-2'>
@@ -422,17 +432,63 @@ function ProductPicker({
           {t('documentEditor.search')}
         </Button>
       </div>
+      {requested !== undefined && (
+        <div className='flex flex-wrap items-center gap-2'>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            disabled={query.isFetching}
+            onClick={() => {
+              setChoice('');
+              setPage(1);
+              setDescending(!descending);
+            }}
+          >
+            {t(descending ? 'table.desc' : 'table.asc')}
+          </Button>
+          {(page > 1 || query.data?.has_more) && (
+            <>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                disabled={query.isFetching || page <= 1}
+                onClick={() => {
+                  setChoice('');
+                  setPage(page - 1);
+                }}
+              >
+                {t('table.previousPage')}
+              </Button>
+              <span className='text-sm tabular-nums'>{page}</span>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                disabled={query.isFetching || !query.data?.has_more}
+                onClick={() => {
+                  setChoice('');
+                  setPage(page + 1);
+                }}
+              >
+                {t('table.nextPage')}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
       {query.error && (
         <p role='alert' className='text-sm text-destructive'>
           {query.error.message}
         </p>
       )}
-      {query.data?.length === 0 && (
+      {query.data?.products.length === 0 && (
         <p role='status' className='text-sm text-muted-foreground'>
           {t('common.noResults')}
         </p>
       )}
-      {Boolean(query.data?.length) && (
+      {Boolean(query.data?.products.length) && (
         <div className='flex flex-wrap gap-2'>
           <select
             aria-label={t('purchase.field.product')}
@@ -441,7 +497,7 @@ function ProductPicker({
             onChange={(event) => setChoice(event.target.value)}
           >
             <option value=''>{t('customer.placeholder.select')}</option>
-            {query.data?.map((item) => (
+            {query.data?.products.map((item) => (
               <option key={item.key} value={item.key}>
                 {item.title}
                 {item.code ? ' · ' + item.code : ''}

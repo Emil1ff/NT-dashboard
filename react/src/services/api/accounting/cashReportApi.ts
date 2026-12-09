@@ -1,8 +1,15 @@
 import type { Locale } from '@core/i18n/i18n';
+import { printHtmlDocument } from '@shared/lib/printHtmlDocument';
 import { posRawRequest, posRequest } from '@services/api/pos/posClient';
 
 export type CashReportTab = 'cash_method' | 'accounting_method';
 export type CashReportExport = 'csv' | 'xlsx' | 'pdf';
+export type CashReportFilterName = 'cashier_id' | 'cashier_shift_id' | 'record_type';
+export type CashReportSelection = Partial<Record<CashReportFilterName, string>>;
+export interface CashReportFilterOption {
+  value: string;
+  label: string;
+}
 
 interface CashReportFilters {
   from_date?: string;
@@ -10,15 +17,19 @@ interface CashReportFilters {
   report_period?: 'all';
 }
 
-export interface CashReportQuery extends CashReportFilters {
+export interface CashReportQuery extends CashReportFilters, CashReportSelection {
   tab?: CashReportTab;
   locale: Locale;
+  list_sort?: string;
+  list_filters?: string;
+  list_join?: string;
 }
 
 export interface CashReportData {
   active_tab: CashReportTab;
   available_tabs: CashReportTab[];
-  filters: CashReportFilters;
+  filters: CashReportFilters & Partial<Record<CashReportFilterName, string | number | null>>;
+  filter_options?: Partial<Record<CashReportFilterName, CashReportFilterOption[]>>;
   can_filter_dates: boolean;
   can_export: boolean;
   columns: string[];
@@ -37,6 +48,13 @@ export function getCashReport(
     query: { ...query },
     signal
   });
+}
+
+export async function printCashReport(query: CashReportQuery, title: string) {
+  const response = await posRawRequest('api/v100/admin/cashbox/report/export/print', {
+    query: { ...query }
+  });
+  await printHtmlDocument(await response.text(), title);
 }
 
 export async function downloadCashReport(format: CashReportExport, query: CashReportQuery) {

@@ -1,14 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
-import {
-  fetchSuppliers,
-  selectSupplierError,
-  selectSupplierListStatus,
-  selectSuppliers
-} from '@core/store/slices/supplierSlice';
+import { hydrateSuppliers, selectSupplierListRevision } from '@core/store/slices/supplierSlice';
+import { useServerList } from '@shared/hooks/useServerList';
+import { getSuppliers } from '@services/api/supplier/supplierApi';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import type { Supplier } from '@services/api/supplier/supplierTypes';
 import { SupplierFormDialog } from '../SupplierFormDialog';
@@ -20,9 +17,7 @@ import { useAccess } from '@core/access/AccessProvider';
 import { supplierListColumns } from '@core/access/accessConfig';
 
 export function SupplierTable() {
-  const suppliers = useAppSelector(selectSuppliers);
-  const status = useAppSelector(selectSupplierListStatus);
-  const error = useAppSelector(selectSupplierError);
+  const revision = useAppSelector(selectSupplierListRevision);
   const dispatch = useAppDispatch();
   const { t } = useI18n();
   const { can, canNavigate } = useAccess();
@@ -40,20 +35,33 @@ export function SupplierTable() {
     [can, canSearch, t]
   );
 
+  const result = useServerList(
+    ['suppliers', revision],
+    columns,
+    (options) => getSuppliers(options),
+    (data) => data.total
+  );
+  useEffect(() => {
+    if (result.data) dispatch(hydrateSuppliers(result.data));
+  }, [dispatch, result.data]);
+
   return (
     <>
-      <DataListTable<Supplier>
+      <DataListTable<Supplier, { onRefresh: () => Promise<void> }>
         ariaLabel={t('supplier.listTitle')}
         fillRows
-        loading={status === 'idle' || status === 'loading'}
-        error={status === 'failed' ? (error ?? t('common.error')) : ''}
+        loading={result.loading}
+        error={result.error}
         onRetry={
-          can('suppliers.fields.reload.view') ? () => void dispatch(fetchSuppliers()) : undefined
+          can('suppliers.fields.reload.view')
+            ? () => void result.refresh().catch(() => undefined)
+            : undefined
         }
         options={{
-          data: suppliers,
+          data: result.data?.suppliers ?? [],
           columns,
-          mode: 'client',
+          mode: 'server',
+          pageCount: result.pageCount,
           shallow: true,
           debounceMs: 300,
           initialState: {
@@ -62,6 +70,7 @@ export function SupplierTable() {
           }
         }}
         actionComponent={SupplierTableActions}
+        actionProps={{ onRefresh: result.refresh }}
       />
       {canNavigate('suppliers.create') || can('supplier_create_edit.update') ? (
         <SupplierFormDialog />

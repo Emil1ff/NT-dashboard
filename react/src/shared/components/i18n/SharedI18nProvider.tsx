@@ -91,6 +91,9 @@ export type SharedTranslationKey =
   | 'theme.list'
   | 'theme.lightGreen'
   | 'theme.notebook'
+  | 'theme.caspian'
+  | 'theme.copper'
+  | 'theme.graphite'
   | 'theme.select'
   | 'theme.toggle'
   | 'upload.dragOrClick'
@@ -214,6 +217,9 @@ const fallbackMessages: Partial<Record<SharedTranslationKey, string>> = {
   'theme.list': 'Themes',
   'theme.lightGreen': 'Light Green',
   'theme.notebook': 'Notebook',
+  'theme.caspian': 'Caspian',
+  'theme.copper': 'Copper',
+  'theme.graphite': 'Graphite',
   'theme.select': 'Select a theme',
   'theme.toggle': 'Toggle theme',
   'upload.dragOrClick': 'Drag and drop files here, or click to select files',

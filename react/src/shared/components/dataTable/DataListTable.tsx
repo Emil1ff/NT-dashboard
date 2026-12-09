@@ -5,7 +5,6 @@ import type { ReactTable, RowData } from '@tanstack/react-table';
 import { useDataTable, type UseDataTableProps } from '@shared/hooks/useDataTable';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { DataTable } from './DataTable';
-import { DataTableSkeleton } from './DataTableSkeleton';
 import { DataTableToolbar } from './DataTableToolbar';
 import { Icons } from '@shared/components/Icons';
 import { Alert, AlertDescription, AlertTitle } from '@shared/components/ui/Alert';
@@ -46,20 +45,18 @@ export function DataListTable<TData extends RowData, TActionProps extends object
   actionProps
 }: DataListTableProps<TData, TActionProps>) {
   const { t } = useSharedI18n();
-  const { table } = useDataTable(options);
+  const { table } = useDataTable({
+    ...options,
+    getRowId:
+      options.getRowId ??
+      ((row, index, parent) => {
+        const id = row && typeof row === 'object' && 'id' in row ? row.id : undefined;
+        if (typeof id === 'string' || typeof id === 'number') return String(id);
+        return parent ? `${parent.id}.${index}` : String(index);
+      })
+  });
 
-  if (loading) {
-    return (
-      <DataTableSkeleton
-        aria-label={ariaLabel}
-        columnCount={Math.max(1, options.columns.length)}
-        filterCount={1}
-        rowCount={8}
-      />
-    );
-  }
-
-  if (error) {
+  if (error && !loading) {
     return (
       <div className='flex min-h-72 flex-1 items-center justify-center rounded-lg border p-6'>
         <Alert variant='destructive' className='max-w-2xl p-4'>
@@ -83,7 +80,7 @@ export function DataListTable<TData extends RowData, TActionProps extends object
     </DataTableToolbar>
   );
   return showRows ? (
-    <DataTable table={table} fillRows={fillRows} aria-label={ariaLabel}>
+    <DataTable table={table} fillRows={fillRows} loading={loading} aria-label={ariaLabel}>
       {toolbar}
     </DataTable>
   ) : (

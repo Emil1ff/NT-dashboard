@@ -1,6 +1,6 @@
 import { apiDelete, apiPost, apiUpdate } from '@services/api/core/apiClient';
 import { PosApiError } from '@services/api/pos/posClient';
-import { posCollection } from '@services/api/pos/posCollection';
+import { posCollection, posPage, type PosPageOptions } from '@services/api/pos/posCollection';
 import {
   id,
   record,
@@ -44,13 +44,9 @@ async function optionalOptions(
   }
 }
 
-export async function getManagementStores(
-  accessOptions: {
-    includeUsers?: boolean;
-    includeWarehouses?: boolean;
-  } = {}
-): Promise<ManagementStoreData> {
-  const stores = await posCollection(endpoint);
+type StoreOptionsRequest = { includeUsers?: boolean; includeWarehouses?: boolean };
+
+export async function getManagementStoreOptions(accessOptions: StoreOptionsRequest = {}) {
   const [usersResult, warehousesResult] = await Promise.all([
     accessOptions.includeUsers === false
       ? Promise.resolve<{ items: PosRecord[]; warning?: string }>({ items: [] })
@@ -66,6 +62,23 @@ export async function getManagementStores(
     .map(managementOption)
     .filter((option): option is ManagementOption => option !== null);
   const options = { managers: userOptions, cashiers: userOptions, warehouses: warehouseOptions };
+  return {
+    options,
+    warnings: [usersResult.warning, warehousesResult.warning].filter((warning): warning is string =>
+      Boolean(warning)
+    )
+  };
+}
+
+export async function getManagementStores(
+  accessOptions: StoreOptionsRequest = {},
+  request: PosPageOptions = { perPage: 100 },
+  form?: Awaited<ReturnType<typeof getManagementStoreOptions>>
+): Promise<ManagementStoreData> {
+  const [{ items: stores, total }, { options, warnings }] = await Promise.all([
+    posPage(endpoint, request),
+    form ?? getManagementStoreOptions(accessOptions)
+  ]);
   const records = stores
     .map((item): ManagementRecord | null => {
       const storeId = id(item.id);
@@ -118,10 +131,9 @@ export async function getManagementStores(
     .filter((store): store is ManagementRecord => store !== null);
   return {
     records,
+    total,
     options,
-    warnings: [usersResult.warning, warehousesResult.warning].filter((warning): warning is string =>
-      Boolean(warning)
-    )
+    warnings
   };
 }
 

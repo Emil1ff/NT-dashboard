@@ -1,8 +1,15 @@
 import type { SalesReturnPageKind, SalesReturnResponse } from './salesReturnTypes';
 import { posRequest } from '@services/api/pos/posClient';
-import { posPage } from '@services/api/pos/posCollection';
+import { posPage, type PosPageOptions } from '@services/api/pos/posCollection';
 import { apiGet, apiPost } from '@services/api/core/apiClient';
-import { id, number, record, relationName, text, type PosRecord } from '@services/api/pos/posPayload';
+import {
+  id,
+  number,
+  record,
+  relationName,
+  text,
+  type PosRecord
+} from '@services/api/pos/posPayload';
 
 export interface ReturnableSale {
   id: number;
@@ -30,13 +37,22 @@ export interface SalesReturnForm {
   }[];
 }
 
-export async function getReturnableSales(page: number, perPage: number, search: string, signal?: AbortSignal) {
+export async function getReturnableSales(options: PosPageOptions, search: string) {
   const result = await posPage('api/v100/admin/sale-return-creatable-list', {
-    page, perPage, query: { search: search || undefined }, signal
+    ...options,
+    query: { ...options.query, search: search || undefined }
   });
-  return { ...result, items: result.items.map((item): ReturnableSale => ({
-    id: id(item.id), invoiceNumber: text(item.invoice_number), customer: text(item.customer_name), date: text(item.date)
-  })).filter((item) => item.id > 0) };
+  return {
+    ...result,
+    items: result.items
+      .map((item): ReturnableSale => ({
+        id: id(item.id),
+        invoiceNumber: text(item.invoice_number),
+        customer: text(item.customer_name),
+        date: text(item.date)
+      }))
+      .filter((item) => item.id > 0)
+  };
 }
 
 export function getSalesReturnForm(invoiceId: number, signal?: AbortSignal) {
@@ -44,10 +60,20 @@ export function getSalesReturnForm(invoiceId: number, signal?: AbortSignal) {
 }
 
 export function createSalesReturn(payload: {
-  invoice_id: number; total: number; return_date: string; invoice_details_id: number[];
-  product_id: (number | null)[]; product_stock_id: (number | null)[]; product_info_id: (number | null)[];
-  return_qty: string[]; request_key: string; return_note?: string; return_security_code?: string;
-  refund_destination_type?: string; refund_destination_card_id?: number; warehouse_id?: number;
+  invoice_id: number;
+  total: number;
+  return_date: string;
+  invoice_details_id: number[];
+  product_id: (number | null)[];
+  product_stock_id: (number | null)[];
+  product_info_id: (number | null)[];
+  return_qty: string[];
+  request_key: string;
+  return_note?: string;
+  return_security_code?: string;
+  refund_destination_type?: string;
+  refund_destination_card_id?: number;
+  warehouse_id?: number;
 }) {
   return apiPost<{ id: number }>('api/v100/admin/sales-returns', payload);
 }
@@ -56,25 +82,51 @@ export function respondToSalesReturn(id: number, action: 'accept' | 'reject') {
   return apiPost(`api/v100/admin/sale-return-request/${action}/${id}`);
 }
 
-export async function getSalesReturns(kind: SalesReturnPageKind, page: number, perPage: number, search: string, signal?: AbortSignal): Promise<SalesReturnResponse> {
+export async function getSalesReturns(
+  kind: SalesReturnPageKind,
+  page: number,
+  perPage: number,
+  search: string,
+  signal?: AbortSignal,
+  tableQuery?: import('@shared/lib/listPageRequest').ListPageRequest['query']
+): Promise<SalesReturnResponse> {
   const path = kind === 'requests' ? 'sale-return-requests' : 'sale-return-list';
-  const result = await posPage(`api/v100/admin/${path}`, { page, perPage, query: { search: search || undefined }, signal });
+  const result = await posPage(`api/v100/admin/${path}`, {
+    page,
+    perPage,
+    query: { ...tableQuery, search: search || undefined },
+    signal
+  });
   return {
     success: true,
     lastPage: result.lastPage,
     items: result.items.map((item) => ({
       id: id(item.id),
-      invoiceNumber: text(item.invoice_number ?? item.invoice_no ?? record(item.invoice).invoice_number),
-      customerName: text(item.customer_name ?? record(item.invoice).customer_name, relationName(item.customer)),
+      invoiceNumber: text(
+        item.invoice_number ?? item.invoice_no ?? record(item.invoice).invoice_number
+      ),
+      customerName: text(
+        item.customer_name ?? record(item.invoice).customer_name,
+        relationName(item.customer)
+      ),
       date: text(item.return_date ?? item.date ?? item.created_at),
-      totalProducts: item.total_products == null && item.total_product == null
-        ? undefined : number(item.total_products ?? item.total_product),
+      totalProducts:
+        item.total_products == null && item.total_product == null
+          ? undefined
+          : number(item.total_products ?? item.total_product),
       returnWarehouse: relationName(item.warehouse),
       canAccept: item.can_accept === true,
       canReject: item.can_reject === true,
-      status: item.status === 'approved' || item.status === 'accepted'
-        ? 'approved' : item.status === 'rejected' || item.status === 'pending' ? item.status : undefined,
-      deliveryStatus: item.delivery_status === 'received' || item.delivery_status === 'pending' ? item.delivery_status : undefined
+      status:
+        item.status === 'approved' || item.status === 'accepted'
+          ? 'approved'
+          : item.status === 'rejected' || item.status === 'pending'
+            ? item.status
+            : undefined,
+      deliveryStatus:
+        item.delivery_status === 'received' || item.delivery_status === 'pending'
+          ? item.delivery_status
+          : undefined
     }))
   };
 }

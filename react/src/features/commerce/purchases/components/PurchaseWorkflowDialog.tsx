@@ -264,6 +264,9 @@ function WorkflowForm({
   const values = useStore(form.store, (state) => state.values);
   const editable = (field: string) => options?.editable?.includes(field);
   const hasMethods = Boolean(options?.methods.length);
+  const submitLabel = action === 'receive' && options && !options.legacy && !options.can_complete
+    ? 'purchase.flow.submitForApproval'
+    : purchaseActionLabels[action];
 
   return (
     <form
@@ -484,7 +487,7 @@ function WorkflowForm({
           {t('common.cancel')}
         </Button>
         <Button type='submit' disabled={saving || options?.rows.length === 0}>
-          {t(saving ? 'common.loading' : purchaseActionLabels[action])}
+          {t(saving ? 'common.loading' : submitLabel)}
         </Button>
       </DialogFooter>
     </form>

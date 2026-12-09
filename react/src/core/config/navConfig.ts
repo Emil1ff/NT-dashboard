@@ -10,7 +10,14 @@ export const navGroups = [
         icon: 'dashboard',
         shortcut: ['d', 'd'],
         items: []
-      }
+      },
+      {
+        title: 'Modul mağazası',
+        url: '/dashboard/module-store',
+        icon: 'store',
+        items: []
+      },
+      { title: 'Modul idarəetməsi', url: '/dashboard/module-management', icon: 'store', items: [] }
     ]
   },
   {
@@ -142,14 +149,9 @@ export const navGroups = [
           { title: 'Partiyalar', url: '/dashboard/production/batches' },
           { title: 'Stok qəbulları', url: '/dashboard/production/stock-receipts' },
           { title: 'Cihazlar', url: '/dashboard/production/devices' },
+          { title: 'Texniki qulluq', url: '/dashboard/production/maintenance' },
           { title: 'Trace / packages', url: '/dashboard/production/trace-packages' }
         ]
-      },
-      {
-        title: 'Satış qiyməti təsdiqi',
-        url: '/dashboard/accounting/price-approvals',
-        icon: 'check',
-        items: []
       },
       {
         title: 'Mühasibatlıq',
@@ -158,6 +160,11 @@ export const navGroups = [
         items: [
           { title: 'Yeni satış', url: '/dashboard/accounting/sales/create' },
           { title: 'Satış', url: '/dashboard/accounting/sales' },
+          {
+            title: 'Satış qiyməti təsdiqi',
+            url: '/dashboard/accounting/price-approvals',
+            icon: 'check'
+          },
           { title: 'Sifarişli satış', url: '/dashboard/accounting/order-sales' },
           { title: 'Bütün satışlar', url: '/dashboard/accounting/all-sales' },
           { title: 'Alacaqlar', url: '/dashboard/accounting/receivables' },

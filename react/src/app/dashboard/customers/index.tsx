@@ -1,6 +1,4 @@
 import { CustomerPage } from '@features/commerce/customer/components/CustomerPage';
-import { CustomerProvider } from '@features/commerce/customer/providers/CustomerProvider';
-import { getCustomers } from '@services/api/customer/customerApi';
 import { getServerI18n } from '@core/i18n/serverI18n';
 
 export async function generateMetadata() {
@@ -9,11 +7,5 @@ export async function generateMetadata() {
 }
 
 export default async function CustomersPage() {
-  const data = await getCustomers();
-
-  return (
-    <CustomerProvider data={data}>
-      <CustomerPage />
-    </CustomerProvider>
-  );
+  return <CustomerPage />;
 }

@@ -1,16 +1,17 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
+import { parseAsArrayOf, parseAsBoolean, parseAsInteger, useQueryStates } from 'nuqs';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
-import {
-  fetchProducts,
-  selectProductError,
-  selectProductListStatus,
-  selectProducts
-} from '@core/store/slices/productSlice';
+import { hydrateProducts, selectProductListRevision } from '@core/store/slices/productSlice';
+import { useServerList } from '@shared/hooks/useServerList';
+import { getProducts, loadProductAttributePage } from '@services/api/product/productApi';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
-import { Input } from '@shared/components/ui/Input';
+import { LookupCombobox } from '@shared/components/forms/LookupCombobox';
+import { Button } from '@shared/components/ui/Button';
+import { Badge } from '@shared/components/ui/Badge';
+import { Icons } from '@shared/components/Icons';
 import { Switch } from '@shared/components/ui/Switch';
 import type { Product } from '@services/api/product/productTypes';
 import { ProductFormDialog } from '../ProductFormDialog';
@@ -22,17 +23,27 @@ import { useAccess } from '@core/access/AccessProvider';
 import { productListColumns } from '@core/access/accessConfig';
 
 export function ProductTable() {
-  const products = useAppSelector(selectProducts);
-  const status = useAppSelector(selectProductListStatus);
-  const error = useAppSelector(selectProductError);
+  const revision = useAppSelector(selectProductListRevision);
   const dispatch = useAppDispatch();
   const { t } = useI18n();
-  const { can, canNavigate } = useAccess();
+  const { access, can, canNavigate } = useAccess();
   const canSeeRows = can('products.fields.list_table.view');
   const canSearch = canSeeRows && can('products.fields.list_search.view');
-  const canFilterAttributes = can('products.fields.list_attribute_filter.view');
-  const canGroupAttributes = can('products.fields.list_attribute_group_filter.view');
-  const [groupAttributes, setGroupAttributes] = useState(false);
+  const canFilterAttributes = canSeeRows && can('products.fields.list_attribute_filter.view');
+  const canGroupAttributes =
+    canFilterAttributes && can('products.fields.list_attribute_group_filter.view');
+  const [filters, setFilters] = useQueryStates({
+    attribute_id: parseAsArrayOf(parseAsInteger).withDefault([]),
+    attribute_group_mode: parseAsBoolean.withDefault(false),
+    page: parseAsInteger.withDefault(1)
+  });
+  const attributeIds = canFilterAttributes
+    ? [...new Set(filters.attribute_id)].filter((id) => id > 0)
+    : [];
+  const grouped = canGroupAttributes && filters.attribute_group_mode;
+  function setAttributes(ids: number[]) {
+    void setFilters({ attribute_id: ids, page: 1 });
+  }
   const columns = useMemo(
     () =>
       getProductColumns(t, canSearch).filter((column) => {
@@ -45,44 +56,98 @@ export function ProductTable() {
       }),
     [can, canSearch, canSeeRows, t]
   );
+  const result = useServerList(
+    ['products', revision, attributeIds, grouped],
+    columns,
+    (options) =>
+      getProducts(
+        {},
+        {
+          ...options,
+          query: {
+            ...options.query,
+            attribute_id: attributeIds.length ? attributeIds.join(',') : undefined,
+            attribute_group_mode: grouped || undefined
+          }
+        }
+      ),
+    (data) => data.total_products,
+    { enabled: canSeeRows }
+  );
+  useEffect(() => {
+    if (result.data) dispatch(hydrateProducts({ filters: {}, data: result.data }));
+  }, [dispatch, result.data]);
+
   return (
     <>
-      {(canFilterAttributes || canGroupAttributes) && (
+      {canFilterAttributes && (
         <div className='mb-4 grid gap-3 rounded-xl border bg-muted/20 p-4 lg:max-w-3xl'>
           <div className='flex items-center justify-between gap-4'>
             <span className='text-sm font-semibold'>{t('product.management.attribute.title')}</span>
             {canGroupAttributes && (
               <label className='flex items-center gap-2 text-xs'>
                 <span>{t('product.management.attribute.group')}</span>
-                <Switch checked={groupAttributes} onCheckedChange={setGroupAttributes} />
+                <Switch
+                  checked={grouped}
+                  onCheckedChange={(value) =>
+                    void setFilters({ attribute_group_mode: value, page: 1 })
+                  }
+                />
               </label>
             )}
           </div>
-          {canFilterAttributes && (
-            <Input
-              placeholder={t('product.management.attribute.all')}
-              aria-label={t('product.management.attribute.title')}
-            />
+          <LookupCombobox
+            id='product-attribute-filter'
+            value=''
+            placeholder={t('product.management.attribute.title')}
+            lookupKey={['product-filter-attributes', access.branch_id]}
+            loadPage={loadProductAttributePage}
+            onValueChange={(value) => {
+              const id = Number(value);
+              if (id > 0 && !attributeIds.includes(id)) setAttributes([...attributeIds, id]);
+            }}
+          />
+          {attributeIds.length > 0 ? (
+            <div className='flex flex-wrap gap-2'>
+              {attributeIds.map((id) => (
+                <Badge key={id} variant='secondary'>
+                  {t('product.management.attribute.title')} #{id}
+                  <Button
+                    size='icon-xs'
+                    variant='ghost'
+                    aria-label={t('catalog.attributes.removeElement', { index: id })}
+                    onClick={() => setAttributes(attributeIds.filter((entry) => entry !== id))}
+                  >
+                    <Icons.close />
+                  </Button>
+                </Badge>
+              ))}
+            </div>
+          ) : null}
+          {canGroupAttributes && (
+            <p className='text-muted-foreground text-xs'>
+              {t('product.management.attribute.help')}
+            </p>
           )}
-          <p className='text-muted-foreground text-xs'>{t('product.management.attribute.help')}</p>
         </div>
       )}
       <div className='flex min-h-0 flex-1 flex-col'>
-        <DataListTable<Product>
+        <DataListTable<Product, { onRefresh: () => Promise<void> }>
           ariaLabel={t('product.table.listTitle')}
           fillRows
           showRows={canSeeRows}
-          loading={status === 'idle' || status === 'loading'}
-          error={status === 'failed' ? (error ?? t('common.error')) : ''}
+          loading={result.loading}
+          error={result.error}
           onRetry={
             can('products.fields.list_button_reload.view')
-              ? () => void dispatch(fetchProducts({}))
+              ? () => void result.refresh().catch(() => undefined)
               : undefined
           }
           options={{
-            data: products,
+            data: result.data?.products ?? [],
             columns,
-            mode: 'client',
+            mode: 'server',
+            pageCount: result.pageCount,
             shallow: true,
             debounceMs: 300,
             enableRowSelection: can('products.fields.list_bulk_select.view'),
@@ -92,6 +157,7 @@ export function ProductTable() {
             }
           }}
           actionComponent={ProductTableActions}
+          actionProps={{ onRefresh: result.refresh }}
         />
       </div>
       {canNavigate('products.create') || can('product_create_edit.update') ? (

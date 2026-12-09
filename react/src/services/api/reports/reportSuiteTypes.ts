@@ -21,6 +21,8 @@ export interface ReportSuiteItem {
 }
 
 export interface ReportSuiteResponse {
+  total: number;
+  summary: Record<string, number>;
   items: ReportSuiteItem[];
 }
 
@@ -45,16 +47,29 @@ export interface ProfitLossReport {
   hasPrevious: boolean;
 }
 
+export type CombinedReportFilter = 'from_date' | 'to_date' | 'warehouse' | 'remote_id';
+export type CombinedReportQuery = Partial<Record<CombinedReportFilter, string>> & {
+  q?: 'all-time';
+};
+
 export interface PosProductionReport {
-  grossSales: number;
-  saleReturns: number;
-  paid: number;
-  due: number;
-  payments: number;
-  orderedPurchases: number;
-  receivedPurchases: number;
-  purchaseCost: number;
-  expenses: number;
-  stockQuantity: number;
-  stockValue: number;
+  filters: CombinedReportFilter[];
+  all_time: boolean;
+  range: string | null;
+  warehouses: Array<{ id: number; name: string }>;
+  pos: Array<{
+    key: string;
+    label: string;
+    metrics: Array<{ label: string; value: number | string | null }>;
+  }>;
+  production: Array<{
+    type: string;
+    label: string;
+    title?: string | null;
+    period_label?: string | null;
+    status?: string | null;
+    snapshot_at?: string | null;
+    totals?: Array<{ label: string; value: string }>;
+    rows_count?: number | null;
+  }>;
 }

@@ -1,3 +1,4 @@
+import type { ListPageRequest } from '@shared/lib/listPageRequest';
 import { apiGet, apiPut } from '@services/api/core/apiClient';
 import { id, number, record, rows, text, type PosRecord } from '@services/api/pos/posPayload';
 import type {
@@ -112,6 +113,7 @@ function permissionItem(item: PosRecord, option: boolean): PermissionItem {
     actionId: option ? id(item.action_id) : undefined,
     label: text(item.label),
     decision: decision(item.decision ?? item.choice),
+    decisionRecorded: item.decision_recorded === undefined ? undefined : boolean(item.decision_recorded),
     allowed: boolean(item.allowed),
     selectable:
       item.selectable === undefined ? boolean(item.maximum_open ?? true) : boolean(item.selectable),
@@ -133,6 +135,7 @@ function permissionItem(item: PosRecord, option: boolean): PermissionItem {
             ? 'destination'
             : 'prerequisite',
       automatic: boolean(dependency.automatic),
+      scope: dependency.scope === 'branch' || dependency.scope === 'admin' ? dependency.scope : undefined,
       satisfied: boolean(dependency.satisfied),
       alternative: dependency.alternative
         ? {
@@ -236,6 +239,7 @@ export async function getAdminPermissionDetail(
     storeId: id(payload.store_id),
     module: { id: id(module.id), key: text(module.key), name: moduleName(module) },
     active: boolean(payload.is_active),
+    systemActive: payload.system_active === undefined || boolean(payload.system_active),
     expiresAt: payload.expires_at ? text(payload.expires_at).slice(0, 10) : null,
     mode: text(payload.mode),
     revision: number(payload.revision),
@@ -249,7 +253,7 @@ export async function updateAdminPermissionDetail(
   body: {
     active: boolean;
     revision: number;
-    changes: PermissionChanges;
+    changes: Partial<PermissionChanges>;
     reason?: string;
     expiresAt?: string | null;
   }
@@ -387,11 +391,13 @@ export async function updateEmployeePermissionDetail(
 
 export async function getPermissionAudit(
   branchId: number,
-  options: { page?: number; search?: string } = {}
+  options: ListPageRequest = {}
 ): Promise<PermissionAuditPage> {
   const payload = record(
     await apiGet<unknown>(`${root}/branches/${branchId}/permission-audit`, {
-      query: { page: options.page, search: options.search }
+      preserveEnvelope: true,
+      query: { ...options.query, page: options.page, per_page: options.perPage },
+      signal: options.signal
     })
   );
   const meta = record(payload.meta);

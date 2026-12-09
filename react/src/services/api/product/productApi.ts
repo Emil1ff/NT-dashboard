@@ -9,7 +9,7 @@ import type {
   UpdateProductPayload
 } from './productTypes';
 import { posRequest } from '@services/api/pos/posClient';
-import { posCollection } from '@services/api/pos/posCollection';
+import { posCollection, posPage, type PosPageOptions } from '@services/api/pos/posCollection';
 import {
   number,
   record,
@@ -242,26 +242,47 @@ async function productBody(values: ProductMutationPayload): Promise<Record<strin
 }
 
 /** Product transport layer. Redux state and request lifecycles belong to productSlice. */
-export async function getProducts(filters: ProductFilters): Promise<ProductsResponse> {
-  const all = (await posCollection('api/v100/admin/product-list')).map(posProduct);
-  const search = filters.search?.toLocaleLowerCase();
-  const filtered = all.filter(
-    (item) =>
-      (!search ||
-        `${item.name} ${item.sku} ${item.barcode}`.toLocaleLowerCase().includes(search)) &&
-      (!filters.categories || item.category === filters.categories)
-  );
-  const hasLimit = typeof filters.limit === 'number' && filters.limit > 0;
-  const limit = hasLimit ? filters.limit! : filtered.length;
-  const offset = hasLimit ? Math.max(0, (filters.page ?? 1) - 1) * limit : 0;
+export const loadProductAttributePage: import('@shared/lib/lookupPage').LookupPageLoader = async ({
+  search,
+  page,
+  signal
+}) => {
+  const result = await posPage('api/v100/admin/product-list/attribute-options', {
+    page,
+    signal,
+    query: { q: search || undefined }
+  });
+  return {
+    options: result.items.map((item) => ({
+      value: String(requiredId(item.id, 'Product filter attribute')),
+      label: text(item.name)
+    })),
+    lastPage: result.lastPage
+  };
+};
+
+export async function getProducts(
+  filters: ProductFilters,
+  options: PosPageOptions = {}
+): Promise<ProductsResponse> {
+  const page = await posPage('api/v100/admin/product-list', {
+    page: filters.page,
+    perPage: filters.limit,
+    ...options,
+    query: {
+      search: filters.search,
+      category: filters.categories,
+      ...options.query
+    }
+  });
   return {
     success: true,
     time: new Date().toISOString(),
     message: 'Products loaded',
-    total_products: filtered.length,
-    offset,
-    limit,
-    products: hasLimit ? filtered.slice(offset, offset + limit) : filtered
+    total_products: page.total,
+    offset: (page.page - 1) * page.perPage,
+    limit: page.perPage,
+    products: page.items.map(posProduct)
   };
 }
 

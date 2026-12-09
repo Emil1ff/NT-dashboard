@@ -26,11 +26,6 @@ interface UserState {
   error: string | null;
 }
 
-interface HydrateUsersPayload {
-  filters: UserFilters;
-  data: UsersResponse;
-}
-
 const initialState: UserState = {
   items: [],
   total: 0,
@@ -113,16 +108,6 @@ const userSlice = createSlice({
   name: 'user',
   initialState,
   reducers: {
-    hydrateUsers(state, action: PayloadAction<HydrateUsersPayload>) {
-      const { filters, data } = action.payload;
-      state.items = data.users;
-      state.total = data.total_users;
-      state.offset = data.offset;
-      state.limit = data.limit;
-      state.listKey = getUserListKey(filters);
-      state.listStatus = 'succeeded';
-      state.error = null;
-    },
     openCreateUser(state) {
       state.formMode = 'create';
       state.selectedUser = null;
@@ -180,6 +165,8 @@ const userSlice = createSlice({
       .addCase(createUser.fulfilled, (state, action) => {
         state.items.unshift(action.payload);
         state.total += 1;
+        state.listKey = null;
+        state.listRequestId = null;
         state.saveStatus = 'succeeded';
       })
       .addCase(createUser.rejected, (state, action) => {
@@ -196,6 +183,8 @@ const userSlice = createSlice({
         state.selectedUser = state.selectedUser
           ? { ...state.selectedUser, ...action.payload }
           : action.payload;
+        state.listKey = null;
+        state.listRequestId = null;
         state.saveStatus = 'succeeded';
       })
       .addCase(updateUser.rejected, (state, action) => {
@@ -209,6 +198,8 @@ const userSlice = createSlice({
       .addCase(deleteUser.fulfilled, (state, action) => {
         state.items = state.items.filter((user) => user.id !== action.payload);
         state.total = Math.max(0, state.total - 1);
+        state.listKey = null;
+        state.listRequestId = null;
         state.deleteUserId = null;
         state.deleteStatus = 'succeeded';
       })
@@ -237,7 +228,6 @@ export const {
   clearUserError,
   closeUserDelete,
   closeUserForm,
-  hydrateUsers,
   openCreateUser,
   openEditUser,
   openUserDelete

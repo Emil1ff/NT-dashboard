@@ -31,15 +31,19 @@ export function CheckoutSearchInput({
   onSearch,
   searchLabel,
   placeholder,
+  id,
+  required,
   inputRef,
   disabled,
   searching = false
 }: {
   value: string;
   onChange: (value: string) => void;
-  onSearch: (value: string) => void;
+  onSearch?: (value: string) => void;
   searchLabel: string;
   placeholder: string;
+  id?: string;
+  required?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
   disabled?: boolean;
   searching?: boolean;
@@ -60,12 +64,12 @@ export function CheckoutSearchInput({
 
   function search() {
     if (disabled || searching) return;
-    if (!value.trim()) {
+    if (onSearch && !value.trim()) {
       setOpen(true);
       return;
     }
     setOpen(false);
-    onSearch(value);
+    onSearch?.(value);
   }
 
   // page-convention: interaction-form for catalog search.
@@ -92,11 +96,14 @@ export function CheckoutSearchInput({
         }}
       >
         <div className='relative min-w-0 flex-1'>
-          <Icons.search
-            aria-hidden='true'
-            className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground'
-          />
+          {onSearch && (
+            <Icons.search
+              aria-hidden='true'
+              className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground'
+            />
+          )}
           <Input
+            id={id}
             ref={inputRef}
             value={value}
             onChange={(event) => onChange(event.target.value)}
@@ -108,7 +115,8 @@ export function CheckoutSearchInput({
               }
             }}
             inputMode='none'
-            className='h-11 pl-9'
+            className={onSearch ? 'h-11 pl-9' : 'h-11'}
+            aria-required={required}
             placeholder={placeholder}
             aria-label={placeholder}
             aria-controls={open ? keyboardId : undefined}
@@ -116,17 +124,19 @@ export function CheckoutSearchInput({
             disabled={disabled}
           />
         </div>
-        <Button
-          type='submit'
-          variant='outline'
-          className='h-11 px-3'
-          aria-label={searchLabel}
-          aria-controls={open ? keyboardId : undefined}
-          aria-expanded={open && !disabled}
-          disabled={disabled || searching}
-        >
-          <Icons.search />
-        </Button>
+        {onSearch && (
+          <Button
+            type='submit'
+            variant='outline'
+            className='h-11 px-3'
+            aria-label={searchLabel}
+            aria-controls={open ? keyboardId : undefined}
+            aria-expanded={open && !disabled}
+            disabled={disabled || searching}
+          >
+            <Icons.search />
+          </Button>
+        )}
       </form>
       <PopoverContent
         id={keyboardId}
@@ -224,7 +234,7 @@ export function CheckoutSearchInput({
             type='button'
             className='h-10 w-10 px-0 sm:w-auto sm:px-3'
             aria-label={searchLabel}
-            disabled={searching || !value.trim()}
+            disabled={searching || (Boolean(onSearch) && !value.trim())}
             onClick={search}
           >
             <span aria-hidden='true' className='text-lg sm:text-sm'>

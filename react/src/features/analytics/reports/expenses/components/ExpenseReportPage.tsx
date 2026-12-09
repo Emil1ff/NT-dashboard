@@ -15,6 +15,9 @@ import {
   type DataTableExportColumn
 } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { parseAsInteger, useQueryState } from 'nuqs';
+import { useServerList } from '@shared/hooks/useServerList';
+import { getExpenseReport } from '@services/api/reports/expenseReportApi';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Button } from '@shared/components/ui/Button';
 import {
@@ -27,7 +30,6 @@ import {
 import { Field, FieldLabel } from '@shared/components/ui/Field';
 import { Input } from '@shared/components/ui/Input';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import type { ExpenseReportResponse } from '@services/api/reports/expenseReportTypes';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
@@ -63,24 +65,38 @@ const noteKeys: Record<string, TranslationKey> = {
   service: 'expenseReport.note.service'
 };
 
-export function ExpenseReportPage({ data }: { data: ExpenseReportResponse }) {
+export function ExpenseReportPage() {
   const { locale, t } = useI18n();
   const [draftFrom, setDraftFrom] = useState('');
   const [draftTo, setDraftTo] = useState('');
   const [period, setPeriod] = useState({ from: '', to: '' });
 
-  const filteredItems = useMemo(
-    () =>
-      data.items.filter(
-        (item) =>
-          (!period.from || item.date >= period.from) && (!period.to || item.date <= period.to)
-      ),
-    [data.items, period]
+  const [, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
+  const columns = getColumns(t).map((column) =>
+    'accessorKey' in column &&
+    ['description', 'date', 'note', 'total'].includes(String(column.accessorKey))
+      ? column
+      : { ...column, enableSorting: false }
+  );
+  const list = useServerList(
+    ['expenseReport', period],
+    columns,
+    (options) =>
+      getExpenseReport({
+        ...options,
+        query: {
+          ...options.query,
+          from_date: period.from || (period.to ? '1900-01-01' : undefined),
+          to_date: period.to || (period.from ? '9999-12-31' : undefined)
+        }
+      }),
+    (data) => data.total,
+    { pageSize: 10 }
   );
 
   const rows = useMemo<ExpenseReportRow[]>(
     () =>
-      filteredItems.map((item) => ({
+      (list.data?.items ?? []).map((item) => ({
         id: item.id,
         date: new Intl.DateTimeFormat(localeTags[locale], {
           day: '2-digit',
@@ -94,10 +110,10 @@ export function ExpenseReportPage({ data }: { data: ExpenseReportResponse }) {
         total: item.total,
         note: noteKeys[item.note] ? t(noteKeys[item.note]) : item.note
       })),
-    [filteredItems, locale, t]
+    [list.data, locale, t]
   );
 
-  const total = filteredItems.reduce((sum, item) => sum + item.total, 0);
+  const total = list.data?.summary ?? 0;
   const periodLabel = getPeriodLabel(period.from, period.to, locale, t);
 
   function applyPeriod() {
@@ -105,12 +121,14 @@ export function ExpenseReportPage({ data }: { data: ExpenseReportResponse }) {
       toast.error(t('expenseReport.validation.period'));
       return;
     }
+    void setPage(1);
     setPeriod({ from: draftFrom, to: draftTo });
   }
 
   function showAllPeriods() {
     setDraftFrom('');
     setDraftTo('');
+    void setPage(1);
     setPeriod({ from: '', to: '' });
   }
 
@@ -173,10 +191,14 @@ export function ExpenseReportPage({ data }: { data: ExpenseReportResponse }) {
           <DataListTable<ExpenseReportRow, object>
             ariaLabel={t('expenseReport.title')}
             fillRows
+            loading={list.loading}
+            error={list.error}
+            onRetry={() => void list.refresh().catch(() => undefined)}
             options={{
               data: rows,
-              columns: getColumns(t),
-              mode: 'client',
+              columns,
+              mode: 'server',
+              pageCount: list.pageCount,
               shallow: true,
               debounceMs: 300,
               initialState: { pagination: { pageIndex: 0, pageSize: 10 } }

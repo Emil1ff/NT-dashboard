@@ -1,3 +1,5 @@
+import type { LookupPageLoader } from '@shared/lib/lookupPage';
+import type { ApiQuery } from '@services/api/core/apiClient';
 import type {
   UpdateUserPayload,
   UserBranchAssignmentContext,
@@ -7,7 +9,7 @@ import type {
   UsersResponse
 } from './userTypes';
 import { getPosBranch, posRequest } from '@services/api/pos/posClient';
-import { posCollection, posPage } from '@services/api/pos/posCollection';
+import { nameLookupQuery, posCollection, posPage } from '@services/api/pos/posCollection';
 import {
   id,
   number,
@@ -34,6 +36,7 @@ function posUser(item: PosRecord, fallback?: User): User {
   const ownStores = Array.isArray(item.stores) ? item.stores : undefined;
   const ownWarehouses = Array.isArray(item.warehouses) ? item.warehouses : undefined;
   const ownRole = record(ownRoles?.[0]);
+  const abilities = record(item.abilities);
   const hasTiers = has(item, 'tiers') || has(item, 'bonus_tiers');
   const tiers = hasTiers
     ? rows(item.tiers ?? item.bonus_tiers).map((tier) => ({
@@ -44,6 +47,13 @@ function posUser(item: PosRecord, fallback?: User): User {
 
   return {
     id: id(item.id) || fallback?.id || 0,
+    abilities: has(item, 'abilities')
+      ? {
+          ...(abilities.view === true ? { view: true } : {}),
+          ...(abilities.update === true ? { update: true } : {}),
+          ...(abilities.delete === true ? { delete: true } : {})
+        }
+      : fallback?.abilities,
     roleId: ownRoles ? id(ownRole.id) : fallback?.roleId,
     branchIds: Array.isArray(item.branch_ids)
       ? item.branch_ids.map((branchId) => id(branchId)).filter((branchId) => branchId > 0)
@@ -121,12 +131,15 @@ async function userBody(
   values: UserMutationPayload,
   existing?: import('./userTypes').User
 ): Promise<Record<string, unknown>> {
-  const roles = await posCollection('api/v100/admin/roles');
-  const chosen = roles.find(
-    (item) =>
-      id(item.id) === Number(values.role) ||
-      text(item.name).toLocaleLowerCase() === values.role.toLocaleLowerCase()
-  );
+  const roleNameUnchanged = existing && existing.roleId && existing.role === values.role;
+  const roleNameFilter = /^\d+$/.test(values.role) ? undefined : nameLookupQuery(values.role, 'eq');
+  const chosen = roleNameUnchanged
+    ? { id: existing.roleId, name: existing.role }
+    : roleNameFilter
+      ? (await posPage('api/v100/admin/roles', { perPage: 10, query: roleNameFilter })).items.find(
+          (item) => text(item.name).toLocaleLowerCase() === values.role.toLocaleLowerCase()
+        )
+      : await posRequest<PosRecord>(`api/v100/admin/roles/${Number(values.role)}`);
   if (!chosen) throw new Error(`POS role was not found: ${values.role}`);
   const body: Record<string, unknown> = {
     name: `${values.first_name} ${values.last_name}`.trim(),
@@ -195,16 +208,24 @@ function sameRole(
 }
 
 /** User transport layer. Redux state and request lifecycles belong to userSlice. */
-export async function getUsers(filters: UserFilters): Promise<UsersResponse> {
+export async function getUsers(
+  filters: UserFilters,
+  signal?: AbortSignal,
+  tableQuery?: ApiQuery
+): Promise<UsersResponse> {
   const limit = filters.limit ?? 10;
   const response = await posPage('api/v100/admin/users', {
     page: filters.page ?? 1,
     perPage: limit,
+    signal,
     query: {
+      ...tableQuery,
       search: filters.search,
       roles: filters.roles?.join(','),
       status: filters.status,
-      sort: filters.sort
+      sort: filters.sort,
+      list_sort:
+        tableQuery?.list_sort ?? (filters.sorting ? JSON.stringify(filters.sorting) : undefined)
     }
   });
   return {
@@ -222,6 +243,21 @@ export async function getUser(id: number, fallback?: User): Promise<UserResponse
   const item = await posRequest<PosRecord>(`api/v100/admin/users/${id}`);
   return { success: true, message: 'User loaded', user: posUser(item, fallback) };
 }
+
+export const loadUserRolePage: LookupPageLoader = async ({ page, search, signal }) => {
+  const result = await posPage('api/v100/admin/roles', {
+    page,
+    signal,
+    query: nameLookupQuery(search)
+  });
+  return {
+    options: result.items.flatMap((role) => {
+      const name = text(role.name).trim();
+      return name ? [{ value: name, label: name }] : [];
+    }),
+    lastPage: result.lastPage
+  };
+};
 
 export async function getUserRoleOptions(): Promise<Array<{ value: string; label: string }>> {
   const roles = await posCollection('api/v100/admin/roles');

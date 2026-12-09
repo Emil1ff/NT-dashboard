@@ -1,89 +1,70 @@
-import { posCollection } from './posCollection';
+import type { LookupPageLoader } from '@shared/lib/lookupPage';
+import { posRequest } from './posClient';
+import { nameLookupQuery, posPage } from './posCollection';
 import { id, record, relationName, text, type PosRecord } from './posPayload';
 
 type LocationKind = 'countries' | 'states' | 'cities';
 
-export interface PosLocationOption {
-  value: string;
-  label: string;
+const locationPath = (kind: LocationKind) => `api/v100/admin/${kind}`;
+
+export function locationPage(kind: LocationKind, values: 'id' | 'text'): LookupPageLoader {
+  return async ({ search, page, signal }) => {
+    const result = await posPage(locationPath(kind), {
+      page,
+      signal,
+      query: nameLookupQuery(search)
+    });
+    return {
+      options: result.items.flatMap((item) => {
+        const label = text(item.name).trim();
+        const value = values === 'id' ? text(item.id) : locationText(item, kind);
+        return label && value ? [{ value, label }] : [];
+      }),
+      lastPage: result.lastPage
+    };
+  };
 }
 
-const locationCollections = new Map<LocationKind, Promise<PosRecord[]>>();
-
-function locationItems(kind: LocationKind): Promise<PosRecord[]> {
-  const cached = locationCollections.get(kind);
-  if (cached) return cached;
-  const pending = posCollection(`api/v100/admin/${kind}`).catch((error: unknown) => {
-    locationCollections.delete(kind);
-    throw error;
-  });
-  locationCollections.set(kind, pending);
-  return pending;
-}
-
-function locationCandidates(item: PosRecord, kind: LocationKind): unknown[] {
+function locationText(item: PosRecord, kind: LocationKind): string {
   return kind === 'countries'
-    ? [item.name, item.shortname, item.code, item.iso2, item.iso_code]
-    : [item.name];
+    ? text(item.shortname || item.name)
+        .trim()
+        .toLocaleLowerCase()
+    : text(item.name).trim();
 }
 
-/** Load select options from the POS location catalogs without inventing local entries. */
-export async function getLocationOptions(kind: LocationKind): Promise<PosLocationOption[]> {
-  const options = (await locationItems(kind)).flatMap((item) => {
-    const label = text(item.name ?? item.shortname).trim();
-    if (!label) return [];
-    const value =
-      kind === 'countries'
-        ? text(item.shortname ?? item.code ?? item.iso2 ?? item.name)
-            .trim()
-            .toLocaleLowerCase()
-        : label;
-    return value ? [{ value, label }] : [];
-  });
-  return options.filter(
-    (option, index) => options.findIndex((candidate) => candidate.value === option.value) === index
-  );
-}
-
-/** Resolve dashboard text inputs to the numeric location IDs required by POS. */
 export async function locationId(value: string, kind: LocationKind): Promise<number | null> {
   const input = value.trim();
   if (!input || input.toLocaleLowerCase() === 'other') return null;
   if (/^\d+$/.test(input)) return Number(input);
-  const items = await locationItems(kind);
-  const normalizedInput = input.toLocaleLowerCase();
+
+  const filters = [{ id: 'name', operator: 'eq', value: input }];
+  if (kind === 'countries') filters.unshift({ id: 'shortname', operator: 'eq', value: input });
+  const { items } = await posPage(locationPath(kind), {
+    perPage: 2,
+    query: { list_filters: JSON.stringify(filters), list_join: 'or' }
+  });
   const match = items.find((item) =>
-    locationCandidates(item, kind).some(
-      (candidate) => text(candidate).trim().toLocaleLowerCase() === normalizedInput
+    [item.name, item.shortname].some(
+      (candidate) => text(candidate).trim().toLocaleLowerCase() === input.toLocaleLowerCase()
     )
   );
   if (!match) throw new Error(`POS location was not found: ${input}`);
   return id(match.id);
 }
 
-/** Convert API location IDs/relations back to the values used by dashboard forms. */
+export function locationIdentifier(value: unknown): string {
+  return text(record(value).id).trim() || relationName(value).trim();
+}
+
 export async function locationValue(value: unknown, kind: LocationKind): Promise<string> {
-  const relation = relationName(value);
-  const rawValue = relation || text(record(value).id ?? value).trim();
-  if (!rawValue) return '';
-  const normalizedValue = rawValue.toLocaleLowerCase();
-  let items: PosRecord[];
+  const relation = typeof value === 'object' ? relationName(value) : '';
+  const rawValue = locationIdentifier(value);
+  if (relation || !/^\d+$/.test(rawValue)) return relation || rawValue;
   try {
-    items = await locationItems(kind);
+    const item = await posRequest<PosRecord>(`${locationPath(kind)}/${rawValue}`);
+    return text(item.name).trim() || rawValue;
   } catch {
     return rawValue;
   }
-  const match = items.find(
-    (item) =>
-      id(item.id) === Number(rawValue) ||
-      locationCandidates(item, kind).some(
-        (candidate) => text(candidate).trim().toLocaleLowerCase() === normalizedValue
-      )
-  );
-  if (!match) return rawValue;
-  if (kind === 'countries')
-    return text(match.shortname ?? match.name)
-      .trim()
-      .toLocaleLowerCase();
-  return text(match.name).trim();
 }

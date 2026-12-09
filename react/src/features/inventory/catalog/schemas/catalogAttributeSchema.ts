@@ -3,20 +3,27 @@ import type { TranslationKey } from '@core/i18n/i18n';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
-export function createCatalogAttributeSchema(t: Translate) {
+export function createCatalogAttributeSchema(
+  t: Translate,
+  fields: { name: boolean; status: boolean; elements: boolean }
+) {
   return z.object({
-    name: z.string().trim().min(1, t('catalog.validation.nameRequired')),
-    status: z.enum(['active', 'inactive']),
+    name: fields.name ? z.string().trim().min(1, t('catalog.validation.nameRequired')) : z.string(),
+    status: z
+      .enum(['active', 'inactive', ''])
+      .refine((value) => !fields.status || value !== '', t('catalog.validation.statusRequired')),
     elements: z
       .array(
         z.object({
           id: z.string(),
-          name: z.string().trim().min(1, t('catalog.validation.elementRequired')),
+          name: fields.elements
+            ? z.string().trim().min(1, t('catalog.validation.elementRequired'))
+            : z.string(),
           color: z.string(),
           imageName: z.string().nullable()
         })
       )
-      .min(1, t('catalog.validation.elementRequired'))
+      .min(fields.elements ? 1 : 0, t('catalog.validation.elementRequired'))
   });
 }
 

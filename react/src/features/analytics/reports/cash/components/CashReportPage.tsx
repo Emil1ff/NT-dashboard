@@ -5,9 +5,12 @@ import { parseAsInteger, useQueryState } from 'nuqs';
 import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useAccess } from '@core/access/AccessProvider';
 import { formatCurrency, formatNumber, type Locale, type TranslationKey } from '@core/i18n/i18n';
 import PageContainer from '@core/layout/PageContainer';
 import { Icons } from '@shared/components/Icons';
+import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useListRequest } from '@shared/hooks/useListRequest';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { Button } from '@shared/components/ui/Button';
@@ -21,12 +24,23 @@ import {
 import { Field, FieldLabel } from '@shared/components/ui/Field';
 import { Input } from '@shared/components/ui/Input';
 import { Skeleton } from '@shared/components/ui/Skeleton';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@shared/components/ui/Select';
 import { Tabs, TabsList, TabsTrigger } from '@shared/components/ui/Tabs';
 import {
   downloadCashReport,
   getCashReport,
+  printCashReport,
   type CashReportData,
   type CashReportExport,
+  type CashReportFilterName,
+  type CashReportFilterOption,
+  type CashReportSelection,
   type CashReportTab
 } from '@services/api/accounting/cashReportApi';
 
@@ -72,6 +86,13 @@ const tabLabels: Record<CashReportTab, TranslationKey> = {
   accounting_method: 'cashReport.accountingBasis'
 };
 
+const reportFilters = {
+  cashier_id: 'cashierShift.cashier',
+  cashier_shift_id: 'cashReport.filter.shift',
+  record_type: 'cashReport.column.type'
+} as const satisfies Record<CashReportFilterName, TranslationKey>;
+const filterNames = Object.keys(reportFilters) as CashReportFilterName[];
+
 const downloadOptions: { format: CashReportExport; label: string }[] = [
   { format: 'csv', label: 'CSV' },
   { format: 'xlsx', label: 'Excel' },
@@ -87,10 +108,17 @@ function reportColumns(keys: string[], locale: Locale, t: ReturnType<typeof useI
       {
         id: key,
         accessorKey: key,
-        header: label,
-        meta: { label },
-        enableSorting: false,
-        enableColumnFilter: false,
+        header: ({ column }) => <DataTableColumnHeader column={column} label={label} />,
+        meta: {
+          label,
+          variant:
+            key === 'date'
+              ? 'dateRange'
+              : ['type', 'reference', 'party', 'payment_types'].includes(key)
+                ? 'text'
+                : 'number'
+        },
+        enableColumnFilter: true,
         cell: ({ row }) => {
           const value = row.original[key];
           return typeof value === 'number' ? (
@@ -106,48 +134,69 @@ function reportColumns(keys: string[], locale: Locale, t: ReturnType<typeof useI
 
 export function CashReportPage() {
   const { locale, t } = useI18n();
-  const [page, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
-  const [perPage] = useQueryState('perPage', parseAsInteger.withDefault(20));
+  const { access } = useAccess();
+  const [, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
+  const {
+    page = 1,
+    perPage = 20,
+    query: tableQuery
+  } = useListRequest(reportColumns(Object.keys(columnLabels), locale, t), 20);
   const [tab, setTab] = useState<CashReportTab>();
+  const [selection, setSelection] = useState<CashReportSelection>({});
   const [fromDate, setFromDate] = useState<string>();
   const [toDate, setToDate] = useState<string>();
   const [period, setPeriod] = useState<{ from?: string; to?: string; all?: true }>({});
   const [revision, setRevision] = useState(0);
   const [exporting, setExporting] = useState(false);
-  const [result, setResult] = useState<{ key: string; data?: CashReportData; error?: string }>();
+  const [result, setResult] = useState<{
+    key: string;
+    access: typeof access;
+    data?: CashReportData;
+    error?: string;
+  }>();
   const query = useMemo(
     () => ({
       tab,
       locale,
+      ...selection,
       from_date: period.from,
       to_date: period.to,
       report_period: period.all ? ('all' as const) : undefined
     }),
-    [tab, locale, period]
+    [tab, locale, period, selection]
   );
-  const requestKey = JSON.stringify({ query, page, perPage, revision });
-  const loading = result?.key !== requestKey;
-  const report = result?.data;
+  const { list_sort, list_filters, list_join } = tableQuery ?? {};
+  const request = useMemo(
+    () => ({ ...query, list_sort, list_filters, list_join, page, per_page: perPage }),
+    [query, list_sort, list_filters, list_join, page, perPage]
+  );
+  const requestKey = JSON.stringify([request, revision]);
+  const loading = result?.key !== requestKey || result.access !== access;
+  const report = result?.access === access ? result.data : undefined;
   const error = loading ? undefined : result?.error;
 
   useEffect(() => {
     const controller = new AbortController();
-    void getCashReport({ ...query, page, per_page: perPage }, controller.signal).then(
+    void getCashReport(request, controller.signal).then(
       (data) => {
-        if (!controller.signal.aborted) setResult({ key: requestKey, data });
+        if (!controller.signal.aborted) setResult({ key: requestKey, access, data });
       },
       (reason: unknown) => {
         if (!controller.signal.aborted)
           setResult((previous) => ({
             key: requestKey,
-            data: previous?.data,
+            access,
+            data: previous?.access === access ? previous.data : undefined,
             error: reason instanceof Error ? reason.message : String(reason)
           }));
       }
     );
     return () => controller.abort();
-  }, [query, page, perPage, requestKey]);
+  }, [access, request, requestKey]);
 
+  useEffect(() => {
+    if (!loading && !error && report && page > report.last_page) void setPage(report.last_page);
+  }, [error, loading, page, report, setPage]);
   const columns = useMemo(
     () => reportColumns(report?.columns ?? [], locale, t),
     [report?.columns, locale, t]
@@ -170,10 +219,24 @@ export function CashReportPage() {
     void setPage(1);
   }
 
-  async function exportReport(format: CashReportExport) {
+  function changeFilter(name: CashReportFilterName, value: string) {
+    setSelection((current) => ({
+      ...current,
+      [name]: value || undefined,
+      ...(name === 'cashier_id' ? { cashier_shift_id: undefined } : {})
+    }));
+    void setPage(1);
+  }
+
+  async function exportReport(format: CashReportExport | 'print') {
     setExporting(true);
     try {
-      await downloadCashReport(format, { ...query, tab: selectedTab });
+      const exportQuery = { ...query, ...tableQuery, tab: selectedTab };
+      if (format === 'print') {
+        await printCashReport(exportQuery, t('navigation.Kassa hesabatı'));
+      } else {
+        await downloadCashReport(format, exportQuery);
+      }
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : t('common.error'));
     } finally {
@@ -211,6 +274,9 @@ export function CashReportPage() {
                     {label}
                   </DropdownMenuItem>
                 ))}
+                <DropdownMenuItem onClick={() => void exportReport('print')}>
+                  {t('customer.toolbar.print')}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
@@ -226,6 +292,7 @@ export function CashReportPage() {
                 onValueChange={(value) => {
                   if (value === 'cash_method' || value === 'accounting_method') {
                     setTab(value);
+                    setSelection({});
                     void setPage(1);
                   }
                 }}
@@ -280,6 +347,27 @@ export function CashReportPage() {
                 </form>
               ) : null}
             </CardContent>
+            {filterNames.some((name) => report.filter_options?.[name] !== undefined) && (
+              <CardContent className='flex flex-wrap items-end gap-3 border-t pt-3'>
+                {filterNames.map((name) => {
+                  const choices = report.filter_options?.[name];
+                  return (
+                    choices && (
+                      <CashReportSelect
+                        key={name}
+                        name={name}
+                        label={t(reportFilters[name])}
+                        clearLabel={t('cashReport.filter.all')}
+                        choices={choices}
+                        value={String(report.filters[name] ?? '')}
+                        disabled={loading}
+                        onChange={(value) => changeFilter(name, value)}
+                      />
+                    )
+                  );
+                })}
+              </CardContent>
+            )}
           </Card>
         ) : null}
         {loading && !report ? (
@@ -289,7 +377,7 @@ export function CashReportPage() {
             ))}
           </div>
         ) : null}
-        {cards.length && !loading && !error ? (
+        {cards.length > 0 && !loading && !error ? (
           <dl className='grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4'>
             {cards.map(({ metric, amount }) => (
               <div key={metric} className='min-w-0 rounded-xl border bg-card px-3 py-3 sm:px-4'>
@@ -330,5 +418,48 @@ export function CashReportPage() {
         </section>
       </div>
     </PageContainer>
+  );
+}
+
+function CashReportSelect({
+  name,
+  label,
+  clearLabel,
+  choices,
+  value,
+  disabled,
+  onChange
+}: {
+  name: CashReportFilterName;
+  label: string;
+  clearLabel: string;
+  choices: CashReportFilterOption[];
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const id = 'cash-report-' + name;
+  return (
+    <Field className='w-full min-w-0 gap-1 sm:w-52'>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Select
+        value={value}
+        disabled={disabled}
+        onValueChange={(next) => onChange(next ?? '')}
+        items={[{ value: '', label: clearLabel }, ...choices]}
+      >
+        <SelectTrigger id={id} className='w-full'>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value=''>{clearLabel}</SelectItem>
+          {choices.map((choice) => (
+            <SelectItem key={choice.value} value={choice.value}>
+              {choice.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
   );
 }

@@ -1,3 +1,4 @@
+import type { PosPageOptions } from '@services/api/pos/posCollection';
 import { apiGet, apiPost, apiPut } from '@services/api/core/apiClient';
 import { posPage } from '@services/api/pos/posCollection';
 
@@ -31,9 +32,15 @@ export async function getCashierShifts(
   page: number,
   perPage: number,
   status?: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  tableQuery?: PosPageOptions['query']
 ) {
-  const result = await posPage(shiftsPath, { page, perPage, signal, query: { status } });
+  const result = await posPage(shiftsPath, {
+    page,
+    perPage,
+    signal,
+    query: { ...tableQuery, status }
+  });
   return { ...result, items: result.items as unknown as CashierShift[] };
 }
 
@@ -82,6 +89,7 @@ export interface ShiftSetting {
 }
 
 export interface ShiftSettings {
+  total: number;
   data: ShiftSetting[];
   options: {
     can_edit: boolean;
@@ -91,10 +99,15 @@ export interface ShiftSettings {
   };
 }
 
-export function getShiftSettings(signal?: AbortSignal) {
+export function getShiftSettings(options: PosPageOptions = {}) {
   return apiGet<ShiftSettings>(`${shiftsPath}/settings`, {
-    signal,
-    query: { include_options: 1 },
+    signal: options.signal,
+    query: {
+      ...options.query,
+      include_options: 1,
+      page: options.page ?? 1,
+      per_page: options.perPage ?? 20
+    },
     preserveEnvelope: true
   });
 }

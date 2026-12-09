@@ -1,184 +1,252 @@
-'use client';
+﻿'use client';
 
+// page-convention: interaction-form for report query filters.
+import { useState } from 'react';
 import Link from 'next/link';
-import type { ColumnDef } from '@tanstack/react-table';
-import { useI18n } from '@core/i18n/I18nProvider';
+import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@core/access/AccessProvider';
 import { navigationKeysForPath } from '@core/access/accessConfig';
-import { formatCurrency, type TranslationKey } from '@core/i18n/i18n';
+import { useI18n } from '@core/i18n/I18nProvider';
 import PageContainer from '@core/layout/PageContainer';
-import { Icons } from '@shared/components/Icons';
-import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
-import { DataListTable } from '@shared/components/dataTable/DataListTable';
+import { usePosBranch } from '@core/layout/PosBranchGate';
 import { Button } from '@shared/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@shared/components/ui/Card';
-import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import type { PosProductionReport } from '@services/api/reports/reportSuiteTypes';
+import { Input } from '@shared/components/ui/Input';
+import { getPosProductionReport } from '@services/api/reports/reportSuiteApi';
+import type {
+  CombinedReportFilter,
+  CombinedReportQuery
+} from '@services/api/reports/reportSuiteTypes';
 
-type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
+const routes: Record<string, string> = {
+  sales: '/dashboard/reports/sales',
+  payments: '/dashboard/reports/payments',
+  purchases: '/dashboard/reports/purchases',
+  expenses: '/dashboard/reports/expenses',
+  warehouse_stock: '/dashboard/reports/warehouse-stock',
+  summary: '/dashboard/reports/production-summary',
+  stock: '/dashboard/reports/production-stock',
+  cost: '/dashboard/reports/production-cost',
+  devices: '/dashboard/reports/production-devices',
+  defective_loss: '/dashboard/reports/production-defective-loss'
+};
 
-interface LinkedReportRow {
-  id: number;
-  report: string;
-  url: string;
+export function PosProductionReportPage() {
+  const { selectedBranch } = usePosBranch();
+  return <CombinedReport key={selectedBranch.id} branchId={selectedBranch.id} />;
 }
 
-export function PosProductionReportPage({ data }: { data: PosProductionReport }) {
-  const { t } = useI18n();
+function CombinedReport({ branchId }: { branchId: number }) {
+  const { t, locale } = useI18n();
   const { canNavigate } = useAccess();
-  const netSales = data.grossSales - data.saleReturns;
-  const reportRows: LinkedReportRow[] = [
-    ['reportSuite.production.summary', '/dashboard/reports/production-summary'],
-    ['reportSuite.production.stock', '/dashboard/reports/production-stock'],
-    ['reportSuite.production.cost', '/dashboard/reports/production-cost'],
-    ['reportSuite.production.devices', '/dashboard/reports/production-devices'],
-    ['reportSuite.production.defectiveLoss', '/dashboard/reports/production-defective-loss']
-  ]
-    .map(([label, url], index) => ({
-      id: index + 1,
-      report: t(label as TranslationKey),
-      url
-    }))
-    .filter(({ url }) => navigationKeysForPath(url).some(canNavigate));
+  const [draft, setDraft] = useState<CombinedReportQuery>({});
+  const [filters, setFilters] = useState<CombinedReportQuery>({});
+  const report = useQuery({
+    queryKey: ['combined-report', branchId, locale, filters],
+    queryFn: ({ signal }) => getPosProductionReport(filters, signal),
+    placeholderData: (previous) => previous,
+    retry: false
+  });
+
+  const labels: Record<CombinedReportFilter, string> = {
+    warehouse: t('production.field.warehouse'),
+    from_date: t('reportSuite.filter.from'),
+    to_date: t('reportSuite.filter.to'),
+    remote_id: t('reportSuite.production.remoteId')
+  };
+  const invalidDates = !!draft.from_date && !!draft.to_date && draft.from_date > draft.to_date;
+  const data = report.data;
+
+  function reportLink(key: string) {
+    const href = routes[key];
+    return href && navigationKeysForPath(href).some(canNavigate) ? (
+      <Button
+        nativeButton={false}
+        size='sm'
+        variant='outline'
+        render={<Link href={href} aria-label={t('customer.actions.view')} />}
+      >
+        {t('customer.actions.view')}
+      </Button>
+    ) : null;
+  }
 
   return (
-    <PageContainer pageTitle={t('reportSuite.posProduction.title')} scrollMode='contained'>
-      <div className='flex min-h-0 flex-1 flex-col gap-4'>
-        <div className='grid shrink-0 gap-4 xl:grid-cols-2'>
-          <MetricGroup
-            title={t('reportSuite.posProduction.sales')}
-            metrics={[
-              [t('reportSuite.posProduction.grossSales'), data.grossSales],
-              [t('reportSuite.posProduction.saleReturns'), data.saleReturns],
-              [t('reportSuite.posProduction.netSales'), netSales],
-              [t('reportSuite.posProduction.paid'), data.paid],
-              [t('reportSuite.posProduction.due'), data.due]
-            ]}
-          />
-          <MetricGroup
-            title={t('reportSuite.posProduction.payments')}
-            metrics={[[t('reportSuite.posProduction.payments'), data.payments]]}
-          />
-          <MetricGroup
-            title={t('reportSuite.posProduction.purchases')}
-            metrics={[
-              [t('reportSuite.posProduction.orderedPurchases'), data.orderedPurchases],
-              [t('reportSuite.posProduction.receivedPurchases'), data.receivedPurchases],
-              [t('reportSuite.posProduction.purchaseCost'), data.purchaseCost]
-            ]}
-          />
-          <MetricGroup
-            title={t('reportSuite.posProduction.expenses')}
-            metrics={[[t('reportSuite.posProduction.expenses'), data.expenses]]}
-          />
-          <MetricGroup
-            title={t('reportSuite.posProduction.stock')}
-            className='xl:col-span-2'
-            metrics={[
-              [t('reportSuite.posProduction.stockQuantity'), data.stockQuantity, false],
-              [t('reportSuite.posProduction.stockValue'), data.stockValue]
-            ]}
-          />
-        </div>
-
-        {reportRows.length > 0 && (
-          <div className='flex min-h-0 flex-1 flex-col'>
-            <DataListTable<LinkedReportRow>
-              ariaLabel={t('reportSuite.posProduction.title')}
-              fillRows
-              options={{
-                data: reportRows,
-                columns: getLinkedColumns(t),
-                mode: 'client',
-                shallow: true,
-                initialState: {
-                  pagination: { pageIndex: 0, pageSize: 10 },
-                  columnPinning: { start: [], end: ['actions'] }
-                }
-              }}
-            />
+    <PageContainer pageTitle={t('reportSuite.posProduction.title')}>
+      <div className='space-y-4'>
+        {data && (data.filters.length > 0 || data.all_time) && (
+          <form
+            className='flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4'
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!invalidDates) setFilters(draft);
+            }}
+          >
+            {data.filters.map((field) => (
+              <label key={field} className='grid min-w-36 gap-1 text-sm font-medium'>
+                {labels[field]}
+                {field === 'warehouse' ? (
+                  <select
+                    className='h-8 rounded-md border bg-background px-2 text-foreground'
+                    value={draft.warehouse ?? ''}
+                    onChange={(event) => setDraft({ ...draft, warehouse: event.target.value })}
+                  >
+                    <option value=''>{t('common.select')}</option>
+                    {data.warehouses.map(({ id, name }) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <Input
+                    type={field === 'remote_id' ? 'text' : 'date'}
+                    value={draft[field] ?? ''}
+                    onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
+                  />
+                )}
+              </label>
+            ))}
+            {data.filters.length > 0 && (
+              <Button type='submit' disabled={invalidDates || report.isFetching}>
+                {t('reportSuite.filter.apply')}
+              </Button>
+            )}
+            {data.all_time && (
+              <Button
+                type='button'
+                variant='outline'
+                disabled={report.isFetching}
+                onClick={() => {
+                  const allTime = { warehouse: draft.warehouse, remote_id: draft.remote_id };
+                  setDraft(allTime);
+                  setFilters({ ...allTime, q: 'all-time' });
+                }}
+              >
+                {t('reportSuite.filter.allTime')}
+              </Button>
+            )}
+            {invalidDates && (
+              <p role='alert' className='w-full text-sm text-destructive'>
+                {t('reportSuite.validation.period')}
+              </p>
+            )}
+          </form>
+        )}
+        {report.isFetching && (
+          <p role='status' className='text-sm text-muted-foreground'>
+            {t('common.loading')}
+          </p>
+        )}
+        {report.isError ? (
+          <div role='alert' className='flex flex-wrap items-center gap-3 rounded-lg border p-4'>
+            <p className='text-sm text-destructive'>{report.error.message}</p>
+            <Button variant='outline' onClick={() => void report.refetch()}>
+              {t('customer.toolbar.refresh')}
+            </Button>
           </div>
+        ) : (
+          data && (
+            <>
+              {data.range && (
+                <p className='text-sm text-muted-foreground'>
+                  {t('reportSuite.posProduction.period')} · {data.range}
+                </p>
+              )}
+              <div className='grid gap-4 xl:grid-cols-2'>
+                {data.pos.map((section) => (
+                  <Card key={section.key}>
+                    <CardHeader className='flex flex-row items-center justify-between gap-2'>
+                      <CardTitle>{section.label}</CardTitle>
+                      {reportLink(section.key)}
+                    </CardHeader>
+                    {section.metrics.length > 0 && (
+                      <CardContent>
+                        <dl className='grid gap-2 sm:grid-cols-2'>
+                          {section.metrics.map(({ label, value }) => (
+                            <Metric key={label} label={label} value={value} locale={locale} />
+                          ))}
+                        </dl>
+                      </CardContent>
+                    )}
+                  </Card>
+                ))}
+              </div>
+              <div className='grid gap-4 xl:grid-cols-2'>
+                {data.production.map((section) => (
+                  <Card key={section.type}>
+                    <CardHeader className='flex flex-row items-center justify-between gap-2'>
+                      <CardTitle>{section.title || section.label}</CardTitle>
+                      {reportLink(section.type)}
+                    </CardHeader>
+                    <CardContent>
+                      <dl className='grid gap-2 sm:grid-cols-2'>
+                        {section.period_label !== undefined && (
+                          <Metric
+                            label={t('reportSuite.posProduction.period')}
+                            value={section.period_label}
+                            locale={locale}
+                          />
+                        )}
+                        {section.status !== undefined && (
+                          <Metric
+                            label={t('production.field.status')}
+                            value={section.status}
+                            locale={locale}
+                          />
+                        )}
+                        {section.snapshot_at !== undefined && (
+                          <Metric
+                            label={t('reportSuite.posProduction.snapshot')}
+                            value={section.snapshot_at}
+                            locale={locale}
+                          />
+                        )}
+                        {section.rows_count !== undefined && (
+                          <Metric
+                            label={t('reportSuite.posProduction.rows')}
+                            value={section.rows_count}
+                            locale={locale}
+                          />
+                        )}
+                        {(section.totals ?? []).map(({ label, value }) => (
+                          <Metric key={label} label={label} value={value} locale={locale} />
+                        ))}
+                      </dl>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+              {!data.pos.length && !data.production.length && (
+                <p className='rounded-lg border p-4 text-sm text-muted-foreground'>
+                  {t('table.empty.noData.title')}
+                </p>
+              )}
+            </>
+          )
         )}
       </div>
     </PageContainer>
   );
 }
 
-function MetricGroup({
-  title,
-  metrics,
-  className
+function Metric({
+  label,
+  value,
+  locale
 }: {
-  title: string;
-  metrics: Array<[string, number, boolean?]>;
-  className?: string;
+  label: string;
+  value: string | number | null;
+  locale: string;
 }) {
-  const { locale } = useI18n();
   return (
-    <Card className={className}>
-      <CardHeader className='pb-2'>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent className='grid gap-2 sm:grid-cols-2'>
-        {metrics.map(([label, value, currency = true]) => (
-          <div
-            key={label}
-            className='flex items-center justify-between gap-3 rounded-lg border bg-muted/20 p-3'
-          >
-            <span className='text-sm text-muted-foreground'>{label}</span>
-            <span className='font-semibold tabular-nums'>
-              {currency ? formatCurrency(locale, value) : value}
-            </span>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+    <div className='flex items-center justify-between gap-3 rounded-lg border bg-muted/20 p-3'>
+      <dt className='text-sm text-muted-foreground'>{label}</dt>
+      <dd className='font-semibold tabular-nums'>
+        {typeof value === 'number'
+          ? new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(value)
+          : value || '—'}
+      </dd>
+    </div>
   );
-}
-
-function getLinkedColumns(t: Translate): ColumnDef<DataTableFeatures, LinkedReportRow>[] {
-  return [
-    {
-      accessorKey: 'id',
-      header: 'ID',
-      enableHiding: false,
-      enableSorting: false,
-      meta: { label: 'ID' }
-    },
-    linkedColumn('report', 'reportSuite.posProduction.report', t),
-    {
-      id: 'actions',
-      header: t('customer.actions.title'),
-      enableHiding: false,
-      enableSorting: false,
-      cell: ({ row }) => (
-        <Button
-          nativeButton={false}
-          size='sm'
-          variant='outline'
-          render={
-            <Link
-              href={row.original.url}
-              aria-label={`${t('customer.actions.view')}: ${row.original.report}`}
-            />
-          }
-        >
-          {t('customer.actions.view')}
-          <Icons.arrowRight data-icon='inline-end' />
-        </Button>
-      )
-    }
-  ];
-}
-
-function linkedColumn(
-  accessorKey: keyof LinkedReportRow,
-  label: TranslationKey,
-  t: Translate
-): ColumnDef<DataTableFeatures, LinkedReportRow> {
-  return {
-    accessorKey,
-    header: ({ column }) => <DataTableColumnHeader column={column} label={t(label)} />,
-    meta: { label: t(label) }
-  };
 }

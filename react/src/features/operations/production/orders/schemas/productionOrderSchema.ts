@@ -3,18 +3,22 @@ import type { TranslationKey } from '@core/i18n/i18n';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
-export function createProductionOrderSchema(t: Translate) {
+export function createProductionOrderSchema(t: Translate, productRequired = true) {
   return z.object({
     code: z.string().trim(),
-    productName: z.string().trim().min(1, t('production.validation.required')),
+    productName: z
+      .string()
+      .trim()
+      .min(productRequired ? 1 : 0, t('production.validation.required')),
     sku: z.string().trim(),
     muk: z.string().trim(),
     templateCode: z.string().trim(),
-    warehouse: z.string().trim(),
-    status: z.literal('draft'),
+    productionClientId: z.string().trim(),
+    warehouseId: z.string().trim(),
+    status: z.string(),
     planQuantity: z.number().min(0),
     priority: z.string().trim(),
-    responsible: z.string().trim(),
+    responsibleUserId: z.string().trim(),
     remoteId: z.string().trim(),
     templateRemoteId: z.string().trim(),
     versionRemoteId: z.string().trim(),

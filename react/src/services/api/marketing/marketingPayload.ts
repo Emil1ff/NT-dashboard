@@ -1,4 +1,3 @@
-import { posCollection } from '@services/api/pos/posCollection';
 import { record, rows, text, type PosRecord } from '@services/api/pos/posPayload';
 
 export function marketingData(value: unknown): unknown {
@@ -13,8 +12,4 @@ export function marketingRecord(value: unknown): PosRecord {
 
 export function marketingRows(value: unknown): PosRecord[] {
   return rows(marketingData(value));
-}
-
-export async function marketingCollection(path: string): Promise<PosRecord[]> {
-  return posCollection(path);
 }

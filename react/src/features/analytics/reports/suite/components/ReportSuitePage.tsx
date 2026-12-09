@@ -13,6 +13,12 @@ import {
   type DataTableExportColumn
 } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { parseAsInteger, useQueryState } from 'nuqs';
+import { useAccess } from '@core/access/AccessProvider';
+import { loadWarehousePage } from '@services/api/warehouse/warehouseApi';
+import { getReportSuite } from '@services/api/reports/reportSuiteApi';
+import { getListColumnId } from '@shared/hooks/useDataTable';
+import { useServerList } from '@shared/hooks/useServerList';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Button } from '@shared/components/ui/Button';
 import {
@@ -24,16 +30,9 @@ import {
 } from '@shared/components/ui/Card';
 import { Field, FieldLabel } from '@shared/components/ui/Field';
 import { Input } from '@shared/components/ui/Input';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@shared/components/ui/Select';
+import { LookupCombobox } from '@shared/components/forms/LookupCombobox';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
-import type { ReportSuiteKind, ReportSuiteResponse } from '@services/api/reports/reportSuiteTypes';
+import type { ReportSuiteKind } from '@services/api/reports/reportSuiteTypes';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 type WarehouseFilter = string;
@@ -163,16 +162,9 @@ const configs: Record<ReportSuiteKind, SuiteConfig> = {
   }
 };
 
-export function ReportSuitePage({
-  kind,
-  data
-}: {
-  kind: ReportSuiteKind;
-  data: ReportSuiteResponse;
-}) {
+export function ReportSuitePage({ kind }: { kind: ReportSuiteKind }) {
   const { locale, t } = useI18n();
   const config = configs[kind];
-  const warehouses = Array.from(new Set(data.items.map((item) => item.warehouse).filter((value): value is string => Boolean(value))));
   const [draftWarehouse, setDraftWarehouse] = useState<WarehouseFilter>('all');
   const [draftFrom, setDraftFrom] = useState('');
   const [draftTo, setDraftTo] = useState('');
@@ -184,26 +176,56 @@ export function ReportSuitePage({
     search: ''
   });
 
-  const filteredItems = useMemo(
-    () =>
-      data.items.filter((item) => {
-        const matchesWarehouse =
-          filters.warehouse === 'all' || item.warehouse === filters.warehouse;
-        const matchesFrom = !filters.from || !item.date || item.date >= filters.from;
-        const matchesTo = !filters.to || !item.date || item.date <= filters.to;
-        const matchesSearch =
-          !filters.search ||
-          (item.searchText ?? '')
-            .toLocaleLowerCase(localeTags[locale])
-            .includes(filters.search.toLocaleLowerCase(localeTags[locale]));
-        return matchesWarehouse && matchesFrom && matchesTo && matchesSearch;
-      }),
-    [data.items, filters, locale]
+  const [, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
+  const { access, canNavigate } = useAccess();
+  const sortable = {
+    purchases: ['purchaseNumber', 'date', 'orderTotal', 'note'],
+    payments: ['invoiceId', 'date', 'paymentType', 'total'],
+    defectiveProducts: ['product', 'sku'],
+    warehouseStock: ['product', 'sku', 'warehouse', 'stockWarning', 'attribute', 'stock'],
+    warehouseSalePrice: ['warehouse', 'productCount', 'totalValue']
+  }[kind];
+  const columns = getColumns(config.columns, t).map((column) => {
+    const id = getListColumnId(column) ?? '';
+    const serverColumn = sortable.includes(id);
+    const variant =
+      id === 'date' ? 'dateRange' : /[Tt]otal|[Cc]ount|stock/.test(id) ? 'number' : 'text';
+    return {
+      ...column,
+      enableSorting: serverColumn,
+      enableColumnFilter: serverColumn,
+      meta: { ...column.meta, variant }
+    } satisfies ColumnDef<DataTableFeatures, ReportRow>;
+  });
+  const list = useServerList(
+    ['report-suite', kind, filters],
+    columns,
+    (options) => {
+      const query = { ...options.query };
+      if (kind === 'defectiveProducts' && filters.search && !query.list_filters) {
+        query.list_filters = JSON.stringify([
+          { id: 'product', operator: 'iLike', value: filters.search },
+          { id: 'sku', operator: 'iLike', value: filters.search }
+        ]);
+        query.list_join = 'or';
+      }
+      return getReportSuite(kind, {
+        ...options,
+        query: {
+          ...query,
+          warehouse: filters.warehouse === 'all' ? undefined : filters.warehouse,
+          from_date: filters.from || (filters.to ? '1900-01-01' : undefined),
+          to_date: filters.to || (filters.from ? '9999-12-31' : undefined)
+        }
+      });
+    },
+    (data) => data.total,
+    { pageSize: 10 }
   );
 
   const rows = useMemo<ReportRow[]>(
     () =>
-      filteredItems.map((item) => ({
+      (list.data?.items ?? []).map((item) => ({
         id: item.id,
         ...Object.fromEntries(
           Object.entries(item.values).map(([key, value]) => [key, localizeValue(value, t)])
@@ -211,7 +233,7 @@ export function ReportSuitePage({
         ...(item.date ? { date: formatDate(item.date, locale) } : {}),
         ...(item.warehouse ? { warehouse: warehouseLabel(item.warehouse, t) } : {})
       })),
-    [filteredItems, locale, t]
+    [list.data, locale, t]
   );
 
   function applyFilters() {
@@ -219,6 +241,7 @@ export function ReportSuitePage({
       toast.error(t('reportSuite.validation.period'));
       return;
     }
+    void setPage(1);
     setFilters({
       warehouse: draftWarehouse,
       from: draftFrom,
@@ -232,6 +255,7 @@ export function ReportSuitePage({
     setDraftFrom('');
     setDraftTo('');
     setDraftSearch('');
+    void setPage(1);
     setFilters({ warehouse: 'all', from: '', to: '', search: '' });
   }
 
@@ -243,7 +267,8 @@ export function ReportSuitePage({
         {config.filters !== 'none' ? (
           <ReportFilters
             includeSearch={config.filters === 'defective'}
-            warehouses={warehouses}
+            branchId={access.branch_id}
+            canListWarehouses={canNavigate('warehouses')}
             warehouse={draftWarehouse}
             from={draftFrom}
             to={draftTo}
@@ -261,12 +286,7 @@ export function ReportSuitePage({
           <div className='grid shrink-0 grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6'>
             {config.summary.map((metric, index) => {
               const value =
-                metric.aggregate === 'count'
-                  ? filteredItems.length
-                  : filteredItems.reduce(
-                      (sum, item) => sum + Number(item.values[metric.key] ?? 0),
-                      0
-                    );
+                metric.aggregate === 'count' ? list.data?.total : list.data?.summary[metric.key];
               return (
                 <Card
                   key={metric.key}
@@ -276,7 +296,11 @@ export function ReportSuitePage({
                   <CardContent className='p-4'>
                     <p className='text-sm text-muted-foreground'>{t(metric.label)}</p>
                     <p className='mt-2 text-xl font-semibold tabular-nums'>
-                      {metric.currency ? formatCurrency(locale, value) : value}
+                      {value === undefined
+                        ? '?'
+                        : metric.currency
+                          ? formatCurrency(locale, value)
+                          : value}
                     </p>
                     {index === 0 ? (
                       <p className='mt-1 truncate text-xs text-muted-foreground'>{periodLabel}</p>
@@ -292,10 +316,14 @@ export function ReportSuitePage({
           <DataListTable<ReportRow, ReportActionsProps>
             ariaLabel={t(config.title)}
             fillRows
+            loading={list.loading}
+            error={list.error}
+            onRetry={() => void list.refresh().catch(() => undefined)}
             options={{
               data: rows,
-              columns: getColumns(config.columns, t),
-              mode: 'client',
+              columns,
+              mode: 'server',
+              pageCount: list.pageCount,
               shallow: true,
               debounceMs: 300,
               initialState: { pagination: { pageIndex: 0, pageSize: 10 } }
@@ -315,7 +343,8 @@ export function ReportSuitePage({
 
 function ReportFilters({
   includeSearch,
-  warehouses,
+  branchId,
+  canListWarehouses,
   warehouse,
   from,
   to,
@@ -328,7 +357,8 @@ function ReportFilters({
   onReset
 }: {
   includeSearch: boolean;
-  warehouses: string[];
+  branchId: number | null;
+  canListWarehouses: boolean;
   warehouse: WarehouseFilter;
   from: string;
   to: string;
@@ -349,25 +379,18 @@ function ReportFilters({
       </CardHeader>
       <CardContent className='grid gap-3 sm:grid-cols-2 xl:grid-cols-5 xl:items-end'>
         <Field>
-          <FieldLabel>{t('reportSuite.column.warehouse')}</FieldLabel>
-          <Select
-            value={warehouse}
-            onValueChange={(value) => onWarehouseChange((value ?? 'all') as WarehouseFilter)}
-          >
-            <SelectTrigger className='w-full'>
-              <SelectValue>
-                {warehouse === 'all'
-                  ? t('reportSuite.warehouse.all')
-                  : warehouseLabel(warehouse, t)}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value='all'>{t('reportSuite.warehouse.all')}</SelectItem>
-                {warehouses.map((name) => <SelectItem key={name} value={name}>{warehouseLabel(name, t)}</SelectItem>)}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <FieldLabel htmlFor='suite-report-warehouse'>
+            {t('reportSuite.column.warehouse')}
+          </FieldLabel>
+          <LookupCombobox
+            id='suite-report-warehouse'
+            value={warehouse === 'all' ? '' : warehouse}
+            onValueChange={(value) => onWarehouseChange(value || 'all')}
+            loadPage={canListWarehouses ? loadWarehousePage : undefined}
+            lookupKey={['warehouses', branchId]}
+            placeholder={t('reportSuite.warehouse.all')}
+            clearable
+          />
         </Field>
         <Field>
           <FieldLabel htmlFor='suite-report-from'>{t('reportSuite.filter.from')}</FieldLabel>
@@ -488,9 +511,7 @@ function ReportActions({
 }
 
 function warehouseLabel(value: string, t: Translate): string {
-  return value === 'central' || value === 'default'
-    ? t(`reportSuite.warehouse.${value}`)
-    : value;
+  return value === 'central' || value === 'default' ? t(`reportSuite.warehouse.${value}`) : value;
 }
 
 function localizeValue(value: string | number, t: Translate) {

@@ -77,10 +77,7 @@ export interface PurchaseCreateOptions {
 export interface PurchaseOptions {
   workflow: PurchaseCreateOptions;
   suppliers: PurchaseSupplierOption[];
-  warehouses: PurchaseSelectOption[];
-  countries: PurchaseSelectOption[];
-  regions: PurchaseSelectOption[];
-  cities: PurchaseSelectOption[];
+  supplierLastPage: number;
 }
 
 export interface PurchaseInput {
@@ -132,6 +129,7 @@ export interface PurchaseMovementOptions {
   date: string;
   purchase_date: string;
   legacy?: boolean;
+  can_complete?: true;
   methods: ('cash' | 'bank' | 'online')[];
   editable?: string[];
   rows: PurchaseMovementLine[];

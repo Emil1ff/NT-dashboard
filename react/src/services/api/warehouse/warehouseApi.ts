@@ -1,3 +1,5 @@
+import { getWarehouseTransfers } from './transfers/warehouseTransferApi';
+import type { LookupPageLoader } from '@shared/lib/lookupPage';
 import type {
   UpdateWarehouseRequest,
   WarehouseDataResponse,
@@ -6,7 +8,12 @@ import type {
   WarehouseResponse
 } from './warehouseTypes';
 import { posRequest } from '@services/api/pos/posClient';
-import { posCollection } from '@services/api/pos/posCollection';
+import {
+  nameLookupQuery,
+  posCollection,
+  posPage,
+  type PosPageOptions
+} from '@services/api/pos/posCollection';
 import {
   id,
   number,
@@ -74,32 +81,35 @@ async function warehouseBody(values: UpdateWarehouseRequest['values']) {
   };
 }
 
-export function getWarehouseData(): Promise<WarehouseDataResponse> {
-  return Promise.all([
-    posCollection('api/v100/admin/warehouses'),
-    posCollection('api/v100/admin/warehouse-transfers')
-  ]).then(([warehouses, transfers]) => ({
-    success: true,
-    message: 'Warehouse data loaded',
-    warehouses: warehouses.map(posWarehouse),
-    transfers: transfers.map((item) => ({
-      id: id(item.id),
-      date: text(item.date),
-      type: text(item.transfer_type),
-      sourceWarehouse: relationName(item.from_warehouse),
-      destinationWarehouse: relationName(item.to_warehouse),
-      status: item.status === 'completed' || item.status === 'cancelled' ? item.status : 'pending',
-      createdBy: relationName(item.creator)
-    }))
-  }));
+export async function getWarehouses(options?: PosPageOptions) {
+  const page = await posPage('api/v100/admin/warehouses', options);
+  return { items: page.items.map(posWarehouse), total: page.total };
 }
 
-export async function getWarehouseOptions(): Promise<Array<{ id: number; name: string }>> {
-  return (await posCollection('api/v100/admin/warehouses')).map((item) => ({
-    id: requiredId(item.id, 'Warehouse'),
-    name: requiredText(item.name, 'Warehouse')
-  }));
+export async function getWarehouseData(): Promise<WarehouseDataResponse> {
+  const [warehouses, transfers] = await Promise.all([getWarehouses(), getWarehouseTransfers()]);
+  return {
+    success: true,
+    message: 'Warehouse data loaded',
+    warehouses: warehouses.items,
+    transfers: transfers.items
+  };
 }
+
+export const loadWarehousePage: LookupPageLoader = async ({ search, page, signal }) => {
+  const result = await posPage('api/v100/admin/warehouses', {
+    page,
+    signal,
+    query: { ...nameLookupQuery(search), lookup: true }
+  });
+  return {
+    options: result.items.flatMap((item) => {
+      const name = text(item.name).trim();
+      return id(item.id) > 0 && name ? [{ value: text(item.id), label: name }] : [];
+    }),
+    lastPage: result.lastPage
+  };
+};
 
 export async function getWarehouse(id: number): Promise<WarehouseResponse> {
   const item = await posRequest<PosRecord>(`api/v100/admin/warehouses/${id}`);

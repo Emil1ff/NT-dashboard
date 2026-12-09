@@ -4,9 +4,9 @@ import type {
   NotificationStatus
 } from '@shared/components/ui/NotificationCard';
 import {
-  getNotifications,
+  getNotificationPage,
   markNotificationAsRead,
-  markNotificationsAsRead,
+  markAllNotificationsAsRead,
   type NotificationRecord
 } from '@services/api/notifications/notificationApi';
 
@@ -30,6 +30,7 @@ type NotificationState = {
   loadNotifications: () => void;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
+  unreadTotal: number;
   unreadCount: () => number;
 };
 
@@ -62,18 +63,22 @@ export const useNotificationStore = create<NotificationState>()((set, get) => ({
   notifications: [],
   loading: false,
   error: '',
+  unreadTotal: 0,
 
   loadNotifications: () => {
     if (get().loading) return;
     set({ loading: true, error: '' });
-    void getNotifications()
-      .then((items) =>
+    void getNotificationPage({ perPage: 20 })
+      .then(({ items, counts }) =>
         set({
           notifications: items.map(apiNotification),
+          unreadTotal: counts.unread,
           loading: false
         })
       )
-      .catch((error: unknown) => set({ notifications: [], loading: false, error: message(error) }));
+      .catch((error: unknown) =>
+        set({ notifications: [], unreadTotal: 0, loading: false, error: message(error) })
+      );
   },
 
   markAsRead: (id) => {
@@ -81,6 +86,15 @@ export const useNotificationStore = create<NotificationState>()((set, get) => ({
       .then(() =>
         set((state) => ({
           error: '',
+          unreadTotal: Math.max(
+            0,
+            state.unreadTotal -
+              Number(
+                state.notifications.some(
+                  (notification) => notification.id === id && notification.status === 'unread'
+                )
+              )
+          ),
           notifications: state.notifications.map((notification) =>
             notification.id === id ? { ...notification, status: 'read' as const } : notification
           )
@@ -90,14 +104,11 @@ export const useNotificationStore = create<NotificationState>()((set, get) => ({
   },
 
   markAllAsRead: () => {
-    const ids = get()
-      .notifications.filter((notification) => notification.status === 'unread')
-      .map((notification) => notification.id);
-    if (ids.length === 0) return;
-    void markNotificationsAsRead(ids)
+    void markAllNotificationsAsRead()
       .then(() =>
         set((state) => ({
           error: '',
+          unreadTotal: 0,
           notifications: state.notifications.map((notification) => ({
             ...notification,
             status: 'read' as const
@@ -107,6 +118,5 @@ export const useNotificationStore = create<NotificationState>()((set, get) => ({
       .catch((error: unknown) => set({ error: message(error) }));
   },
 
-  unreadCount: () =>
-    get().notifications.filter((notification) => notification.status === 'unread').length
+  unreadCount: () => get().unreadTotal
 }));

@@ -1,14 +1,18 @@
 'use client';
 
 import { useState } from 'react';
+import { ProductFormDialog } from '@features/inventory/product/components/ProductFormDialog';
+import { CatalogAttributeDetailDialog } from './CatalogAttributeDetailDialog';
 import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
+import { useAccess } from '@core/access/AccessProvider';
 import type { TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
 import PageContainer from '@core/layout/PageContainer';
 import { Icons } from '@shared/components/Icons';
 import { DataTableActionGroup } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useServerList } from '@shared/hooks/useServerList';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import {
   AlertDialog,
@@ -51,8 +55,7 @@ import {
 import type {
   CatalogAttribute,
   CatalogAttributeElement,
-  CatalogAttributeInput,
-  CatalogResponse
+  CatalogAttributeInput
 } from '@services/api/catalog/catalogTypes';
 import {
   createCatalogAttributeSchema,
@@ -73,39 +76,75 @@ function newElement(): CatalogAttributeElement {
   };
 }
 
-export function CatalogAttributePage({ data }: { data: CatalogResponse<CatalogAttribute> }) {
+export function CatalogAttributePage() {
   const { t } = useI18n();
-  const [items, setItems] = useState(data.items);
+  const { can } = useAccess();
+  const [detailId, setDetailId] = useState<number>();
   const [editing, setEditing] = useState<CatalogAttribute | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const canWriteName = can('attribute_create_edit.fields.name.update');
+  const canWriteStatus = can('attribute_create_edit.fields.status.update');
+  const canWriteItems = can('attribute_create_edit.fields.item_data.update');
+  const canEditItems =
+    canWriteItems &&
+    can('attribute_detail.fields.attribute_items.view') &&
+    can('attribute_detail.fields.color.view');
+  const canCreate = can('attribute_create_edit.create') && canWriteName;
+  const canEdit =
+    can('attribute_create_edit.update') && (canWriteName || canWriteStatus || canEditItems);
+  const canDelete = can('attributes.delete');
+  const canView = can('attribute_detail.view');
+  const canSeeActions = can('attributes.fields.action.view') && (canView || canEdit || canDelete);
+  const canSearch = can('attributes.search');
+  const canRefresh = can('attributes.reload');
+  const visibleColumns = new Set([
+    can('attributes.fields.row_index.view') && 'id',
+    can('attributes.fields.name.view') && 'name',
+    can('attributes.fields.status.view') && 'status',
+    canSeeActions && 'actions'
+  ]);
 
   async function save(values: CatalogAttributeInput) {
-    const response = await saveCatalogAttribute(values, editing?.id);
-    setItems(response.items);
+    await saveCatalogAttribute(values, editing?.id);
+    void list.refresh().catch(() => undefined);
     setFormOpen(false);
     setEditing(null);
     toast.success(t(editing ? 'catalog.updated' : 'catalog.created'));
   }
 
   async function remove(id: number) {
-    const response = await deleteCatalogAttribute(id);
-    setItems(response.items);
+    await deleteCatalogAttribute(id);
+    void list.refresh().catch(() => undefined);
     toast.success(t('catalog.deleted'));
   }
 
   async function refresh() {
-    const response = await getCatalogAttributes();
-    setItems(response.items);
+    await list.refresh();
     toast.success(t('catalog.refreshed'));
   }
 
   const columns = getAttributeColumns(
     t,
-    (item) => {
-      setEditing(item);
-      setFormOpen(true);
-    },
-    remove
+    canSearch,
+    canView ? (item) => setDetailId(item.id) : undefined,
+    canEdit
+      ? (item) => {
+          setEditing(item);
+          setFormOpen(true);
+        }
+      : undefined,
+    canDelete ? remove : undefined
+  ).filter((column) =>
+    visibleColumns.has('accessorKey' in column ? column.accessorKey : (column.id ?? ''))
+  );
+  const showRows = columns.length > 0;
+
+  const list = useServerList(
+    ['catalog-attributes'],
+    columns,
+    getCatalogAttributes,
+    (page) => page.total,
+    { enabled: showRows }
   );
 
   return (
@@ -114,10 +153,15 @@ export function CatalogAttributePage({ data }: { data: CatalogResponse<CatalogAt
         <DataListTable<CatalogAttribute, Omit<AttributeTableActionsProps, 'table'>>
           ariaLabel={t('catalog.attributes.title')}
           fillRows
+          showRows={showRows}
+          loading={list.loading}
+          error={list.error}
+          onRetry={canRefresh ? () => void list.refresh().catch(() => undefined) : undefined}
           options={{
-            data: items,
+            data: list.data?.items ?? [],
             columns,
-            mode: 'client',
+            mode: 'server',
+            pageCount: list.pageCount,
             shallow: true,
             debounceMs: 300,
             initialState: {
@@ -127,15 +171,17 @@ export function CatalogAttributePage({ data }: { data: CatalogResponse<CatalogAt
           }}
           actionComponent={AttributeTableActions}
           actionProps={{
-            onCreate: () => {
-              setEditing(null);
-              setFormOpen(true);
-            },
-            onRefresh: refresh
+            onCreate: canCreate
+              ? () => {
+                  setEditing(null);
+                  setFormOpen(true);
+                }
+              : undefined,
+            onRefresh: canRefresh && showRows ? refresh : undefined
           }}
         />
       </div>
-      {formOpen ? (
+      {formOpen && (editing ? canEdit : canCreate) ? (
         <AttributeFormDialog
           key={editing?.id ?? 'create'}
           record={editing}
@@ -145,7 +191,18 @@ export function CatalogAttributePage({ data }: { data: CatalogResponse<CatalogAt
             if (!open) setEditing(null);
           }}
           onSave={save}
+          fields={{
+            name: canWriteName,
+            status: canWriteStatus,
+            elements: editing ? canEditItems : canWriteItems
+          }}
         />
+      ) : null}
+      {canView && detailId !== undefined ? (
+        <CatalogAttributeDetailDialog attributeId={detailId} onClose={() => setDetailId(undefined)} />
+      ) : null}
+      {can('attribute_detail.fields.products_action.view') && can('product_create_edit.update') ? (
+        <ProductFormDialog />
       ) : null}
     </PageContainer>
   );
@@ -153,8 +210,10 @@ export function CatalogAttributePage({ data }: { data: CatalogResponse<CatalogAt
 
 function getAttributeColumns(
   t: Translate,
-  onEdit: (item: CatalogAttribute) => void,
-  onDelete: (id: number) => void
+  canSearch: boolean,
+  onView: ((item: CatalogAttribute) => void) | undefined,
+  onEdit?: (item: CatalogAttribute) => void,
+  onDelete?: (id: number) => void
 ): ColumnDef<DataTableFeatures, CatalogAttribute>[] {
   return [
     {
@@ -172,7 +231,7 @@ function getAttributeColumns(
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label={t('catalog.attributes.name')} />
       ),
-      enableColumnFilter: true,
+      enableColumnFilter: canSearch,
       meta: {
         label: t('catalog.attributes.name'),
         placeholder: t('catalog.search'),
@@ -185,13 +244,14 @@ function getAttributeColumns(
       accessorKey: 'status',
       header: t('customer.field.status'),
       meta: { label: t('customer.field.status') },
-      cell: ({ row }) => (
-        <Badge variant={row.original.status === 'active' ? 'default' : 'secondary'}>
-          {row.original.status === 'active'
-            ? t('customer.status.active')
-            : t('customer.status.inactive')}
-        </Badge>
-      )
+      cell: ({ row }) =>
+        row.original.status ? (
+          <Badge variant={row.original.status === 'active' ? 'default' : 'secondary'}>
+            {row.original.status === 'active'
+              ? t('customer.status.active')
+              : t('customer.status.inactive')}
+          </Badge>
+        ) : null
     },
     {
       id: 'actions',
@@ -199,7 +259,7 @@ function getAttributeColumns(
       enableHiding: false,
       enableSorting: false,
       cell: ({ row }) => (
-        <AttributeRowActions item={row.original} onEdit={onEdit} onDelete={onDelete} />
+        <AttributeRowActions item={row.original} onView={onView} onEdit={onEdit} onDelete={onDelete} />
       )
     }
   ];
@@ -207,33 +267,37 @@ function getAttributeColumns(
 
 function AttributeRowActions({
   item,
+  onView,
   onEdit,
   onDelete
 }: {
   item: CatalogAttribute;
-  onEdit: (item: CatalogAttribute) => void;
-  onDelete: (id: number) => void;
+  onView?: (item: CatalogAttribute) => void;
+  onEdit?: (item: CatalogAttribute) => void;
+  onDelete?: (id: number) => void;
 }) {
   const { t } = useI18n();
   const [deleteOpen, setDeleteOpen] = useState(false);
   return (
     <>
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('catalog.delete.title')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('catalog.delete.description', { name: item.name })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction variant='destructive' onClick={() => onDelete(item.id)}>
-              {t('customer.actions.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {onDelete ? (
+        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('catalog.delete.title')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('catalog.delete.description', { name: item.name })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+              <AlertDialogAction variant='destructive' onClick={() => onDelete(item.id)}>
+                {t('customer.actions.delete')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger render={<Button variant='outline' size='icon' />}>
           <span className='sr-only'>{t('customer.actions.openMenu')}</span>
@@ -243,14 +307,24 @@ function AttributeRowActions({
           <DropdownMenuGroup>
             <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
           </DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => onEdit(item)}>
-            <Icons.edit className='mr-2 size-4' />
-            {t('customer.actions.edit')}
-          </DropdownMenuItem>
-          <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
-            <Icons.trash className='mr-2 size-4' />
-            {t('customer.actions.delete')}
-          </DropdownMenuItem>
+          {onView ? (
+            <DropdownMenuItem onClick={() => onView(item)}>
+              <Icons.eye className='mr-2 size-4' />
+              {t('customer.actions.view')}
+            </DropdownMenuItem>
+          ) : null}
+          {onEdit ? (
+            <DropdownMenuItem onClick={() => onEdit(item)}>
+              <Icons.edit className='mr-2 size-4' />
+              {t('customer.actions.edit')}
+            </DropdownMenuItem>
+          ) : null}
+          {onDelete ? (
+            <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
+              <Icons.trash className='mr-2 size-4' />
+              {t('customer.actions.delete')}
+            </DropdownMenuItem>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </>
@@ -259,22 +333,26 @@ function AttributeRowActions({
 
 interface AttributeTableActionsProps {
   table: ReactTable<DataTableFeatures, CatalogAttribute, unknown>;
-  onCreate: () => void;
-  onRefresh: () => void;
+  onCreate?: () => void;
+  onRefresh?: () => void;
 }
 
 function AttributeTableActions({ onCreate, onRefresh }: AttributeTableActionsProps) {
   const { t } = useI18n();
   return (
     <DataTableActionGroup>
-      <Button onClick={onCreate}>
-        <Icons.add data-icon='inline-start' />
-        {t('warehouse.add')}
-      </Button>
-      <Button variant='outline' onClick={onRefresh}>
-        <Icons.refresh data-icon='inline-start' />
-        {t('customer.toolbar.refresh')}
-      </Button>
+      {onCreate ? (
+        <Button onClick={onCreate}>
+          <Icons.add data-icon='inline-start' />
+          {t('warehouse.add')}
+        </Button>
+      ) : null}
+      {onRefresh ? (
+        <Button variant='outline' onClick={onRefresh}>
+          <Icons.refresh data-icon='inline-start' />
+          {t('customer.toolbar.refresh')}
+        </Button>
+      ) : null}
     </DataTableActionGroup>
   );
 }
@@ -283,25 +361,37 @@ function AttributeFormDialog({
   record,
   open,
   onOpenChange,
-  onSave
+  onSave,
+  fields
 }: {
   record: CatalogAttribute | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (values: CatalogAttributeInput) => void;
+  onSave: (values: CatalogAttributeInput) => Promise<void>;
+  fields: { name: boolean; status: boolean; elements: boolean };
 }) {
   const { t } = useI18n();
   const defaultValues: CatalogAttributeFormValues = {
     name: record?.name ?? '',
-    status: record?.status ?? 'active',
+    status: record ? (record.status ?? '') : 'active',
     elements: record?.elements.length
       ? record.elements.map((element) => ({ ...element }))
       : [newElement()]
   };
   const form = useAppForm({
     defaultValues,
-    validators: { onSubmit: createCatalogAttributeSchema(t) },
-    onSubmit: ({ value }) => onSave(value)
+    validators: { onSubmit: createCatalogAttributeSchema(t, fields) },
+    onSubmit: async ({ value }) => {
+      try {
+        await onSave({
+          name: fields.name ? value.name : undefined,
+          status: fields.status ? value.status || undefined : undefined,
+          elements: fields.elements ? value.elements : undefined
+        });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t('common.error'));
+      }
+    }
   });
 
   return (
@@ -325,121 +415,127 @@ function AttributeFormDialog({
               form.handleSubmit();
             }}
           >
-            <form.AppField
-              name='name'
-              children={(field) => (
-                <field.TextField
-                  label={t('catalog.attributes.name')}
-                  description={t('catalog.attributes.nameHelp')}
-                  autoFocus
-                  required
-                />
-              )}
-            />
-
-            <form.AppField
-              name='status'
-              children={(field) => (
-                <field.RadioGroupField
-                  label={t('customer.field.status')}
-                  required
-                  options={[
-                    { value: 'active', label: t('customer.status.active') },
-                    { value: 'inactive', label: t('customer.status.inactive') }
-                  ]}
-                />
-              )}
-            />
-
-            <div className='space-y-3'>
-              <div className='hidden grid-cols-[minmax(12rem,1fr)_10rem_minmax(14rem,1fr)_auto] gap-3 px-3 text-sm font-medium md:grid'>
-                <span>{t('catalog.attributes.elementName')}</span>
-                <span>{t('catalog.attributes.color')}</span>
-                <span>{t('catalog.attributes.image')}</span>
-                <span className='sr-only'>{t('product.action.actions')}</span>
-              </div>
-              <form.Field
-                name='elements'
-                mode='array'
-                children={(elementsField) => (
-                  <div className='space-y-3'>
-                    {elementsField.state.value.map((element, index) => (
-                      <div
-                        key={element.id}
-                        className='grid gap-3 rounded-xl border bg-muted/20 p-3 md:grid-cols-[minmax(12rem,1fr)_10rem_minmax(14rem,1fr)_auto] md:items-start'
-                      >
-                        <form.AppField
-                          name={`elements[${index}].name`}
-                          children={(field) => (
-                            <field.TextField
-                              label={t('catalog.attributes.elementName')}
-                              placeholder={t('catalog.attributes.valuePlaceholder')}
-                              required
-                            />
-                          )}
-                        />
-                        <form.Field
-                          name={`elements[${index}].color`}
-                          children={(field) => (
-                            <Field>
-                              <FieldLabel htmlFor={`attribute-color-${index}`}>
-                                {t('catalog.attributes.color')}
-                              </FieldLabel>
-                              <Input
-                                id={`attribute-color-${index}`}
-                                type='color'
-                                className='h-9 w-full cursor-pointer p-1'
-                                value={field.state.value}
-                                onChange={(event) => field.handleChange(event.target.value)}
-                              />
-                            </Field>
-                          )}
-                        />
-                        <form.Field
-                          name={`elements[${index}].imageName`}
-                          children={(field) => (
-                            <Field>
-                              <FieldLabel htmlFor={`attribute-image-${index}`}>
-                                {t('catalog.attributes.image')}
-                              </FieldLabel>
-                              <Input
-                                id={`attribute-image-${index}`}
-                                type='file'
-                                accept='image/png,image/jpeg'
-                                onChange={(event) =>
-                                  field.handleChange(event.target.files?.[0]?.name ?? null)
-                                }
-                              />
-                            </Field>
-                          )}
-                        />
-                        <Button
-                          type='button'
-                          variant='outline'
-                          size='icon'
-                          className='mt-7 text-destructive hover:text-destructive'
-                          aria-label={t('catalog.attributes.removeElement', { index: index + 1 })}
-                          onClick={() => elementsField.removeValue(index)}
-                        >
-                          <Icons.trash className='size-4' />
-                        </Button>
-                      </div>
-                    ))}
-                    {elementsField.state.meta.errors.length ? (
-                      <FieldError errors={elementsField.state.meta.errors} />
-                    ) : null}
-                    <Button
-                      type='button'
-                      variant='outline'
-                      onClick={() => elementsField.pushValue(newElement())}
-                    >
-                      <Icons.add data-icon='inline-start' />
-                      {t('catalog.attributes.addElement')}
-                    </Button>
-                  </div>
+            {fields.name ? (
+              <form.AppField
+                name='name'
+                children={(field) => (
+                  <field.TextField
+                    label={t('catalog.attributes.name')}
+                    description={t('catalog.attributes.nameHelp')}
+                    autoFocus
+                    required
+                  />
                 )}
               />
-            </div>
+            ) : null}
+
+            {fields.status ? (
+              <form.AppField
+                name='status'
+                children={(field) => (
+                  <field.RadioGroupField
+                    label={t('customer.field.status')}
+                    required
+                    options={[
+                      { value: 'active', label: t('customer.status.active') },
+                      { value: 'inactive', label: t('customer.status.inactive') }
+                    ]}
+                  />
+                )}
+              />
+            ) : null}
+
+            {fields.elements ? (
+              <div className='space-y-3'>
+                <div className='hidden grid-cols-[minmax(12rem,1fr)_10rem_minmax(14rem,1fr)_auto] gap-3 px-3 text-sm font-medium md:grid'>
+                  <span>{t('catalog.attributes.elementName')}</span>
+                  <span>{t('catalog.attributes.color')}</span>
+                  <span>{t('catalog.attributes.image')}</span>
+                  <span className='sr-only'>{t('product.action.actions')}</span>
+                </div>
+                <form.Field
+                  name='elements'
+                  mode='array'
+                  children={(elementsField) => (
+                    <div className='space-y-3'>
+                      {elementsField.state.value.map((element, index) => (
+                        <div
+                          key={element.id}
+                          className='grid gap-3 rounded-xl border bg-muted/20 p-3 md:grid-cols-[minmax(12rem,1fr)_10rem_minmax(14rem,1fr)_auto] md:items-start'
+                        >
+                          <form.AppField
+                            name={`elements[${index}].name`}
+                            children={(field) => (
+                              <field.TextField
+                                label={t('catalog.attributes.elementName')}
+                                placeholder={t('catalog.attributes.valuePlaceholder')}
+                                required
+                              />
+                            )}
+                          />
+                          <form.Field
+                            name={`elements[${index}].color`}
+                            children={(field) => (
+                              <Field>
+                                <FieldLabel htmlFor={`attribute-color-${index}`}>
+                                  {t('catalog.attributes.color')}
+                                </FieldLabel>
+                                <Input
+                                  id={`attribute-color-${index}`}
+                                  type='color'
+                                  className='h-9 w-full cursor-pointer p-1'
+                                  value={field.state.value}
+                                  onChange={(event) => field.handleChange(event.target.value)}
+                                />
+                              </Field>
+                            )}
+                          />
+                          <form.Field
+                            name={`elements[${index}].imageName`}
+                            children={(field) => (
+                              <Field>
+                                <FieldLabel htmlFor={`attribute-image-${index}`}>
+                                  {t('catalog.attributes.image')}
+                                </FieldLabel>
+                                <Input
+                                  id={`attribute-image-${index}`}
+                                  type='file'
+                                  accept='image/png,image/jpeg'
+                                  onChange={(event) =>
+                                    field.handleChange(event.target.files?.[0]?.name ?? null)
+                                  }
+                                />
+                              </Field>
+                            )}
+                          />
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='icon'
+                            className='mt-7 text-destructive hover:text-destructive'
+                            aria-label={t('catalog.attributes.removeElement', { index: index + 1 })}
+                            onClick={() => elementsField.removeValue(index)}
+                          >
+                            <Icons.trash className='size-4' />
+                          </Button>
+                        </div>
+                      ))}
+                      {elementsField.state.meta.errors.length ? (
+                        <FieldError errors={elementsField.state.meta.errors} />
+                      ) : null}
+                      <Button
+                        type='button'
+                        variant='outline'
+                        onClick={() => elementsField.pushValue(newElement())}
+                      >
+                        <Icons.add data-icon='inline-start' />
+                        {t('catalog.attributes.addElement')}
+                      </Button>
+                    </div>
+                  )}
+                />
+              </div>
+            ) : null}
           </form>
         </ScrollArea>
         <DialogFooter className='mx-0 mb-0 rounded-b-xl px-6 py-4'>

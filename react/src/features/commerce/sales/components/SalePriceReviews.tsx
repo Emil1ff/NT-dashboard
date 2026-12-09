@@ -10,6 +10,8 @@ import { useI18n } from '@core/i18n/I18nProvider';
 import { formatCurrency, type TranslationKey } from '@core/i18n/i18n';
 import { usePosBranch } from '@core/layout/PosBranchGate';
 import PageContainer from '@core/layout/PageContainer';
+import { useListRequest } from '@shared/hooks/useListRequest';
+import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import {
   Dialog,
@@ -47,6 +49,8 @@ export function SalePriceReviews() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [review, setReview] = useState<SalePriceReview | null>(null);
+  const columns = reviewColumns(t, setReview);
+  const { query: tableQuery } = useListRequest(columns, 20);
   const query = useQuery({
     queryKey: [
       'sale-price-reviews',
@@ -56,15 +60,15 @@ export function SalePriceReviews() {
       status,
       report,
       fromDate,
-      toDate
+      toDate,
+      tableQuery
     ],
     queryFn: ({ signal }) =>
-      getSalePriceReviews(page, signal, status, report, fromDate, toDate, perPage),
+      getSalePriceReviews(page, signal, status, report, fromDate, toDate, perPage, tableQuery),
     enabled: canList,
     retry: false
   });
   const title = t(report ? 'sales.approval.report' : 'sales.approval.title');
-  const columns = reviewColumns(t, setReview);
 
   return (
     <PageContainer pageTitle={title} access={canList} scrollMode='contained'>
@@ -349,10 +353,14 @@ function reviewColumns(
   t: (key: TranslationKey) => string,
   setReview: (row: SalePriceReview) => void
 ): ColumnDef<DataTableFeatures, SalePriceReview>[] {
-  const column = (accessorKey: string, header: TranslationKey) => ({
+  const column = (
+    accessorKey: string,
+    header: TranslationKey
+  ): ColumnDef<DataTableFeatures, SalePriceReview> => ({
     accessorKey,
-    header: t(header),
-    enableSorting: false
+    header: ({ column }) => <DataTableColumnHeader column={column} label={t(header)} />,
+    enableColumnFilter: true,
+    meta: { label: t(header), variant: 'text' as const }
   });
   return [
     { accessorKey: 'id', header: 'ID', enableSorting: false, enableHiding: false },
@@ -368,8 +376,9 @@ function reviewColumns(
     },
     {
       accessorKey: 'created_at',
-      header: t('documentEditor.field.date'),
-      enableSorting: false,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label={t('documentEditor.field.date')} />
+      ),
       cell: ({ row }) => row.original.created_at?.slice(0, 10)
     },
     {

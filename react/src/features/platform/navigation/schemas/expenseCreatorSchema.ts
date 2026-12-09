@@ -1,18 +1,22 @@
-import * as z from 'zod';
+import { z } from 'zod';
 
-export const expenseCreatorSchema = z.object({
-  category: z.string().min(1),
-  title: z.string().trim().min(1),
-  date: z.string().min(1),
-  paymentType: z.enum(['cash', 'bank', 'online']),
-  itemName: z.string(),
-  quantity: z.string().refine((value) => Number.isFinite(Number(value)) && Number(value) >= 0),
+export const methods = ['cash', 'bank', 'online'] as const;
+const lineSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  quantity: z
+    .string()
+    .refine((value) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0),
   amount: z.string().refine((value) => Number.isFinite(Number(value)) && Number(value) > 0),
-  notes: z.string()
+  note: z.string()
 });
-
-export type ExpenseCreatorValues = z.infer<typeof expenseCreatorSchema>;
-
-export const emptyExpenseCreator: ExpenseCreatorValues = {
-  category: '', title: '', date: '', paymentType: 'cash', itemName: '', quantity: '1', amount: '', notes: ''
-};
+export const expenseSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  category: z.string().min(1),
+  date: z.string().min(1),
+  payment: z.enum([...methods, '']),
+  notes: z.string().max(500),
+  items: z.array(lineSchema).min(1)
+});
+export type Line = z.infer<typeof lineSchema>;
+export type ExpenseFormValues = z.infer<typeof expenseSchema>;

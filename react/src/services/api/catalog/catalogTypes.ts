@@ -14,22 +14,28 @@ export interface CatalogAttributeElement {
   name: string;
   color: string;
   imageName: string | null;
+  imageUrl?: string;
 }
 
 export interface CatalogAttribute {
   id: number;
   name: string;
-  status: 'active' | 'inactive';
+  status?: 'active' | 'inactive';
   elements: CatalogAttributeElement[];
 }
 
-export interface CatalogAttributeInput {
-  name: string;
-  status: 'active' | 'inactive';
-  elements: CatalogAttributeElement[];
+export interface CatalogAttributeProduct {
+  id: number;
+  name?: string;
+  code?: string;
+  category?: string;
+  stockQuantity?: number;
 }
+
+export type CatalogAttributeInput = Partial<Omit<CatalogAttribute, 'id'>>;
 
 export interface CatalogResponse<T> {
   success: true;
+  total: number;
   items: T[];
 }

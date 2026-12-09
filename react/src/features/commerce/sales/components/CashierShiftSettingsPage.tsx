@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { useStore } from '@tanstack/react-form';
-import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import PageContainer from '@core/layout/PageContainer';
@@ -12,6 +11,7 @@ import {
   type ShiftSetting,
   type ShiftSettings
 } from '@services/api/cashierShift/cashierShiftApi';
+import { useServerList } from '@shared/hooks/useServerList';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { Button } from '@shared/components/ui/Button';
@@ -31,12 +31,14 @@ import { cashierAmountPattern, shiftSettingSchema } from '../schemas/cashierShif
 export function CashierShiftSettingsPage() {
   const { selectedBranch } = usePosBranch();
   const { t } = useI18n();
-  const settings = useQuery({
-    queryKey: ['shift-settings', selectedBranch.id],
-    queryFn: ({ signal }) => getShiftSettings(signal)
-  });
   const [selected, setSelected] = useState<ShiftSetting | null>();
   const title = t('navigation.Kassa növbəsi ayarları');
+  const settings = useServerList(
+    ['shift-settings'],
+    settingsColumns(t, false, setSelected),
+    getShiftSettings,
+    (data) => data.total
+  );
   const columns = settingsColumns(t, settings.data?.options.can_edit === true, setSelected);
 
   return (
@@ -51,13 +53,14 @@ export function CashierShiftSettingsPage() {
     >
       <DataListTable<ShiftSetting>
         ariaLabel={title}
-        loading={settings.isPending}
-        error={settings.error?.message}
-        onRetry={() => void settings.refetch()}
+        loading={settings.loading}
+        error={settings.error}
+        onRetry={() => void settings.refresh().catch(() => undefined)}
         options={{
           data: settings.data?.data ?? [],
           columns,
-          mode: 'client',
+          mode: 'server',
+          pageCount: settings.pageCount,
           shallow: true,
           initialState: {
             pagination: { pageIndex: 0, pageSize: 20 },
@@ -74,7 +77,7 @@ export function CashierShiftSettingsPage() {
           onSaved={() => {
             toast.success(t('cashierShift.saved'));
             setSelected(undefined);
-            void settings.refetch();
+            void settings.refresh().catch(() => undefined);
           }}
         />
       )}

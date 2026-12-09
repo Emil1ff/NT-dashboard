@@ -7,7 +7,11 @@ export function createGiftCardIssueSchema(t: Translate) {
   return z
     .object({
       customerId: z.string(),
-      issueAmount: z.string(),
+      issueAmount: z
+        .number({ error: t('marketing.cards.issue.amountInvalid') })
+        .min(0.01, t('marketing.cards.issue.amountInvalid'))
+        .optional()
+        .refine((amount) => amount !== undefined, t('marketing.cards.issue.amountInvalid')),
       paymentType: z.enum(['cash', 'bank', 'online']),
       paymentDate: z.string(),
       bankAccountNumber: z.string(),
@@ -16,14 +20,6 @@ export function createGiftCardIssueSchema(t: Translate) {
       note: z.string().max(1000)
     })
     .superRefine((values, context) => {
-      const amount = Number(values.issueAmount);
-      if (!Number.isFinite(amount) || amount <= 0) {
-        context.addIssue({
-          code: 'custom',
-          path: ['issueAmount'],
-          message: t('marketing.cards.issue.amountInvalid')
-        });
-      }
       if (values.paymentType === 'bank') {
         for (const field of ['bankAccountNumber', 'bankTransactionNumber', 'bankDate'] as const) {
           if (!values[field].trim()) {

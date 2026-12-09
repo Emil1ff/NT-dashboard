@@ -23,14 +23,8 @@ import {
   DialogTitle
 } from '@shared/components/ui/Dialog';
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@shared/components/ui/Field';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@shared/components/ui/Select';
+import { LookupCombobox } from '@shared/components/forms/LookupCombobox';
+import { usePosBranch } from '@core/layout/PosBranchGate';
 import { ScrollArea } from '@shared/components/ui/ScrollArea';
 import { useAppForm } from '@shared/lib/form';
 import { getCatalogAttributes, getCatalogUnits } from '@services/api/catalog/catalogApi';
@@ -41,7 +35,7 @@ import type {
   ProductMutationPayload
 } from '@services/api/product/productTypes';
 import { getProductCatalog } from '@services/api/productCatalog/productCatalogApi';
-import { getWarehouseOptions } from '@services/api/warehouse/warehouseApi';
+import { loadWarehousePage } from '@services/api/warehouse/warehouseApi';
 import {
   createProductManagementSchema,
   type ProductManagementFormValues
@@ -151,6 +145,7 @@ function productValues(product: Product, fallback?: Product): ProductManagementF
 }
 
 export function ProductFormDialog() {
+  const { selectedBranch } = usePosBranch();
   const dispatch = useAppDispatch();
   const open = useAppSelector(selectProductFormOpen);
   const listProduct = useAppSelector(selectProductFormRecord);
@@ -168,7 +163,6 @@ export function ProductFormDialog() {
   const [measurements, setMeasurements] = useState<Array<{ value: string; label: string }>>([]);
   const [attributes, setAttributes] = useState<Array<{ id: number; name: string }>>([]);
   const [attributeIds, setAttributeIds] = useState<number[]>([]);
-  const [warehouses, setWarehouses] = useState<Array<{ id: number; name: string }>>([]);
   const [warehouseId, setWarehouseId] = useState(0);
   const formAccess = editing ? detailProduct?.formAccess : (createFormAccess ?? undefined);
   const fieldVisible = (field: string, lookup?: string) => {
@@ -272,12 +266,11 @@ export function ProductFormDialog() {
       setMeasurements([]);
       setAttributes([]);
       setAttributeIds([]);
-      setWarehouses([]);
       setWarehouseId(0);
       form.reset(newValues());
     });
-    void Promise.all([getProductCreateInfo(), getWarehouseOptions()])
-      .then(([info, warehouseData]) => {
+    void getProductCreateInfo()
+      .then((info) => {
         if (controller.signal.aborted) return;
         setCreateFormAccess(info.formAccess);
         setCategories(info.categories.map(({ name }) => ({ value: name, label: name })));
@@ -290,7 +283,6 @@ export function ProductFormDialog() {
           label: name
         }));
         setMeasurements(measurementOptions);
-        setWarehouses(warehouseData);
         const values = newValues();
         setAttributeIds([]);
         if (info.barcode) values.barcode = info.barcode;
@@ -328,7 +320,6 @@ export function ProductFormDialog() {
       setMeasurements([]);
       setAttributes([]);
       setAttributeIds([]);
-      setWarehouses([]);
       setWarehouseId(0);
       form.reset(newValues());
     });
@@ -750,27 +741,17 @@ export function ProductFormDialog() {
                     </form.Subscribe>
                     {!editing ? (
                       <Field>
-                        <FieldLabel>{t('sales.warehouse')}</FieldLabel>
-                        <Select
+                        <FieldLabel htmlFor='product-stock-warehouse'>
+                          {t('sales.warehouse')}
+                        </FieldLabel>
+                        <LookupCombobox
+                          id='product-stock-warehouse'
                           value={warehouseId ? String(warehouseId) : ''}
                           onValueChange={(value) => setWarehouseId(Number(value))}
-                        >
-                          <SelectTrigger className='w-full'>
-                            <SelectValue>
-                              {warehouses.find((item) => item.id === warehouseId)?.name ??
-                                t('sales.warehouse')}
-                            </SelectValue>
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              {warehouses.map((item) => (
-                                <SelectItem key={item.id} value={String(item.id)}>
-                                  {item.name}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
+                          loadPage={loadWarehousePage}
+                          lookupKey={['warehouses', selectedBranch.id]}
+                          clearable
+                        />
                       </Field>
                     ) : null}
                     <PermissionBoundary

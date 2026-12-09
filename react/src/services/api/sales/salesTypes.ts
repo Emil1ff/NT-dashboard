@@ -62,21 +62,80 @@ export interface SaleRecord {
   deliveryStatus?: InvoiceDeliveryStatus;
 }
 
+export interface SaleExpense {
+  title: string;
+  category: number;
+  amount: number;
+  customer_amount: number | null;
+  customer_charge: boolean;
+  show_on_receipt: boolean;
+  paid: boolean;
+  payment_type: 'cash' | 'bank' | 'online';
+  notes?: string;
+}
+
+export interface SaleExpenseOptions {
+  allowed: boolean;
+  canPay: boolean;
+  canNote: boolean;
+  canCreateCategory: boolean;
+  categories: SaleOption[];
+}
+
+export type SaleMarketingCardType = 'gift_card' | 'customer_card';
+
+export interface SaleMarketingCard {
+  id: number;
+  type: SaleMarketingCardType;
+  name?: string;
+  barcode?: string;
+  balance?: number;
+  useForPayment: boolean;
+}
+
+export interface SaleCardQuote {
+  applied: number;
+  cards: Array<Pick<SaleMarketingCard, 'id' | 'name' | 'barcode' | 'balance'> & { applied: number }>;
+}
+
+export interface SaleCouponLine {
+  discount: number;
+  discount_type: 'fixed' | 'percent';
+}
+
+export type SaleBankField = 'ac_no' | 't_no' | 'date';
+export type SaleBankInfo = Partial<Record<SaleBankField, string>>;
+
+export interface SalePaymentAllocation {
+  type: SalePaymentType;
+  received: number;
+  amount: number;
+}
+
 export interface SaleInput {
+  orderedDraft?: { id: string; version: number };
   mode: SaleMode;
   customerId?: number;
+  representativeId?: number;
   walkIn?: { name: string; phone: string };
   storeId?: number;
   warehouseId?: number;
   items: SaleLineInput[];
+  expenses?: SaleExpense[];
   discountPercent?: number;
+  fixedDiscount?: number;
   notes?: string;
   date?: string;
   dueDate?: string;
   paid?: number;
   received?: number;
+  bankInfo?: SaleBankInfo;
+  paymentAllocations?: SalePaymentAllocation[];
+  couponCode?: string;
+  marketingCards?: SaleMarketingCard[];
+  loyaltyCardId?: number;
   creditSale: boolean;
-  paymentType: SalePaymentType;
+  paymentType: SalePaymentType | SaleMarketingCardType;
   deliveryStatus?: SaleDeliveryStatus;
   billing?: SaleAddress;
   shipping?: SaleAddress & { printOnReceipt?: boolean };
@@ -104,6 +163,7 @@ export interface SaleLineInput {
   quantity: number;
   unitPrice: number;
   discountPercent: number;
+  stock?: number | null;
   orderFromSupplier?: boolean;
   supplierId?: number;
   expectedDate?: string;
@@ -135,14 +195,23 @@ export interface SaleOptions {
 
 export interface HeldSaleDraft {
   customerId: number;
+  representativeId?: number;
   walkIn?: SaleInput['walkIn'];
   warehouseId: number;
   items: Array<SaleLineInput & { stock: number | null }>;
+  expenses?: SaleExpense[];
   date: string;
   dueDate: string;
   discountPercent: number;
+  fixedDiscount?: number;
   paid: number;
   paymentType: SalePaymentType;
+  bankInfo?: SaleBankInfo;
+  paymentAllocations?: SalePaymentAllocation[];
+  couponCode?: string;
+  couponLines?: SaleCouponLine[];
+  marketingCards?: SaleMarketingCard[];
+  cardQuote?: SaleCardQuote;
   creditSale: boolean;
   delivery: boolean;
   notes: string;

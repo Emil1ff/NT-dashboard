@@ -14,6 +14,7 @@ export interface DataTableColumnMeta {
 }
 
 export interface DataTableQueryKeys {
+  filterPrefix?: string;
   page: string;
   perPage: string;
   sort: string;

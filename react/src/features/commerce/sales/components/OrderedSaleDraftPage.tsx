@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { formatCurrency, type Locale } from '@core/i18n/i18n';
@@ -11,6 +11,7 @@ import PageContainer from '@core/layout/PageContainer';
 import { Icons } from '@shared/components/Icons';
 import { ApiRecordDetailDialog } from '@shared/components/ApiRecordDetailDialog';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useServerList } from '@shared/hooks/useServerList';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import { Button } from '@shared/components/ui/Button';
 import {
@@ -23,110 +24,29 @@ import {
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import {
-  createOrderedSaleDraft,
   deleteOrderedSaleDraft,
   getOrderedSaleDraft,
   getOrderedSaleDraftHistory,
-  getOrderedSaleDraftOptions,
   getOrderedSaleDraftPrintHtml,
   getOrderedSaleDrafts,
-  updateOrderedSaleDraft,
-  type OrderedSaleDraftDetail,
-  type OrderedSaleDraftFormValues,
-  type OrderedSaleDraftOption,
   type OrderedSaleDraftSummary
 } from '@services/api/accounting/orderedSaleDraftApi';
-import { OrderedSaleDraftEditorDialog } from './OrderedSaleDraftEditorDialog';
-
-interface DraftOptions {
-  warehouses: OrderedSaleDraftOption[];
-  customers: OrderedSaleDraftOption[];
-}
 
 export function OrderedSaleDraftPage() {
   const { locale, t } = useI18n();
   const { can } = useAccess();
+  const canListDrafts = can('invoice_backorder_create.draft.update');
+  const canEditItems = can('invoice_backorder_create.fields.items.update') &&
+    can('invoice_backorder_create.fields.quantity.update');
+  const canWriteProducts = can('invoice_backorder_create.fields.product_stock_id.update') &&
+    can('invoice_backorder_create.fields.product_info_id.update');
+  const canCreateDraft = can('invoice_backorder_create.draft.create') && canEditItems && canWriteProducts;
   const navigate = useNavigate();
-  const [items, setItems] = useState<OrderedSaleDraftSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editing, setEditing] = useState<OrderedSaleDraftDetail | null>(null);
-  const [options, setOptions] = useState<DraftOptions>({ warehouses: [], customers: [] });
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
-  const load = useCallback(async (requestedPage: number) => {
-    setLoading(true);
-    try {
-      const result = await getOrderedSaleDrafts(requestedPage);
-      setItems(result.items);
-      setPage(result.page);
-      setHasMore(result.hasMore);
-      setError('');
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const result = await getOrderedSaleDrafts(1);
-        if (!active) return;
-        setItems(result.items);
-        setPage(result.page);
-        setHasMore(result.hasMore);
-        setError('');
-      } catch (reason) {
-        if (active) setError(reason instanceof Error ? reason.message : String(reason));
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  async function loadOptions(): Promise<DraftOptions> {
-    const result = await getOrderedSaleDraftOptions();
-    setOptions(result);
-    return result;
-  }
-
-  async function create() {
-    try {
-      await loadOptions();
-      setEditing(null);
-      setEditorOpen(true);
-    } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : String(reason));
-    }
-  }
-
-  async function edit(item: OrderedSaleDraftSummary) {
-    try {
-      const [draft] = await Promise.all([getOrderedSaleDraft(item.id), loadOptions()]);
-      setEditing(draft);
-      setEditorOpen(true);
-    } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : String(reason));
-    }
-  }
-
-  async function save(values: OrderedSaleDraftFormValues) {
-    if (editing) await updateOrderedSaleDraft(editing, values);
-    else await createOrderedSaleDraft(values);
-    setEditorOpen(false);
-    setEditing(null);
-    await load(page);
-    toast.success(t(editing ? 'orderedSales.updated' : 'orderedSales.created'));
+  function edit(item: OrderedSaleDraftSummary) {
+    navigate('/dashboard/accounting/order-sales/create?draft=' + encodeURIComponent(item.id));
   }
 
   async function show(item: OrderedSaleDraftSummary) {
@@ -156,7 +76,7 @@ export function OrderedSaleDraftPage() {
     if (!window.confirm(t('orderedSales.deleteConfirm'))) return;
     try {
       await deleteOrderedSaleDraft(item.id, item.version);
-      await load(page);
+      await list.refresh().catch(() => undefined);
       toast.success(t('orderedSales.deleted'));
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : String(reason));
@@ -184,75 +104,67 @@ export function OrderedSaleDraftPage() {
   const columns = getOrderedSaleDraftColumns({
     t,
     locale,
-    onView: show,
-    onEdit: edit,
-    onPrint: print,
-    onDelete: remove
+    onView: canEditItems ? show : undefined,
+    onEdit: canEditItems && canWriteProducts ? edit : undefined,
+    onPrint: canEditItems && can('invoice_detail.print') ? print : undefined,
+    onDelete: can('invoice_backorder_create.draft.delete') ? remove : undefined
+  }).map((column) => {
+    if ('accessorKey' in column && column.accessorKey === 'id') {
+      return {
+        ...column,
+        enableColumnFilter: true,
+        meta: { label: 'ID', variant: 'text' as const }
+      };
+    }
+    return 'accessorKey' in column && column.accessorKey === 'updatedAt'
+      ? column
+      : { ...column, enableSorting: false };
   });
+  const list = useServerList(
+    ['ordered-sale-drafts'],
+    columns,
+    getOrderedSaleDrafts,
+    (data) => data.total,
+    { pageSize: 50, enabled: canListDrafts }
+  );
 
   return (
-    <PageContainer pageTitle={t('orderedSales.title')} scrollMode='contained'>
+    <PageContainer pageTitle={t('orderedSales.title')} scrollMode='contained' access={canListDrafts}>
       <div className='flex min-h-0 flex-1 flex-col gap-3'>
         <div className='flex items-center justify-end gap-2'>
-          <Button variant='outline' onClick={() => navigate('/dashboard/accounting/order-sales')}>
+          <Button variant='outline' onClick={() => navigate('/dashboard/accounting/order-sales/create')}>
             {t('sales.checkout.orderTitle')}
           </Button>
-          {can('invoice_backorder_create.draft.create') ? (
-            <Button onClick={() => void create()}>
+          {canCreateDraft ? (
+            <Button onClick={() => navigate('/dashboard/accounting/order-sales/create?draft_mode=1')}>
               <Icons.add data-icon='inline-start' />
               {t('orderedSales.create')}
             </Button>
           ) : null}
-          <Button variant='outline' onClick={() => void load(page)}>
-            <Icons.refresh data-icon='inline-start' />
-            {t('customer.toolbar.refresh')}
-          </Button>
+          {canListDrafts && (
+            <Button variant='outline' onClick={() => void list.refresh().catch(() => undefined)}>
+              <Icons.refresh data-icon='inline-start' />
+              {t('customer.toolbar.refresh')}
+            </Button>
+          )}
         </div>
-        {error ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {error}
-          </p>
-        ) : null}
-        {loading ? <p className='text-sm text-muted-foreground'>{t('branch.loading')}</p> : null}
-        {!loading && !error ? (
-          <div className='flex min-h-0 flex-1 flex-col gap-3'>
-            <DataListTable<OrderedSaleDraftSummary>
-              ariaLabel={t('orderedSales.title')}
-              fillRows
-              options={{
-                data: items,
-                columns,
-                mode: 'client',
-                shallow: true,
-                getRowId: (item) => item.id,
-                initialState: { pagination: { pageIndex: 0, pageSize: 50 } }
-              }}
-            />
-            <div className='flex justify-end gap-2'>
-              <Button variant='outline' disabled={page <= 1} onClick={() => void load(page - 1)}>
-                {t('common.previous')}
-              </Button>
-              <Button variant='outline' disabled={!hasMore} onClick={() => void load(page + 1)}>
-                {t('common.next')}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </div>
-      {editorOpen ? (
-        <OrderedSaleDraftEditorDialog
-          key={editing?.id ?? 'new'}
-          open
-          draft={editing}
-          warehouses={options.warehouses}
-          customers={options.customers}
-          onOpenChange={(open) => {
-            setEditorOpen(open);
-            if (!open) setEditing(null);
+        {canListDrafts && <DataListTable<OrderedSaleDraftSummary>
+          ariaLabel={t('orderedSales.title')}
+          fillRows
+          loading={list.loading}
+          error={list.error}
+          onRetry={() => void list.refresh().catch(() => undefined)}
+          options={{
+            data: list.data?.items ?? [],
+            columns,
+            mode: 'server',
+            pageCount: list.pageCount,
+            shallow: true,
+            getRowId: (item) => item.id,
+            initialState: { pagination: { pageIndex: 0, pageSize: 50 } }
           }}
-          onSave={save}
-        />
-      ) : null}
+        />}
+      </div>
       {detail ? (
         <ApiRecordDetailDialog
           open
@@ -281,10 +193,10 @@ function getOrderedSaleDraftColumns({
 }: {
   t: Translate;
   locale: Locale;
-  onView: (item: OrderedSaleDraftSummary) => Promise<void>;
-  onEdit: (item: OrderedSaleDraftSummary) => Promise<void>;
-  onPrint: (item: OrderedSaleDraftSummary) => Promise<void>;
-  onDelete: (item: OrderedSaleDraftSummary) => Promise<void>;
+  onView?: (item: OrderedSaleDraftSummary) => Promise<void>;
+  onEdit?: (item: OrderedSaleDraftSummary) => void;
+  onPrint?: (item: OrderedSaleDraftSummary) => Promise<void>;
+  onDelete?: (item: OrderedSaleDraftSummary) => Promise<void>;
 }): ColumnDef<DataTableFeatures, OrderedSaleDraftSummary>[] {
   return [
     {
@@ -337,7 +249,7 @@ function getOrderedSaleDraftColumns({
       header: t('product.action.actions'),
       enableHiding: false,
       enableSorting: false,
-      cell: ({ row }) => (
+      cell: ({ row }) => (onView || onEdit || onPrint || onDelete) ? (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger render={<Button variant='outline' size='icon' />}>
             <span className='sr-only'>{t('customer.actions.openMenu')}</span>
@@ -347,21 +259,21 @@ function getOrderedSaleDraftColumns({
             <DropdownMenuGroup>
               <DropdownMenuLabel>{t('product.action.actions')}</DropdownMenuLabel>
             </DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => void onView(row.original)}>
+            {onView && <DropdownMenuItem onClick={() => void onView(row.original)}>
               <Icons.eye /> {t('customer.actions.view')}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void onEdit(row.original)}>
+            </DropdownMenuItem>}
+            {onEdit && <DropdownMenuItem onClick={() => void onEdit(row.original)}>
               <Icons.edit /> {t('management.action.edit')}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void onPrint(row.original)}>
+            </DropdownMenuItem>}
+            {onPrint && <DropdownMenuItem onClick={() => void onPrint(row.original)}>
               <Icons.printer /> {t('customer.toolbar.print')}
-            </DropdownMenuItem>
-            <DropdownMenuItem variant='destructive' onClick={() => void onDelete(row.original)}>
+            </DropdownMenuItem>}
+            {onDelete && <DropdownMenuItem variant='destructive' onClick={() => void onDelete(row.original)}>
               <Icons.trash /> {t('customer.actions.delete')}
-            </DropdownMenuItem>
+            </DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
-      )
+      ) : null
     }
   ];
 }

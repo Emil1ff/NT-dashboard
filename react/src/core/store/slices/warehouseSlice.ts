@@ -15,6 +15,7 @@ interface WarehouseState {
   formOpen: boolean;
   formWarehouseId: number | null;
   deleteWarehouseId: number | null;
+  listRevision: number;
   listStatus: RequestStatus;
   saveStatus: RequestStatus;
   actionStatus: RequestStatus;
@@ -27,6 +28,7 @@ const initialState: WarehouseState = {
   formOpen: false,
   formWarehouseId: null,
   deleteWarehouseId: null,
+  listRevision: 0,
   listStatus: 'idle',
   saveStatus: 'idle',
   actionStatus: 'idle',
@@ -143,6 +145,7 @@ const warehouseSlice = createSlice({
         state.saveStatus = 'loading';
       })
       .addCase(createWarehouse.fulfilled, (state, action) => {
+        state.listRevision += 1;
         if (action.payload.isMain) state.warehouses.forEach((item) => (item.isMain = false));
         state.warehouses.unshift(action.payload);
         state.saveStatus = 'succeeded';
@@ -156,6 +159,7 @@ const warehouseSlice = createSlice({
         state.saveStatus = 'loading';
       })
       .addCase(updateWarehouse.fulfilled, (state, action) => {
+        state.listRevision += 1;
         if (action.payload.isMain) {
           state.warehouses.forEach((item) => {
             if (item.id !== action.payload.id) item.isMain = false;
@@ -175,6 +179,7 @@ const warehouseSlice = createSlice({
         state.actionStatus = 'loading';
       })
       .addCase(deleteWarehouse.fulfilled, (state, action) => {
+        state.listRevision += 1;
         state.warehouses = state.warehouses.filter((item) => item.id !== action.payload);
         state.actionStatus = 'succeeded';
         state.deleteWarehouseId = null;
@@ -185,6 +190,7 @@ const warehouseSlice = createSlice({
       });
   },
   selectors: {
+    selectWarehouseListRevision: (state) => state.listRevision,
     selectWarehouses: (state) => state.warehouses,
     selectWarehouseTransfers: (state) => state.transfers,
     selectWarehouseFormOpen: (state) => state.formOpen,
@@ -219,3 +225,4 @@ export const {
   selectWarehouses,
   selectWarehouseTransfers
 } = warehouseSlice.selectors;
+export const { selectWarehouseListRevision } = warehouseSlice.selectors;

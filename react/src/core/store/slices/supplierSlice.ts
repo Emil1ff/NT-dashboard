@@ -14,6 +14,7 @@ interface SupplierState {
   formSupplierId: number | null;
   importOpen: boolean;
   deleteSupplierId: number | null;
+  listRevision: number;
   listStatus: RequestStatus;
   saveStatus: RequestStatus;
   actionStatus: RequestStatus;
@@ -26,6 +27,7 @@ const initialState: SupplierState = {
   formSupplierId: null,
   importOpen: false,
   deleteSupplierId: null,
+  listRevision: 0,
   listStatus: 'idle',
   saveStatus: 'idle',
   actionStatus: 'idle',
@@ -160,6 +162,7 @@ const supplierSlice = createSlice({
         state.saveStatus = 'loading';
       })
       .addCase(createSupplier.fulfilled, (state, action) => {
+        state.listRevision += 1;
         state.items.unshift(action.payload);
         state.saveStatus = 'succeeded';
         state.formOpen = false;
@@ -172,6 +175,7 @@ const supplierSlice = createSlice({
         state.saveStatus = 'loading';
       })
       .addCase(updateSupplier.fulfilled, (state, action) => {
+        state.listRevision += 1;
         const index = state.items.findIndex((supplier) => supplier.id === action.payload.id);
         if (index !== -1) state.items[index] = action.payload;
         state.saveStatus = 'succeeded';
@@ -186,6 +190,7 @@ const supplierSlice = createSlice({
         state.actionStatus = 'loading';
       })
       .addCase(importSuppliers.fulfilled, (state, action) => {
+        state.listRevision += 1;
         state.items = action.payload.suppliers;
         state.actionStatus = 'succeeded';
         state.importOpen = false;
@@ -198,6 +203,7 @@ const supplierSlice = createSlice({
         state.actionStatus = 'loading';
       })
       .addCase(deleteSupplier.fulfilled, (state, action) => {
+        state.listRevision += 1;
         state.items = state.items.filter((supplier) => supplier.id !== action.payload);
         state.actionStatus = 'succeeded';
         state.deleteSupplierId = null;
@@ -208,6 +214,7 @@ const supplierSlice = createSlice({
       });
   },
   selectors: {
+    selectSupplierListRevision: (state) => state.listRevision,
     selectSuppliers: (state) => state.items,
     selectSupplierFormOpen: (state) => state.formOpen,
     selectSupplierFormRecord: (state) =>
@@ -244,3 +251,4 @@ export const {
   selectSupplierSaveStatus,
   selectSuppliers
 } = supplierSlice.selectors;
+export const { selectSupplierListRevision } = supplierSlice.selectors;

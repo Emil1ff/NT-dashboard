@@ -3,14 +3,17 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
+import { useAccess } from '@core/access/AccessProvider';
+import { ProductionActionConfirmation } from '../../components/ProductionActionItem';
 import { useI18n } from '@core/i18n/I18nProvider';
 import PageContainer from '@core/layout/PageContainer';
-import { ApiRecordDetailDialog } from '@shared/components/ApiRecordDetailDialog';
+import { ProductionOrderBatchDetailDialog } from '../../components/ProductionOrderBatchDetailDialog';
 import { Icons } from '@shared/components/Icons';
 import { DataTableActionGroup } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useServerList } from '@shared/hooks/useServerList';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
-import { Badge } from '@shared/components/ui/Badge';
+import { ProductionStatusBadge } from '../../components/ProductionStatusBadge';
 import { Button } from '@shared/components/ui/Button';
 import {
   DropdownMenu,
@@ -23,58 +26,54 @@ import {
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import {
   createProductionOrder,
-  getProductionOrderOptions,
-  getProductionOrders
+  getProductionOrders,
+  updateProductionOrder
 } from '@services/api/production/productionApi';
 import type {
   ProductionOrder,
-  ProductionOrderInput,
-  ProductionOrderOptions,
-  ProductionResponse
+  ProductionOrderInput
 } from '@services/api/production/productionTypes';
 import { ProductionOrderFormDialog } from './ProductionOrderFormDialog';
 
-export function ProductionOrdersPage({ data }: { data: ProductionResponse<ProductionOrder> }) {
+export function ProductionOrdersPage() {
   const { t } = useI18n();
-  const [items, setItems] = useState(data.items);
-  const [formOpen, setFormOpen] = useState(false);
-  const [formOptions, setFormOptions] = useState<ProductionOrderOptions | null>(null);
-  const [optionsLoading, setOptionsLoading] = useState(false);
-  const [optionsError, setOptionsError] = useState('');
+  const { can } = useAccess();
+  const [form, setForm] = useState<{ order?: ProductionOrder } | null>(null);
 
-  async function loadFormOptions() {
-    setOptionsLoading(true);
-    setOptionsError('');
-    setFormOptions(null);
-    try {
-      setFormOptions(await getProductionOrderOptions());
-    } catch (reason) {
-      setOptionsError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setOptionsLoading(false);
+  async function save(values: Partial<ProductionOrderInput>) {
+    if (form?.order && Object.keys(values).length === 0) {
+      setForm(null);
+      return;
     }
-  }
-
-  function openForm() {
-    setFormOpen(true);
-    void loadFormOptions();
-  }
-
-  async function save(values: ProductionOrderInput) {
-    const response = await createProductionOrder(values);
-    setItems(response.items);
-    setFormOpen(false);
+    const response = form?.order
+      ? await updateProductionOrder(form.order.id, values)
+      : await createProductionOrder(values);
+    void list.refresh().catch(() => undefined);
+    setForm(null);
     if (response.syncStatus === 'outbound_failed') {
       toast.error(t('production.order.syncFailed'));
     } else {
-      toast.success(t('production.order.created'));
+      toast.success(t(form?.order ? 'production.order.updated' : 'production.order.created'));
     }
   }
 
   async function refresh() {
-    setItems((await getProductionOrders()).items);
+    await list.refresh();
     toast.success(t('production.refreshed'));
   }
+
+  const columns = getColumns(
+    t,
+    can,
+    (order) => setForm({ order }),
+    () => void list.refresh().catch(() => undefined)
+  );
+  const list = useServerList(
+    ['production', 'orders'],
+    columns,
+    getProductionOrders,
+    (data) => data.total
+  );
 
   return (
     <PageContainer pageTitle={t('production.order.title')} scrollMode='contained'>
@@ -82,10 +81,14 @@ export function ProductionOrdersPage({ data }: { data: ProductionResponse<Produc
         <DataListTable<ProductionOrder, Omit<OrderActionsProps, 'table'>>
           ariaLabel={t('production.order.title')}
           fillRows
+          loading={list.loading}
+          error={list.error}
+          onRetry={() => void list.refresh().catch(() => undefined)}
           options={{
-            data: items,
-            columns: getColumns(t),
-            mode: 'client',
+            data: list.data?.items ?? [],
+            columns,
+            mode: 'server',
+            pageCount: list.pageCount,
             shallow: true,
             debounceMs: 300,
             initialState: {
@@ -94,27 +97,35 @@ export function ProductionOrdersPage({ data }: { data: ProductionResponse<Produc
             }
           }}
           actionComponent={OrderActions}
-          actionProps={{ onCreate: openForm, onRefresh: refresh }}
+          actionProps={{
+            onCreate: can('production_integration.orders.create') ? () => setForm({}) : undefined,
+            onRefresh: refresh
+          }}
         />
       </div>
-      {formOpen ? (
+      {form && (
         <ProductionOrderFormDialog
-          open={formOpen}
-          onOpenChange={setFormOpen}
+          key={form.order?.id ?? 'create'}
+          open
+          onOpenChange={(open) => {
+            if (!open) setForm(null);
+          }}
+          order={form.order}
           onSave={save}
-          options={formOptions}
-          optionsLoading={optionsLoading}
-          optionsError={optionsError}
-          onRetryOptions={() => void loadFormOptions()}
         />
-      ) : null}
+      )}
     </PageContainer>
   );
 }
 
 type Translate = ReturnType<typeof useI18n>['t'];
 
-function getColumns(t: Translate): ColumnDef<DataTableFeatures, ProductionOrder>[] {
+function getColumns(
+  t: Translate,
+  can: ReturnType<typeof useAccess>['can'],
+  onEdit: (order: ProductionOrder) => void,
+  onUpdated: () => void
+): ColumnDef<DataTableFeatures, ProductionOrder>[] {
   const column = (
     key: keyof ProductionOrder,
     label: Parameters<Translate>[0],
@@ -134,7 +145,17 @@ function getColumns(t: Translate): ColumnDef<DataTableFeatures, ProductionOrder>
         : {})
     }
   });
-  return [
+  const permissions = {
+    code: 'production_integration.fields.remote_code.view',
+    productName: 'production_integration.fields.product.view',
+    templateCode: 'production_integration.fields.template.view',
+    warehouse: 'production_integration.fields.warehouse.view',
+    status: 'production_integration.fields.order_status.view',
+    planQuantity: 'production_integration.fields.plan_quantity.view',
+    priority: 'production_integration.fields.priority.view',
+    responsible: 'production_integration.fields.responsible.view'
+  } as const;
+  const columns: ColumnDef<DataTableFeatures, ProductionOrder>[] = [
     {
       accessorKey: 'id',
       header: 'ID',
@@ -148,7 +169,7 @@ function getColumns(t: Translate): ColumnDef<DataTableFeatures, ProductionOrder>
     column('warehouse', 'production.field.warehouse'),
     {
       ...column('status', 'production.field.status'),
-      cell: ({ row }) => <StatusBadge status={row.original.status} />
+      cell: ({ row }) => <ProductionStatusBadge status={row.original.status} />
     },
     column('planQuantity', 'production.field.planQuantity'),
     column('priority', 'production.field.priority'),
@@ -158,23 +179,31 @@ function getColumns(t: Translate): ColumnDef<DataTableFeatures, ProductionOrder>
       header: t('product.action.actions'),
       enableHiding: false,
       enableSorting: false,
-      cell: ({ row }) => <OrderRowActions item={row.original} />
+      cell: ({ row }) => (
+        <OrderRowActions item={row.original} onEdit={onEdit} onUpdated={onUpdated} />
+      )
     }
   ];
+  return columns.filter((definition) => {
+    if (!('accessorKey' in definition)) return true;
+    const permission = permissions[definition.accessorKey as keyof typeof permissions];
+    return permission === undefined || can(permission);
+  });
 }
 
-function StatusBadge({ status }: { status: ProductionOrder['status'] }) {
-  const { t } = useI18n();
-  return (
-    <Badge variant={status === 'completed' ? 'default' : 'secondary'}>
-      {t(`production.status.${status}`)}
-    </Badge>
-  );
-}
-
-function OrderRowActions({ item }: { item: ProductionOrder }) {
+function OrderRowActions({
+  item,
+  onEdit,
+  onUpdated
+}: {
+  item: ProductionOrder;
+  onEdit: (order: ProductionOrder) => void;
+  onUpdated: () => void;
+}) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const { can } = useAccess();
   return (
     <>
       <DropdownMenu modal={false}>
@@ -190,26 +219,54 @@ function OrderRowActions({ item }: { item: ProductionOrder }) {
             <Icons.eye className='mr-2 size-4' />
             {t('customer.actions.view')}
           </DropdownMenuItem>
+          {can('production_integration.production_orders.update') && (
+            <DropdownMenuItem onClick={() => onEdit(item)}>
+              {t('production.order.edit')}
+            </DropdownMenuItem>
+          )}
+          {can('production_integration.production_orders.cancel') && (
+            <DropdownMenuItem onClick={() => setCancelling(true)}>
+              {t('production.action.cancel')}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <ApiRecordDetailDialog open={open} onOpenChange={setOpen} title={item.code} record={item} />
+      {cancelling && (
+        <ProductionActionConfirmation
+          kind='orders'
+          id={item.id}
+          label={item.code}
+          action='cancel'
+          onClose={() => setCancelling(false)}
+          onUpdated={onUpdated}
+        />
+      )}
+      {open && (
+        <ProductionOrderBatchDetailDialog
+          kind='orders'
+          id={item.id}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }
 
 interface OrderActionsProps {
   table: ReactTable<DataTableFeatures, ProductionOrder, unknown>;
-  onCreate: () => void;
+  onCreate?: () => void;
   onRefresh: () => void;
 }
 function OrderActions({ onCreate, onRefresh }: OrderActionsProps) {
   const { t } = useI18n();
   return (
     <DataTableActionGroup>
-      <Button onClick={onCreate}>
-        <Icons.add data-icon='inline-start' />
-        {t('warehouse.add')}
-      </Button>
+      {onCreate && (
+        <Button onClick={onCreate}>
+          <Icons.add data-icon='inline-start' />
+          {t('warehouse.add')}
+        </Button>
+      )}
       <Button variant='outline' onClick={onRefresh}>
         <Icons.refresh data-icon='inline-start' />
         {t('customer.toolbar.refresh')}

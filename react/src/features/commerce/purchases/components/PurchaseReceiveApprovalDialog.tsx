@@ -6,6 +6,12 @@ import { toast } from 'sonner';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { formatCurrency } from '@core/i18n/i18n';
 import { usePosBranch } from '@core/layout/PosBranchGate';
+import { DataListTable } from '@shared/components/dataTable/DataListTable';
+import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useServerList } from '@shared/hooks/useServerList';
+import type { ColumnDef } from '@tanstack/react-table';
+import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
+import type { PurchaseReceiveSubmission } from '@services/api/purchase/purchaseTypes';
 import { Button } from '@shared/components/ui/Button';
 import {
   Dialog,
@@ -21,6 +27,40 @@ import {
   getPurchaseReceiveSubmissions
 } from '@services/api/purchase/purchaseApi';
 
+function submissionColumns(
+  t: ReturnType<typeof useI18n>['t'],
+  select: (id: number) => void
+): ColumnDef<DataTableFeatures, PurchaseReceiveSubmission>[] {
+  return [
+    {
+      id: 'submissionId',
+      accessorKey: 'id',
+      meta: { label: 'ID', variant: 'number' },
+      header: ({ column }) => <DataTableColumnHeader column={column} label='ID' />,
+      enableColumnFilter: true
+    },
+    {
+      id: 'submissionDate',
+      accessorKey: 'created_at',
+      meta: { label: t('reportSuite.column.date'), variant: 'dateRange' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label={t('reportSuite.column.date')} />
+      ),
+      enableColumnFilter: true,
+      cell: ({ row }) => row.original.created_at?.slice(0, 10)
+    },
+    {
+      id: 'actions',
+      header: t('customer.actions.title'),
+      cell: ({ row }) => (
+        <Button size='sm' onClick={() => select(row.original.id)}>
+          {t('customer.actions.view')}
+        </Button>
+      )
+    }
+  ];
+}
+
 export function PurchaseReceiveApprovalDialog({
   onApproved,
   onClose
@@ -30,15 +70,26 @@ export function PurchaseReceiveApprovalDialog({
 }) {
   const { locale, t } = useI18n();
   const { selectedBranch } = usePosBranch();
-  const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const list = useQuery({
-    queryKey: ['purchase-receive-submissions', selectedBranch.id, page],
-    queryFn: ({ signal }) => getPurchaseReceiveSubmissions(page, signal),
-    retry: false
+  const columns = submissionColumns(t, (id) => {
+    setError('');
+    setSelected(id);
   });
+  const queryKeys = {
+    page: 'submissionPage',
+    perPage: 'submissionSize',
+    sort: 'submissionSort',
+    joinOperator: 'submissionJoin'
+  };
+  const list = useServerList(
+    ['purchase-receive-submissions'],
+    columns,
+    getPurchaseReceiveSubmissions,
+    (data) => data.total,
+    { queryKeys }
+  );
   const review = useQuery({
     queryKey: ['purchase-receive-review', selectedBranch.id, selected],
     queryFn: ({ signal }) =>
@@ -54,8 +105,7 @@ export function PurchaseReceiveApprovalDialog({
     try {
       await approvePurchaseReceive(review.data.id, review.data.preview.fingerprint);
       setSelected(null);
-      const result = await list.refetch();
-      if (result.data && page > result.data.last_page) setPage(result.data.last_page);
+      void list.refresh().catch(() => undefined);
       toast.success(t('purchase.flow.approved'));
       onApproved();
     } catch (failure) {
@@ -66,8 +116,8 @@ export function PurchaseReceiveApprovalDialog({
     }
   }
 
-  const pending = selected === null ? list.isPending : review.isPending;
-  const problem = selected === null ? list.error : review.error;
+  const pending = selected !== null && review.isPending;
+  const problem = selected === null ? null : review.error;
   return (
     <Dialog
       open
@@ -94,9 +144,7 @@ export function PurchaseReceiveApprovalDialog({
               <p className='text-destructive' role='alert'>
                 {problem.message}
               </p>
-              <Button onClick={() => void (selected === null ? list.refetch() : review.refetch())}>
-                {t('branch.retry')}
-              </Button>
+              <Button onClick={() => void review.refetch()}>{t('branch.retry')}</Button>
             </div>
           )}
           {error && (
@@ -104,51 +152,26 @@ export function PurchaseReceiveApprovalDialog({
               {error}
             </p>
           )}
-          {selected === null && list.data && (
-            <>
-              {!list.data.data.length && (
-                <p className='text-sm text-muted-foreground'>{t('purchase.flow.noApprovals')}</p>
-              )}
-              {list.data.data.map((item) => (
-                <button
-                  key={item.id}
-                  type='button'
-                  className='flex w-full justify-between rounded-lg border p-3 text-start text-sm hover:bg-muted'
-                  onClick={() => {
-                    setError('');
-                    setSelected(item.id);
-                  }}
-                >
-                  <span className='font-medium'>
-                    {t('purchase.flow.receiptRequest', { id: item.id })}
-                  </span>
-                  <span className='text-muted-foreground'>{item.created_at.slice(0, 10)}</span>
-                </button>
-              ))}
-              {list.data.last_page > 1 && (
-                <div className='flex items-center justify-end gap-2'>
-                  <Button
-                    variant='outline'
-                    disabled={page <= 1}
-                    onClick={() => setPage(page - 1)}
-                    aria-label={t('purchase.flow.previousPage')}
-                  >
-                    ←
-                  </Button>
-                  <span className='text-sm'>
-                    {page} / {list.data.last_page}
-                  </span>
-                  <Button
-                    variant='outline'
-                    disabled={page >= list.data.last_page}
-                    onClick={() => setPage(page + 1)}
-                    aria-label={t('purchase.flow.nextPage')}
-                  >
-                    →
-                  </Button>
-                </div>
-              )}
-            </>
+          {selected === null && (
+            <div className='flex min-h-[22rem] flex-col'>
+              <DataListTable<PurchaseReceiveSubmission>
+                ariaLabel={t('purchase.flow.approvals')}
+                loading={list.loading}
+                error={list.error}
+                onRetry={() => void list.refresh().catch(() => undefined)}
+                options={{
+                  columns,
+                  data: list.data?.data ?? [],
+                  mode: 'server',
+                  pageCount: list.pageCount,
+                  queryKeys,
+                  initialState: {
+                    pagination: { pageIndex: 0, pageSize: 20 },
+                    columnPinning: { start: [], end: ['actions'] }
+                  }
+                }}
+              />
+            </div>
           )}
           {selected !== null &&
             review.data?.preview.rows.map((row) => (

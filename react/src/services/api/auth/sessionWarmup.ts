@@ -1,7 +1,6 @@
 import { apiPost } from '@services/api/core/apiClient';
-import { navigationAccessKeys, requestedPermissionKeys } from '@core/access/accessConfig';
-import { getPosSessionFingerprint, hasPosSession } from '@services/api/pos/posClient';
-import { isSessionAccessFresh, type SessionAccess } from './accessApi';
+import { getPosBranch, getPosSessionFingerprint, hasPosSession } from '@services/api/pos/posClient';
+import { fetchSessionAccess, isSessionAccessFresh, type SessionAccess } from './accessApi';
 import type { PosBranch } from './authApi';
 import type { UserProfile } from './authTypes';
 
@@ -16,16 +15,17 @@ let pending: { key: string; request: Promise<SessionBootstrap> } | null = null;
 
 export function getSessionBootstrap(force = false): Promise<SessionBootstrap> {
   if (!hasPosSession()) return Promise.reject(new Error('No POS session'));
+  if (!getPosBranch()) return Promise.reject(new Error('No POS branch selected'));
   const key = getPosSessionFingerprint();
   if (!force && cached?.key === key && isSessionAccessFresh(cached.value.access)) {
     return Promise.resolve(cached.value);
   }
   if (!force && pending?.key === key) return pending.request;
 
-  const request = apiPost<SessionBootstrap>('api/v100/admin/session/bootstrap', {
-    navigation: navigationAccessKeys,
-    permissions: requestedPermissionKeys
-  });
+  const request = fetchSessionAccess(
+    (batch) => apiPost<SessionBootstrap>('api/v100/admin/session/bootstrap', batch),
+    (response) => response.access
+  ).then(({ response, access }) => ({ ...response, access }));
   pending = { key, request };
   void request.then(
     (value) => {

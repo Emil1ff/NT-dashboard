@@ -12,6 +12,7 @@ import {
   selectCustomerSaveStatus,
   updateCustomer
 } from '@core/store/slices/customerSlice';
+import { usePosBranch } from '@core/layout/PosBranchGate';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { Icons } from '@shared/components/Icons';
 import { Button } from '@shared/components/ui/Button';
@@ -32,7 +33,7 @@ import type {
   UpdateCustomerPayload
 } from '@services/api/customer/customerTypes';
 import { getCustomer } from '@services/api/customer/customerApi';
-import { getLocationOptions, type PosLocationOption } from '@services/api/pos/posLocations';
+import { locationPage } from '@services/api/pos/posLocations';
 import { createCustomerSchema, type CustomerFormValues } from '../schemas/customerSchema';
 
 const emptyAddress = {
@@ -85,13 +86,29 @@ function getCustomerFormValues(customer: Customer): CustomerFormValues {
     company: customer.company,
     position: customer.position,
     source: customer.source,
-    address: { ...customer.address },
+    address: {
+      ...customer.address,
+      country: customer.address.countryId ?? customer.address.country,
+      region: customer.address.regionId ?? customer.address.region,
+      city: customer.address.cityId ?? customer.address.city
+    },
     billingSameAsAddress,
-    billingAddress: { ...customer.billingAddress },
+    billingAddress: {
+      ...customer.billingAddress,
+      country: customer.billingAddress.countryId ?? customer.billingAddress.country,
+      region: customer.billingAddress.regionId ?? customer.billingAddress.region,
+      city: customer.billingAddress.cityId ?? customer.billingAddress.city
+    },
     avatar: [],
     status: customer.status
   };
 }
+
+const locationLoaders = {
+  country: locationPage('countries', 'id'),
+  region: locationPage('states', 'id'),
+  city: locationPage('cities', 'id')
+};
 
 export function CustomerFormDialog() {
   const dispatch = useAppDispatch();
@@ -99,13 +116,11 @@ export function CustomerFormDialog() {
   const selectedCustomer = useAppSelector(selectCustomerFormCustomer);
   const saveStatus = useAppSelector(selectCustomerSaveStatus);
   const { t } = useI18n();
+  const { selectedBranch } = usePosBranch();
   const isEditing = selectedCustomer !== null;
   const [detailCustomer, setDetailCustomer] = useState<Customer | null>(null);
   const [loadStatus, setLoadStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [loadError, setLoadError] = useState('');
-  const [countryOptions, setCountryOptions] = useState<PosLocationOption[]>([]);
-  const [regionOptions, setRegionOptions] = useState<PosLocationOption[]>([]);
-  const [cityOptions, setCityOptions] = useState<PosLocationOption[]>([]);
   const statusOptions = [
     { value: 'active', label: t('customer.status.active') },
     { value: 'inactive', label: t('customer.status.inactive') }
@@ -120,7 +135,7 @@ export function CustomerFormDialog() {
       const { avatar, confirmPassword: _confirmPassword, password, ...customerValues } = value;
       try {
         if (selectedCustomer && detailCustomer?.id !== selectedCustomer.id) {
-          throw new Error('Customer details are not loaded yet');
+          throw new Error(t('customer.updateError'));
         }
         const avatarDataUrl = avatar[0]
           ? await readAvatar(avatar[0], t('upload.failed'))
@@ -147,13 +162,8 @@ export function CustomerFormDialog() {
         }
         form.reset();
       } catch (error) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : isEditing
-              ? t('customer.updateError')
-              : t('customer.createError')
-        );
+        const message = typeof error === 'string' ? error : error instanceof Error ? error.message : '';
+        toast.error(message || t(isEditing ? 'customer.updateError' : 'customer.createError'));
       }
     }
   });
@@ -171,23 +181,15 @@ export function CustomerFormDialog() {
     const customerRequest = selectedCustomer
       ? getCustomer(selectedCustomer.id)
       : Promise.resolve(null);
-    void Promise.all([
-      customerRequest,
-      getLocationOptions('countries'),
-      getLocationOptions('states'),
-      getLocationOptions('cities')
-    ])
-      .then(([response, countries, regions, cities]) => {
+    void customerRequest
+      .then((response) => {
         if (controller.signal.aborted) return;
-        setCountryOptions(countries);
-        setRegionOptions(regions);
-        setCityOptions(cities);
         if (selectedCustomer) {
           if (!response?.success || !response.customer) {
             throw new Error(response?.message ?? t('customer.updateError'));
           }
           setDetailCustomer(response.customer);
-          form.reset(getCustomerFormValues(response.customer));
+          form.reset(getCustomerFormValues(response.customer), { keepDefaultValues: true });
         }
         setLoadStatus('ready');
       })
@@ -381,10 +383,12 @@ export function CustomerFormDialog() {
                         <form.AppField
                           name='address.country'
                           children={(field) => (
-                            <field.SelectField
+                            <field.ComboboxField
                               label={t('customer.field.country')}
-                              alignItemWithTrigger={false}
-                              options={countryOptions}
+                              loadPage={locationLoaders.country}
+                              lookupKey={['locations', selectedBranch.id, 'countries', 'id']}
+                              selectedLabel={detailCustomer?.address.country}
+                              clearable
                               placeholder={t('customer.placeholder.select')}
                             />
                           )}
@@ -392,10 +396,12 @@ export function CustomerFormDialog() {
                         <form.AppField
                           name='address.region'
                           children={(field) => (
-                            <field.SelectField
+                            <field.ComboboxField
                               label={t('customer.field.region')}
-                              alignItemWithTrigger={false}
-                              options={regionOptions}
+                              loadPage={locationLoaders.region}
+                              lookupKey={['locations', selectedBranch.id, 'states', 'id']}
+                              selectedLabel={detailCustomer?.address.region}
+                              clearable
                               placeholder={t('customer.placeholder.select')}
                             />
                           )}
@@ -403,10 +409,12 @@ export function CustomerFormDialog() {
                         <form.AppField
                           name='address.city'
                           children={(field) => (
-                            <field.SelectField
+                            <field.ComboboxField
                               label={t('customer.field.city')}
-                              alignItemWithTrigger={false}
-                              options={cityOptions}
+                              loadPage={locationLoaders.city}
+                              lookupKey={['locations', selectedBranch.id, 'cities', 'id']}
+                              selectedLabel={detailCustomer?.address.city}
+                              clearable
                               placeholder={t('customer.placeholder.select')}
                             />
                           )}
@@ -463,10 +471,12 @@ export function CustomerFormDialog() {
                               <form.AppField
                                 name='billingAddress.country'
                                 children={(field) => (
-                                  <field.SelectField
+                                  <field.ComboboxField
                                     label={t('customer.field.country')}
-                                    alignItemWithTrigger={false}
-                                    options={countryOptions}
+                                    loadPage={locationLoaders.country}
+                                    lookupKey={['locations', selectedBranch.id, 'countries', 'id']}
+                                    selectedLabel={detailCustomer?.billingAddress.country}
+                                    clearable
                                     placeholder={t('customer.placeholder.select')}
                                   />
                                 )}
@@ -474,10 +484,12 @@ export function CustomerFormDialog() {
                               <form.AppField
                                 name='billingAddress.region'
                                 children={(field) => (
-                                  <field.SelectField
+                                  <field.ComboboxField
                                     label={t('customer.field.region')}
-                                    alignItemWithTrigger={false}
-                                    options={regionOptions}
+                                    loadPage={locationLoaders.region}
+                                    lookupKey={['locations', selectedBranch.id, 'states', 'id']}
+                                    selectedLabel={detailCustomer?.billingAddress.region}
+                                    clearable
                                     placeholder={t('customer.placeholder.select')}
                                   />
                                 )}
@@ -485,10 +497,12 @@ export function CustomerFormDialog() {
                               <form.AppField
                                 name='billingAddress.city'
                                 children={(field) => (
-                                  <field.SelectField
+                                  <field.ComboboxField
                                     label={t('customer.field.city')}
-                                    alignItemWithTrigger={false}
-                                    options={cityOptions}
+                                    loadPage={locationLoaders.city}
+                                    lookupKey={['locations', selectedBranch.id, 'cities', 'id']}
+                                    selectedLabel={detailCustomer?.billingAddress.city}
+                                    clearable
                                     placeholder={t('customer.placeholder.select')}
                                   />
                                 )}

@@ -36,6 +36,7 @@ export interface PermissionItem {
   actionId?: number;
   label: string;
   decision: PermissionDecision;
+  decisionRecorded?: boolean;
   allowed: boolean;
   selectable: boolean;
   maximumOpen?: boolean;
@@ -53,6 +54,7 @@ export interface PermissionDependency {
   moduleKey: string;
   moduleName: string;
   kind: 'parent' | 'prerequisite' | 'destination';
+  scope?: 'branch' | 'admin' | 'target';
   automatic: boolean;
   satisfied: boolean;
   alternative?: Pick<PermissionDependency, 'type' | 'id' | 'label' | 'satisfied'>;
@@ -67,6 +69,7 @@ export interface AdminPermissionDetail {
   storeId: number;
   module: { id: number; key: string; name: string };
   active: boolean;
+  systemActive: boolean;
   expiresAt: string | null;
   mode: string;
   revision: number;

@@ -267,7 +267,8 @@ function visibleLatestSaleColumns(projection: PosRecord, items: PosRecord[]): La
 }
 
 export async function getOverview(
-  period: OverviewPeriodFilter = { mode: 'all' }
+  period: OverviewPeriodFilter = { mode: 'all' },
+  signal?: AbortSignal
 ): Promise<OverviewData> {
   const query = {
     cards_period: period.mode,
@@ -276,7 +277,7 @@ export async function getOverview(
     from_date: period.mode !== 'all' ? period.fromDate : undefined,
     to_date: period.mode !== 'all' ? period.toDate : undefined
   };
-  const summaryData = await posRequest<unknown>('api/v100/admin/home-page', { query });
+  const summaryData = await posRequest<unknown>('api/v100/admin/home-page', { query, signal });
   const summary = record(summaryData);
   const projection = record(summary.overview);
   const serverSections = record(projection.sections);

@@ -190,6 +190,9 @@ export async function loadBusinessModule(
       : {
           page: query.page,
           per_page: query.perPage,
+          customer_page: source.path === 'cashbox/receivables' ? query.secondaryPage : undefined,
+          customer_per_page:
+            source.path === 'cashbox/receivables' ? query.secondaryPerPage : undefined,
           ...query.filters
         };
   const payload = await posRequest<unknown>(`api/v100/admin/${source.path}`, {
@@ -203,10 +206,10 @@ export async function loadBusinessModule(
   const parent = source.key ? record(body)[source.key] : body;
   const result = source.nested ? record(parent)[source.nested] : parent;
   const group = record(body).liability_type === 'sale_backorder' ? 'backorders' : source.pageKey;
-  const groupedPage = group
-    ? record(record(record(body).pages)[group]).last_page
-    : undefined;
-  const ledgerPages = record(record(record(body).pages).ledger).last_page;
+  const groupedPage = group ? record(record(record(body).pages)[group]).last_page : undefined;
+  const ledgerPages =
+    record(record(record(body).pages).ledger).last_page ??
+    record(record(body).customer_pagination).last_page;
   const hasMore = outer.has_more ?? record(body).has_more;
   const resolvedPages =
     typeof hasMore === 'boolean'

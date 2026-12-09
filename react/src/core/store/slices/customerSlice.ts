@@ -16,6 +16,7 @@ interface CustomerState {
   formCustomerId: number | null;
   detailCustomerId: number | null;
   deleteCustomerId: number | null;
+  listRevision: number;
   listStatus: CustomerRequestStatus;
   saveStatus: CustomerRequestStatus;
   actionStatus: CustomerRequestStatus;
@@ -29,6 +30,7 @@ const initialState: CustomerState = {
   formCustomerId: null,
   detailCustomerId: null,
   deleteCustomerId: null,
+  listRevision: 0,
   listStatus: 'idle',
   saveStatus: 'idle',
   actionStatus: 'idle',
@@ -45,9 +47,8 @@ export const createCustomer = createAsyncThunk<
   { rejectValue: string }
 >('customer/createCustomer', async (values, { rejectWithValue }) => {
   try {
-    const { createCustomer: createCustomerRequest } = await import(
-      '@services/api/customer/customerApi'
-    );
+    const { createCustomer: createCustomerRequest } =
+      await import('@services/api/customer/customerApi');
     const response = await createCustomerRequest(values);
     if (!response.success || !response.customer) return rejectWithValue(response.message);
     return response.customer;
@@ -62,9 +63,8 @@ export const updateCustomer = createAsyncThunk<
   { rejectValue: string }
 >('customer/updateCustomer', async (request, { rejectWithValue }) => {
   try {
-    const { updateCustomer: updateCustomerRequest } = await import(
-      '@services/api/customer/customerApi'
-    );
+    const { updateCustomer: updateCustomerRequest } =
+      await import('@services/api/customer/customerApi');
     const response = await updateCustomerRequest(request);
     if (!response.success || !response.customer) return rejectWithValue(response.message);
     return response.customer;
@@ -90,9 +90,8 @@ export const deleteCustomer = createAsyncThunk<number, number, { rejectValue: st
   'customer/deleteCustomer',
   async (id, { rejectWithValue }) => {
     try {
-      const { deleteCustomer: deleteCustomerRequest } = await import(
-        '@services/api/customer/customerApi'
-      );
+      const { deleteCustomer: deleteCustomerRequest } =
+        await import('@services/api/customer/customerApi');
       const response = await deleteCustomerRequest(id);
       return response.success ? response.id : rejectWithValue(response.message);
     } catch (error) {
@@ -107,9 +106,8 @@ export const setCustomerVerified = createAsyncThunk<
   { rejectValue: string }
 >('customer/setCustomerVerified', async (request, { rejectWithValue }) => {
   try {
-    const { setCustomerVerified: setCustomerVerifiedRequest } = await import(
-      '@services/api/customer/customerApi'
-    );
+    const { setCustomerVerified: setCustomerVerifiedRequest } =
+      await import('@services/api/customer/customerApi');
     const response = await setCustomerVerifiedRequest(request);
     if (!response.success || !response.customer) return rejectWithValue(response.message);
     return response.customer;
@@ -184,6 +182,7 @@ const customerSlice = createSlice({
         state.error = null;
       })
       .addCase(createCustomer.fulfilled, (state, action) => {
+        state.listRevision += 1;
         state.items.unshift(action.payload);
         state.total += 1;
         state.saveStatus = 'succeeded';
@@ -198,6 +197,7 @@ const customerSlice = createSlice({
         state.error = null;
       })
       .addCase(updateCustomer.fulfilled, (state, action) => {
+        state.listRevision += 1;
         const index = state.items.findIndex((customer) => customer.id === action.payload.id);
         if (index !== -1) state.items[index] = action.payload;
         state.saveStatus = 'succeeded';
@@ -213,6 +213,7 @@ const customerSlice = createSlice({
         state.error = null;
       })
       .addCase(deleteCustomer.fulfilled, (state, action) => {
+        state.listRevision += 1;
         state.items = state.items.filter((customer) => customer.id !== action.payload);
         state.total = Math.max(0, state.total - 1);
         state.deleteCustomerId = null;
@@ -227,6 +228,7 @@ const customerSlice = createSlice({
         state.error = null;
       })
       .addCase(setCustomerVerified.fulfilled, (state, action) => {
+        state.listRevision += 1;
         const index = state.items.findIndex((customer) => customer.id === action.payload.id);
         if (index !== -1) state.items[index] = action.payload;
         state.actionStatus = 'succeeded';
@@ -237,6 +239,7 @@ const customerSlice = createSlice({
       });
   },
   selectors: {
+    selectCustomerListRevision: (state) => state.listRevision,
     selectCustomers: (state) => state.items,
     selectCustomerTotal: (state) => state.total,
     selectCustomerCreateDialogOpen: (state) => state.createDialogOpen,
@@ -278,3 +281,4 @@ export const {
   selectCustomerSaveStatus,
   selectCustomerTotal
 } = customerSlice.selectors;
+export const { selectCustomerListRevision } = customerSlice.selectors;

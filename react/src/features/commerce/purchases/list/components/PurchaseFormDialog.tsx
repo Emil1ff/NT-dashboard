@@ -6,6 +6,9 @@ import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { formatCurrency } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
+import { useAccess } from '@core/access/AccessProvider';
+import { locationPage } from '@services/api/pos/posLocations';
+import { loadWarehousePage } from '@services/api/warehouse/warehouseApi';
 import { usePosBranch } from '@core/layout/PosBranchGate';
 import { Icons } from '@shared/components/Icons';
 import { Button } from '@shared/components/ui/Button';
@@ -38,11 +41,12 @@ import {
   TableRow
 } from '@shared/components/ui/Table';
 import { useAppForm } from '@shared/lib/form';
-import { getPurchaseProducts } from '@services/api/purchase/purchaseApi';
+import { getPurchaseProducts, getPurchaseSuppliers } from '@services/api/purchase/purchaseApi';
 import type {
   PurchaseInput,
   PurchaseOptions,
-  PurchaseProductLine
+  PurchaseProductLine,
+  PurchaseSupplierOption
 } from '@services/api/purchase/purchaseTypes';
 import { createPurchaseSchema, type PurchaseFormValues } from '../schemas/purchaseSchema';
 
@@ -63,6 +67,12 @@ const defaultValues: PurchaseFormValues = {
   purchaseFlow: 'order',
   paidAmount: '0',
   paymentMethod: 'cash'
+};
+
+const locationLoaders = {
+  country: locationPage('countries', 'text'),
+  region: locationPage('states', 'text'),
+  city: locationPage('cities', 'text')
 };
 
 export function PurchaseFormDialog({
@@ -91,7 +101,54 @@ export function PurchaseFormDialog({
   const [lines, setLines] = useState<PurchaseProductLine[]>([]);
   const [saving, setSaving] = useState(false);
   const submission = useRef<{ fingerprint: string; key: string } | null>(null);
-  const optionsReady = Boolean(options?.suppliers.length && options.warehouses.length);
+  const { can } = useAccess();
+  const canSearchSuppliers = can('suppliers.fields.search.view');
+  const [supplierTerm, setSupplierTerm] = useState('');
+  const [supplierQuery, setSupplierQuery] = useState({ search: '', page: 1, descending: false });
+  const [selectedSupplier, setSelectedSupplier] = useState<PurchaseSupplierOption>();
+  const supplierSearch = canSearchSuppliers ? supplierQuery.search : '';
+  const isInitialPage =
+    supplierSearch === '' && supplierQuery.page === 1 && !supplierQuery.descending;
+  const suppliers = useQuery({
+    queryKey: [
+      'purchase-suppliers',
+      selectedBranch.id,
+      supplierSearch,
+      supplierQuery.page,
+      supplierQuery.descending
+    ],
+    queryFn: ({ signal }) =>
+      getPurchaseSuppliers({
+        signal,
+        page: supplierQuery.page,
+        query: {
+          list_sort: JSON.stringify([{ id: 'firstName', desc: supplierQuery.descending }]),
+          list_filters: supplierSearch
+            ? JSON.stringify(
+                ['firstName', 'lastName'].map((id) => ({
+                  id,
+                  operator: 'iLike',
+                  value: supplierSearch
+                }))
+              )
+            : undefined,
+          list_join: supplierSearch ? 'or' : undefined
+        }
+      }),
+    enabled: open && Boolean(options) && !isInitialPage,
+    retry: false
+  });
+  const currentSuppliers = isInitialPage
+    ? (options?.suppliers ?? [])
+    : (suppliers.data?.items ?? []);
+  const supplierOptions =
+    selectedSupplier && !currentSuppliers.some((item) => item.value === selectedSupplier.value)
+      ? [selectedSupplier, ...currentSuppliers]
+      : currentSuppliers;
+  const supplierLastPage = isInitialPage
+    ? (options?.supplierLastPage ?? 1)
+    : (suppliers.data?.lastPage ?? 1);
+  const optionsReady = Boolean(options?.suppliers.length);
   const products = useQuery({
     queryKey: ['purchase-product-options', selectedBranch.id, catalogSearch, catalogPage],
     queryFn: ({ signal }) => getPurchaseProducts(catalogSearch, catalogPage, signal),
@@ -112,7 +169,7 @@ export function PurchaseFormDialog({
         toast.error(t('purchase.validation.productRequired'));
         return;
       }
-      const supplier = options?.suppliers.find((item) => item.value === value.supplierId);
+      const supplier = supplierOptions.find((item) => item.value === value.supplierId);
       if (!supplier || !options) return;
       const workflow = options.workflow;
       const paidAmount = Number(value.paidAmount.replace(',', '.'));
@@ -258,26 +315,126 @@ export function PurchaseFormDialog({
               <FieldSet className='motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-300'>
                 <FieldLegend>{t('purchase.form.section.supplier')}</FieldLegend>
                 <div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
-                  <form.AppField
-                    name='supplierId'
-                    children={(field) => (
-                      <field.SelectField
-                        label={t('purchase.field.supplier')}
-                        required
-                        options={
-                          options?.suppliers.map(({ value, label }) => ({ value, label })) ?? []
-                        }
-                        placeholder={t('purchase.placeholder.supplier')}
-                      />
+                  <div className='space-y-2'>
+                    {canSearchSuppliers && (
+                      <div className='flex gap-1'>
+                        <Input
+                          value={supplierTerm}
+                          maxLength={120}
+                          aria-label={t('purchase.placeholder.supplier')}
+                          placeholder={t('purchase.placeholder.supplier')}
+                          onChange={(event) => setSupplierTerm(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key !== 'Enter') return;
+                            event.preventDefault();
+                            setSupplierQuery({
+                              ...supplierQuery,
+                              page: 1,
+                              search: supplierTerm.trim()
+                            });
+                          }}
+                        />
+                        <Button
+                          type='button'
+                          variant='outline'
+                          size='icon'
+                          aria-label={t('common.search')}
+                          onClick={() =>
+                            setSupplierQuery({
+                              ...supplierQuery,
+                              page: 1,
+                              search: supplierTerm.trim()
+                            })
+                          }
+                        >
+                          <Icons.search />
+                        </Button>
+                      </div>
                     )}
-                  />
+                    <form.AppField
+                      name='supplierId'
+                      children={(field) => (
+                        <field.SelectField
+                          label={t('purchase.field.supplier')}
+                          required
+                          options={supplierOptions}
+                          onValueChange={(value) =>
+                            setSelectedSupplier(
+                              supplierOptions.find((item) => item.value === value)
+                            )
+                          }
+                          placeholder={
+                            suppliers.isFetching
+                              ? t('common.loading')
+                              : t('purchase.placeholder.supplier')
+                          }
+                        />
+                      )}
+                    />
+                    {options && (
+                      <div className='flex flex-wrap items-center gap-1'>
+                        <Button
+                          type='button'
+                          variant='outline'
+                          size='icon-sm'
+                          aria-label={t(supplierQuery.descending ? 'table.asc' : 'table.desc')}
+                          onClick={() =>
+                            setSupplierQuery({
+                              ...supplierQuery,
+                              page: 1,
+                              descending: !supplierQuery.descending
+                            })
+                          }
+                        >
+                          <Icons.chevronsUpDown />
+                        </Button>
+                        {(supplierLastPage > 1 || supplierQuery.page > 1) && (
+                          <>
+                            <Button
+                              type='button'
+                              variant='outline'
+                              size='icon-sm'
+                              aria-label={t('table.previousPage')}
+                              disabled={suppliers.isFetching || supplierQuery.page <= 1}
+                              onClick={() =>
+                                setSupplierQuery({ ...supplierQuery, page: supplierQuery.page - 1 })
+                              }
+                            >
+                              <Icons.chevronLeft />
+                            </Button>
+                            <span className='px-2 text-sm'>{supplierQuery.page}</span>
+                            <Button
+                              type='button'
+                              variant='outline'
+                              size='icon-sm'
+                              aria-label={t('table.nextPage')}
+                              disabled={
+                                suppliers.isFetching || supplierQuery.page >= supplierLastPage
+                              }
+                              onClick={() =>
+                                setSupplierQuery({ ...supplierQuery, page: supplierQuery.page + 1 })
+                              }
+                            >
+                              <Icons.chevronRight />
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                    {suppliers.error && (
+                      <p role='alert' className='text-sm text-destructive'>
+                        {suppliers.error.message}
+                      </p>
+                    )}
+                  </div>
                   <form.AppField
                     name='warehouse'
                     children={(field) => (
-                      <field.SelectField
+                      <field.ComboboxField
                         label={t('purchase.field.warehouse')}
                         required
-                        options={options?.warehouses ?? []}
+                        loadPage={loadWarehousePage}
+                        lookupKey={['purchase-options', selectedBranch.id, 'warehouses']}
                         placeholder={t('purchase.placeholder.warehouse')}
                       />
                     )}
@@ -307,9 +464,11 @@ export function PurchaseFormDialog({
                   <form.AppField
                     name='country'
                     children={(field) => (
-                      <field.SelectField
+                      <field.ComboboxField
                         label={t('customer.field.country')}
-                        options={options?.countries ?? []}
+                        loadPage={locationLoaders.country}
+                        lookupKey={['purchase-options', selectedBranch.id, 'countries']}
+                        clearable
                         placeholder={t('customer.placeholder.select')}
                       />
                     )}
@@ -317,9 +476,11 @@ export function PurchaseFormDialog({
                   <form.AppField
                     name='region'
                     children={(field) => (
-                      <field.SelectField
+                      <field.ComboboxField
                         label={t('customer.field.region')}
-                        options={options?.regions ?? []}
+                        loadPage={locationLoaders.region}
+                        lookupKey={['purchase-options', selectedBranch.id, 'states']}
+                        clearable
                         placeholder={t('customer.placeholder.select')}
                       />
                     )}
@@ -327,9 +488,11 @@ export function PurchaseFormDialog({
                   <form.AppField
                     name='city'
                     children={(field) => (
-                      <field.SelectField
+                      <field.ComboboxField
                         label={t('customer.field.city')}
-                        options={options?.cities ?? []}
+                        loadPage={locationLoaders.city}
+                        lookupKey={['purchase-options', selectedBranch.id, 'cities']}
+                        clearable
                         placeholder={t('customer.placeholder.select')}
                       />
                     )}

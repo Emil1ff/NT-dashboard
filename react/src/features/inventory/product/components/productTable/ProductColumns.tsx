@@ -51,6 +51,7 @@ export function getProductColumns(
     },
     {
       accessorKey: 'photo_url',
+      enableSorting: false,
       id: 'photo_url',
       header: t('product.field.image'),
       meta: { label: t('product.field.image') },
@@ -95,6 +96,7 @@ export function getProductColumns(
     },
     {
       accessorKey: 'stockQuantity',
+      enableSorting: false,
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
@@ -113,6 +115,7 @@ export function getProductColumns(
     },
     {
       accessorKey: 'measure',
+      enableSorting: false,
       header: t('product.management.field.measure'),
       meta: { label: t('product.management.field.measure') }
     },
@@ -170,6 +173,7 @@ export function getProductColumns(
     },
     {
       accessorKey: 'salePrice',
+      enableSorting: false,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label={t('product.management.field.salePrice')} />
       ),
@@ -182,6 +186,7 @@ export function getProductColumns(
     },
     {
       accessorKey: 'purchasePrice',
+      enableSorting: false,
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}

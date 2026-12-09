@@ -4,8 +4,11 @@ export interface CustomerAddress {
   line1: string;
   line2: string;
   country: string;
+  countryId?: string;
   region: string;
+  regionId?: string;
   city: string;
+  cityId?: string;
   postalCode: string;
   shortAddress: string;
 }

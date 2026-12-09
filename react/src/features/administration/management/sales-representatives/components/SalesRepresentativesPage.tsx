@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import PageContainer from '@core/layout/PageContainer';
@@ -12,6 +12,11 @@ import {
   DataTableExportButtons
 } from '@shared/components/dataTable/DataTableActions';
 import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import {
+  getManagementSalesRepresentativePage,
+  type SalesRepresentativeInput
+} from '@services/api/management/sales-representatives/salesRepresentativeApi';
+import { useServerList } from '@shared/hooks/useServerList';
 import { DataListTable } from '@shared/components/dataTable/DataListTable';
 import {
   AlertDialog,
@@ -34,15 +39,13 @@ import {
 } from '@shared/components/ui/DropdownMenu';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import {
-  loadSalesRepresentativeRecords,
   removeSalesRepresentativeRecord,
   saveSalesRepresentativeRecord,
   type SalesRepresentativeRecord as ManagementRecord
 } from '../data/salesRepresentativeRecords';
+import { SalesRepresentativeDetailDialog } from './SalesRepresentativeDetailDialog';
 import { SalesRepresentativeFormDialog } from './SalesRepresentativeFormDialog';
 import { useAccess } from '@core/access/AccessProvider';
-
-type ManagementRecordKind = 'salesRepresentatives';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
@@ -50,7 +53,9 @@ export interface ManagementColumn {
   key: string;
   label: TranslationKey;
   align?: 'left' | 'right';
-  filterable?: boolean;
+  variant?: 'text' | 'select' | 'number';
+  field:
+    'list_name' | 'list_email' | 'list_bonus_method' | 'list_bonus_percent' | 'list_bonus_tiers';
   render?: (record: ManagementRecord) => ReactNode;
 }
 
@@ -61,15 +66,37 @@ function BonusMethod({ method }: { method: string }) {
 }
 
 const salesRepresentativeColumns: ManagementColumn[] = [
-  { key: 'name', label: 'management.table.name', filterable: true },
-  { key: 'email', label: 'management.table.email' },
+  {
+    key: 'name',
+    label: 'management.table.name',
+    field: 'list_name',
+    variant: 'text'
+  },
+  {
+    key: 'email',
+    label: 'management.table.email',
+    field: 'list_email',
+    variant: 'text'
+  },
   {
     key: 'bonusMethod',
     label: 'management.table.bonusMethod',
+    field: 'list_bonus_method',
+    variant: 'select',
     render: (record) => <BonusMethod method={record.bonusMethod} />
   },
-  { key: 'bonusPercent', label: 'management.table.bonusPercent', align: 'right' },
-  { key: 'bonusStages', label: 'management.table.bonusStages' }
+  {
+    key: 'bonusPercent',
+    label: 'management.table.bonusPercent',
+    align: 'right',
+    field: 'list_bonus_percent',
+    variant: 'number'
+  },
+  {
+    key: 'bonusStages',
+    label: 'management.table.bonusStages',
+    field: 'list_bonus_tiers'
+  }
 ];
 
 export function SalesRepresentativesPage() {
@@ -80,11 +107,14 @@ export function SalesRepresentativesPage() {
   const { can } = useAccess();
   const canCreate =
     can('sale_representative_create_edit.create') &&
-    can('sale_representatives.fields.list_button_create.view');
+    can('sale_representatives.fields.list_button_create.view') &&
+    can('sale_representative_create_edit.fields.name.update');
+  const showRows = can('sale_representatives.fields.list_table.view');
+  const canView = can('sale_representative_detail.view');
   const canUpdate = can('sale_representative_create_edit.update');
   const canDelete = can('sale_representatives.delete');
   const canShowActions =
-    can('sale_representatives.fields.list_actions.view') && (canUpdate || canDelete);
+    can('sale_representatives.fields.list_actions.view') && (canView || canUpdate || canDelete);
   const exportFormats = (
     [
       ['csv', 'sale_representatives.fields.list_button_csv.view'],
@@ -95,89 +125,77 @@ export function SalesRepresentativesPage() {
   )
     .filter(([, permission]) => can(permission))
     .map(([format]) => format);
-  const [records, setRecords] = useState<ManagementRecord[]>([]);
-  const [refreshing, setRefreshing] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [revision, setRevision] = useState(0);
 
-  const load = useCallback(
-    async (notify = false) => {
-      setRefreshing(true);
-      setLoadError('');
-      try {
-        setRecords(await loadSalesRepresentativeRecords());
-        if (notify) toast.success(t('management.form.refreshed'));
-      } catch (error) {
-        const message = errorMessage(error);
-        setLoadError(message);
-        if (notify) toast.error(message);
-      } finally {
-        setRefreshing(false);
-      }
-    },
-    [t]
+  async function load(notify = false) {
+    try {
+      await list.refresh();
+      if (notify) toast.success(t('management.form.refreshed'));
+    } catch (error) {
+      if (notify) toast.error(errorMessage(error));
+    }
+  }
+
+  async function save(values: SalesRepresentativeInput, id?: string) {
+    try {
+      await saveSalesRepresentativeRecord(values, id);
+      setRevision((value) => value + 1);
+      toast.success(t(id ? 'management.form.updated' : 'management.form.saved'));
+    } catch (error) {
+      toast.error(errorMessage(error));
+      throw error;
+    }
+  }
+
+  async function remove(id: string) {
+    try {
+      await removeSalesRepresentativeRecord(id);
+      setRevision((value) => value + 1);
+      toast.success(t('management.form.deleted'));
+    } catch (error) {
+      toast.error(errorMessage(error));
+      throw error;
+    }
+  }
+
+  const visibleColumns = salesRepresentativeColumns.filter(({ field }) =>
+    can(`sale_representatives.fields.${field}.view`)
   );
-
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- Hydrate this client page from the configured API.
-    void load();
-  }, [load]);
-
-  const save = useCallback(
-    async (values: Omit<ManagementRecord, 'id'>, id?: string) => {
-      try {
-        await saveSalesRepresentativeRecord(values, id);
-        setRecords(await loadSalesRepresentativeRecords());
-        toast.success(t(id ? 'management.form.updated' : 'management.form.saved'));
-      } catch (error) {
-        toast.error(errorMessage(error));
-        throw error;
-      }
-    },
-    [t]
+  const columns = getManagementColumns(
+    t,
+    visibleColumns,
+    showRows && can('sale_representatives.fields.list_search.view'),
+    save,
+    remove,
+    canShowActions,
+    canView,
+    canUpdate,
+    canDelete
   );
-
-  const remove = useCallback(
-    async (id: string) => {
-      try {
-        await removeSalesRepresentativeRecord(id);
-        setRecords(await loadSalesRepresentativeRecords());
-        toast.success(t('management.form.deleted'));
-      } catch (error) {
-        toast.error(errorMessage(error));
-        throw error;
-      }
-    },
-    [t]
+  const list = useServerList(
+    ['management', kind, revision],
+    columns,
+    getManagementSalesRepresentativePage,
+    (data) => data.total,
+    { enabled: showRows }
   );
-
-  const columns = useMemo(
-    () =>
-      getManagementColumns(
-        t,
-        salesRepresentativeColumns,
-        kind,
-        save,
-        remove,
-        canShowActions,
-        canUpdate,
-        canDelete
-      ),
-    [canDelete, canShowActions, canUpdate, remove, save, t]
-  );
+  const refreshing = list.loading;
   return (
     <PageContainer pageTitle={t(title)} pageDescription={t(description)} scrollMode='contained'>
       <div className='flex min-h-0 flex-1 flex-col'>
         <DataListTable<ManagementRecord, Omit<ManagementTableActionsProps, 'table'>>
           ariaLabel={t(title)}
           fillRows
+          showRows={showRows}
           loading={refreshing}
-          error={loadError}
+          error={list.error}
           onRetry={() => void load()}
           options={{
-            data: records,
+            data: list.data?.records ?? [],
             columns,
-            mode: 'client',
+            mode: 'server',
+            pageCount: list.pageCount,
             shallow: true,
             debounceMs: 300,
             initialState: {
@@ -188,9 +206,9 @@ export function SalesRepresentativesPage() {
           actionComponent={ManagementTableActions}
           actionProps={{
             title,
-            columns: salesRepresentativeColumns,
+            columns: visibleColumns,
             showCreate: canCreate,
-            exportFormats,
+            exportFormats: showRows ? exportFormats : [],
             showRefresh: can('sale_representatives.fields.list_button_reload.view'),
             refreshing,
             onCreate: () => setCreateOpen(true),
@@ -200,7 +218,6 @@ export function SalesRepresentativesPage() {
       </div>
       {canCreate ? (
         <SalesRepresentativeFormDialog
-          kind={kind}
           open={createOpen}
           onOpenChange={setCreateOpen}
           onSave={save}
@@ -213,10 +230,11 @@ export function SalesRepresentativesPage() {
 function getManagementColumns(
   t: Translate,
   config: ManagementColumn[],
-  kind: ManagementRecordKind,
-  onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => Promise<void>,
+  canSearch: boolean,
+  onSave: (values: SalesRepresentativeInput, id?: string) => Promise<void>,
   onDelete: (id: string) => Promise<void>,
   showActions: boolean,
+  canView: boolean,
   canUpdate: boolean,
   canDelete: boolean
 ): ColumnDef<DataTableFeatures, ManagementRecord>[] {
@@ -249,13 +267,21 @@ function getManagementColumns(
           {column.render?.(row.original) ?? row.original[column.key] ?? '—'}
         </div>
       ),
-      enableColumnFilter: column.filterable ?? index === 0,
+      enableSorting: Boolean(column.variant),
+      enableColumnFilter: canSearch && Boolean(column.variant),
       meta:
-        (column.filterable ?? index === 0)
+        canSearch && column.variant
           ? {
               label: t(column.label),
               placeholder: t('management.search'),
-              variant: 'text',
+              variant: column.variant,
+              options:
+                column.variant === 'select'
+                  ? [
+                      { value: '1', label: t('management.bonus.flat') },
+                      { value: '2', label: t('management.bonus.staged') }
+                    ]
+                  : undefined,
               icon: Icons.search
             }
           : undefined
@@ -269,10 +295,10 @@ function getManagementColumns(
       enableHiding: false,
       cell: ({ row }) => (
         <ManagementRowActions
-          kind={kind}
           record={row.original}
           onSave={onSave}
           onDelete={onDelete}
+          canView={canView}
           canUpdate={canUpdate}
           canDelete={canDelete}
         />
@@ -282,16 +308,16 @@ function getManagementColumns(
 }
 
 interface ManagementRowActionsProps {
-  kind: ManagementRecordKind;
+  canView: boolean;
   record: ManagementRecord;
-  onSave: (values: Omit<ManagementRecord, 'id'>, id?: string) => Promise<void>;
+  onSave: (values: SalesRepresentativeInput, id?: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   canUpdate: boolean;
   canDelete: boolean;
 }
 
 function ManagementRowActions({
-  kind,
+  canView,
   record,
   onSave,
   onDelete,
@@ -299,15 +325,22 @@ function ManagementRowActions({
   canDelete
 }: ManagementRowActionsProps) {
   const { t } = useI18n();
+  const [detailOpen, setDetailOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   return (
     <>
-      {canUpdate ? (
+      {canView && detailOpen && (
+        <SalesRepresentativeDetailDialog
+          id={record.id}
+          open={detailOpen}
+          onOpenChange={setDetailOpen}
+        />
+      )}
+      {canUpdate && editOpen ? (
         <SalesRepresentativeFormDialog
-          kind={kind}
-          record={record}
+          id={record.id}
           open={editOpen}
           onOpenChange={setEditOpen}
           onSave={onSave}
@@ -319,7 +352,9 @@ function ManagementRowActions({
             <AlertDialogHeader>
               <AlertDialogTitle>{t('management.delete.title')}</AlertDialogTitle>
               <AlertDialogDescription>
-                {t('management.delete.description', { name: record.name || record.code || '' })}
+                {t('management.delete.description', {
+                  name: record.name || record.id
+                })}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -354,6 +389,11 @@ function ManagementRowActions({
             <DropdownMenuLabel>{t('customer.actions.title')}</DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuGroup>
+            {canView && (
+              <DropdownMenuItem onClick={() => setDetailOpen(true)}>
+                {t('customer.actions.view')}
+              </DropdownMenuItem>
+            )}
             {canUpdate ? (
               <DropdownMenuItem onClick={() => setEditOpen(true)}>
                 <Icons.edit className='mr-2 size-4' aria-hidden='true' />
@@ -420,7 +460,12 @@ function ManagementTableActions({
           fileName='management'
           title={t(title)}
           locale={locale}
-          labels={{ csv: 'CSV', excel: 'Excel', pdf: 'PDF', print: t('management.action.print') }}
+          labels={{
+            csv: 'CSV',
+            excel: 'Excel',
+            pdf: 'PDF',
+            print: t('management.action.print')
+          }}
           popupBlockedMessage={t('customer.export.popupBlocked')}
           pdfHintMessage={t('customer.export.pdfHint')}
           formats={exportFormats}

@@ -4,7 +4,6 @@ import type { TranslationKey } from '@core/i18n/i18n';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import {
-  fetchSuppliers,
   openSupplierCreate,
   openSupplierImport,
   selectSupplierListStatus
@@ -24,6 +23,7 @@ import { supplierListColumns } from '@core/access/accessConfig';
 
 interface Props {
   table: ReactTable<DataTableFeatures, Supplier, unknown>;
+  onRefresh: () => Promise<void>;
 }
 
 const exportColumns: Array<{
@@ -37,7 +37,7 @@ const exportColumns: Array<{
   { key: 'status', label: 'customer.field.status' }
 ];
 
-export function SupplierTableActions({ table }: Props) {
+export function SupplierTableActions({ table, onRefresh }: Props) {
   const dispatch = useAppDispatch();
   const listStatus = useAppSelector(selectSupplierListStatus);
   const { locale, t } = useI18n();
@@ -56,7 +56,7 @@ export function SupplierTableActions({ table }: Props) {
 
   async function refresh() {
     try {
-      await dispatch(fetchSuppliers()).unwrap();
+      await onRefresh();
       toast.success(t('supplier.refresh.success'));
     } catch {
       toast.error(t('supplier.refresh.error'));

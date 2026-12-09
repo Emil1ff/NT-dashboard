@@ -2,7 +2,12 @@
 
 /* oxlint-disable react/set-state-in-effect -- effects synchronize branch-scoped API snapshots */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { DataListTable } from '@shared/components/dataTable/DataListTable';
+import { DataTableColumnHeader } from '@shared/components/dataTable/DataTableColumnHeader';
+import { useServerList } from '@shared/hooks/useServerList';
+import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { toast } from 'sonner';
 import PageContainer from '@core/layout/PageContainer';
 import { usePosBranch } from '@core/layout/PosBranchGate';
@@ -32,6 +37,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@shared/components/ui/
 import { Textarea } from '@shared/components/ui/Textarea';
 import { Icons } from '@shared/components/Icons';
 import { cn } from '@shared/lib/utils';
+import { PosApiError } from '@services/api/pos/posClient';
 import {
   activatePermissionRollout,
   getAdminPermissionDetail,
@@ -78,6 +84,10 @@ function policyModeLabel(mode: string): string {
   return 'Keçid rejimi';
 }
 
+function invalidateRequest(request: { current: number }) {
+  request.current++;
+}
+
 export function BranchPermissionsPage() {
   const { selectedBranch } = usePosBranch();
   const [loading, setLoading] = useState(true);
@@ -117,7 +127,11 @@ export function BranchPermissionsPage() {
       {error ? (
         <ErrorState message={error} retry={load} />
       ) : (
-        <Tabs value={tab} onValueChange={(value) => setTab(value as PermissionTab)}>
+        <Tabs
+          key={selectedBranch.id}
+          value={tab}
+          onValueChange={(value) => setTab(value as PermissionTab)}
+        >
           <TabsList variant='line' className='mb-4'>
             {capabilities.adminPermissions && (
               <TabsTrigger value='admin'>Filial icazələri</TabsTrigger>
@@ -140,11 +154,17 @@ export function BranchPermissionsPage() {
             <TabsContent value='employee'>
               <EmployeePermissions
                 branchId={selectedBranch.id}
-                onOpenBranchPermissions={() => setTab('admin')}
-                onOpenRootDependency={(dependency) => {
-                  setRootDependency(dependency);
-                  setTab('admin');
-                }}
+                onOpenBranchPermissions={
+                  capabilities.adminPermissions ? () => setTab('admin') : undefined
+                }
+                onOpenRootDependency={
+                  capabilities.adminPermissions
+                    ? (dependency) => {
+                        setRootDependency(dependency);
+                        setTab('admin');
+                      }
+                    : undefined
+                }
               />
             </TabsContent>
           )}
@@ -180,6 +200,9 @@ function AdminPermissions({
   const [reason, setReason] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const detailRequest = useRef(0);
   const [saving, setSaving] = useState(false);
   const [activating, setActivating] = useState(false);
   const [confirmActivation, setConfirmActivation] = useState(false);
@@ -228,25 +251,28 @@ function AdminPermissions({
   }, [modules, onDependencyOpened, requestedDependency, selectedId]);
 
   const loadDetail = useCallback(async () => {
+    const request = ++detailRequest.current;
     if (selectedId === null) return;
-    setLoading(true);
-    setError(null);
+    setDetailLoading(true);
+    setDetailError(null);
     try {
       const next = await getAdminPermissionDetail(branchId, selectedId);
+      if (request !== detailRequest.current) return;
       setDetail(next);
       setActive(next.active);
       setExpiresAt(next.expiresAt ?? '');
       setReason('');
       setDecisions(toChanges(next.items.actions, next.items.options));
     } catch (reasonValue) {
-      setError(errorMessage(reasonValue));
+      if (request === detailRequest.current) setDetailError(errorMessage(reasonValue));
     } finally {
-      setLoading(false);
+      if (request === detailRequest.current) setDetailLoading(false);
     }
   }, [branchId, selectedId]);
 
   useEffect(() => {
     void loadDetail();
+    return () => invalidateRequest(detailRequest);
   }, [loadDetail]);
 
   const filtered = useMemo(() => {
@@ -259,7 +285,7 @@ function AdminPermissions({
   }, [modules, search]);
 
   async function save() {
-    if (!detail) return;
+    if (!detail || detail.module.id !== selectedId || saving || detailLoading) return;
     if (!active && detail.active && !reason.trim()) {
       toast.error('Modulu bağlamaq üçün səbəb yazın.');
       return;
@@ -269,14 +295,18 @@ function AdminPermissions({
       await updateAdminPermissionDetail(branchId, detail.module.id, {
         active,
         revision: detail.revision,
-        changes: active ? decisions : { actions: {}, options: {} },
+        changes: active ? changedDecisions(detail.items, decisions, detail.mode !== 'enforced') : {},
         reason: reason.trim() || undefined,
         expiresAt: active ? expiresAt || null : undefined
       });
       toast.success('Filial icazələri yadda saxlanıldı.');
       await Promise.all([loadModules(), loadDetail(), reloadAccess()]);
     } catch (reasonValue) {
-      toast.error(errorMessage(reasonValue));
+      if (reasonValue instanceof PosApiError && reasonValue.statusCode === 409) {
+        setDetailError('Filialın icazələri yenilənib. Son vəziyyəti yükləyib seçimləri yenidən edin.');
+      } else {
+        toast.error(errorMessage(reasonValue));
+      }
     } finally {
       setSaving(false);
     }
@@ -329,16 +359,16 @@ function AdminPermissions({
       <Dialog
         open={selectedId !== null}
         onOpenChange={(open) => {
-          if (!open) {
+          if (!open && !saving) {
             setSelectedId(null);
             setDetail(null);
           }
         }}
       >
         <DialogContent className='max-h-[min(92vh,900px)] max-w-5xl grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-5xl'>
-          {loading && !detail ? (
-            <PermissionModalSkeleton />
-          ) : detail ? (
+          {detailError ? (
+            <PermissionDetailError message={detailError} retry={loadDetail} />
+          ) : detail && detail.module.id === selectedId ? (
             <PermissionEditor
               title={detail.module.name}
               description={`Filialın kök icazələri · ${policyModeLabel(detail.mode)}`}
@@ -347,13 +377,14 @@ function AdminPermissions({
               onDecision={setDecision(setDecisions)}
               focusDependency={focusDependency}
               onNavigateDependency={(dependency) => {
+                if (saving) return;
                 if (detail.module.id !== dependency.moduleId) {
                   setDetail(null);
                   setSelectedId(dependency.moduleId);
                 }
                 setFocusDependency(dependency);
               }}
-              disabled={saving || !active}
+              disabled={saving || detailLoading || !active}
               rootMode
               settings={
                 <div className='space-y-3'>
@@ -369,7 +400,13 @@ function AdminPermissions({
                   )}
                   <div className='grid gap-4 rounded-xl border bg-card p-4 md:grid-cols-[1fr_240px]'>
                     <div className='flex items-start gap-3'>
-                      <Switch checked={active} onCheckedChange={setActive} className='mt-0.5' />
+                      <Switch
+                        checked={active}
+                        onCheckedChange={setActive}
+                        disabled={saving || detailLoading || !detail.systemActive}
+                        aria-label='Modulu bu filialda aç'
+                        className='mt-0.5'
+                      />
                       <div>
                         <p className='font-medium'>Modulu bu filialda aç</p>
                         <p className='mt-1 text-xs text-muted-foreground'>
@@ -383,7 +420,7 @@ function AdminPermissions({
                         id='admin-module-expires-at'
                         type='date'
                         value={expiresAt}
-                        disabled={!active}
+                        disabled={saving || detailLoading || !active}
                         onChange={(event) => setExpiresAt(event.target.value)}
                       />
                     </label>
@@ -392,8 +429,9 @@ function AdminPermissions({
                     <div className='flex gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200'>
                       <Icons.lock className='mt-0.5 size-4 shrink-0' />
                       <p>
-                        Modul filialda bağlıdır. İcazələri dəyişmək üçün əvvəl modulu aktiv edin.
-                        Mövcud seçimlər silinmir və modul yenidən açıldıqda bərpa olunur.
+                        {detail.systemActive
+                          ? 'Modul filialda bağlıdır. Mövcud seçimlər saxlanılır. İcazələri dəyişmək üçün modulu aktiv edin.'
+                          : 'Modul sistem üzrə bağlıdır. Əvvəl Modul idarəetməsi bölməsində aktiv edin.'}
                       </p>
                     </div>
                   )}
@@ -404,18 +442,23 @@ function AdminPermissions({
                   {!active && detail.active && (
                     <Textarea
                       value={reason}
+                      disabled={saving || detailLoading}
                       onChange={(event) => setReason(event.target.value)}
                       placeholder='Modulun bağlanma səbəbi'
                     />
                   )}
-                  <Button onClick={save} disabled={saving} className='self-end'>
+                  <Button
+                    onClick={save}
+                    disabled={saving || detailLoading || !detail.systemActive}
+                    className='self-end'
+                  >
                     {saving && <Icons.spinner className='animate-spin' />}
                     Dəyişiklikləri yadda saxla
                   </Button>
                 </div>
               }
             />
-          ) : null}
+          ) : <PermissionModalSkeleton />}
         </DialogContent>
       </Dialog>
       <Dialog open={confirmActivation} onOpenChange={setConfirmActivation}>
@@ -542,8 +585,8 @@ function EmployeePermissions({
   onOpenRootDependency
 }: {
   branchId: number;
-  onOpenBranchPermissions: () => void;
-  onOpenRootDependency: (dependency: PermissionDependency) => void;
+  onOpenBranchPermissions?: () => void;
+  onOpenRootDependency?: (dependency: PermissionDependency) => void;
 }) {
   const { reload: reloadAccess } = useAccess();
   const [kind, setKind] = useState<'role' | 'user'>('role');
@@ -557,15 +600,21 @@ function EmployeePermissions({
   const [search, setSearch] = useState('');
   const [targetSearch, setTargetSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const overviewRequest = useRef(0);
+  const detailRequest = useRef(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadOverview = useCallback(
     async (requestedTarget?: number): Promise<EmployeePermissionOverview | null> => {
+      const request = ++overviewRequest.current;
       setLoading(true);
       setError(null);
       try {
         const next = await getEmployeePermissionOverview(branchId, kind, requestedTarget);
+        if (request !== overviewRequest.current) return null;
         setOverview(next);
         setTargetId(next.targetId);
         setSelectedId((current) =>
@@ -573,10 +622,10 @@ function EmployeePermissions({
         );
         return next;
       } catch (reasonValue) {
-        setError(errorMessage(reasonValue));
+        if (request === overviewRequest.current) setError(errorMessage(reasonValue));
         return null;
       } finally {
-        setLoading(false);
+        if (request === overviewRequest.current) setLoading(false);
       }
     },
     [branchId, kind]
@@ -589,10 +638,16 @@ function EmployeePermissions({
     setDetail(null);
     setFocusDependency(null);
     void loadOverview();
+    return () => invalidateRequest(overviewRequest);
   }, [loadOverview]);
 
   useEffect(() => {
-    if (!overview || !pendingDependency) return;
+    if (
+      !overview ||
+      overview.kind !== 'role' ||
+      overview.targetScope !== 'branch' ||
+      !pendingDependency
+    ) return;
     if (overview.modules.some((module) => module.id === pendingDependency.moduleId)) {
       setDetail(null);
       setSelectedId(pendingDependency.moduleId);
@@ -601,34 +656,34 @@ function EmployeePermissions({
       toast.info('Asılı icazənin yerləşdiyi səviyyəyə keçildi. Əvvəl onu açın.');
       return;
     }
-    if (overview.targetScope === 'branch') {
-      const dependency = pendingDependency;
-      setPendingDependency(null);
-      onOpenRootDependency(dependency);
-      toast.info('Asılı icazə əvvəl filialın kök icazələrində açılmalıdır.');
-    }
+    setPendingDependency(null);
+    onOpenRootDependency?.(pendingDependency);
+    toast.info('Asılı icazə əvvəl filialın kök icazələrində açılmalıdır.');
   }, [onOpenRootDependency, overview, pendingDependency]);
 
   const loadDetail = useCallback(async () => {
+    const request = ++detailRequest.current;
     if (targetId === null || selectedId === null) {
       setDetail(null);
       return;
     }
-    setLoading(true);
-    setError(null);
+    setDetailLoading(true);
+    setDetailError(null);
     try {
       const next = await getEmployeePermissionDetail(branchId, kind, targetId, selectedId);
+      if (request !== detailRequest.current) return;
       setDetail(next);
       setDecisions(toChanges(next.items.actions, next.items.options));
     } catch (reasonValue) {
-      setError(errorMessage(reasonValue));
+      if (request === detailRequest.current) setDetailError(errorMessage(reasonValue));
     } finally {
-      setLoading(false);
+      if (request === detailRequest.current) setDetailLoading(false);
     }
   }, [branchId, kind, selectedId, targetId]);
 
   useEffect(() => {
     void loadDetail();
+    return () => invalidateRequest(detailRequest);
   }, [loadDetail]);
 
   const modules = useMemo(() => {
@@ -649,10 +704,26 @@ function EmployeePermissions({
   }, [overview, targetSearch]);
   const selectedTarget = overview?.targets.find((target) => target.id === targetId) ?? null;
 
-  const pendingChanges = detail ? changedEmployeeDecisions(detail.items, decisions) : {};
+  const pendingChanges = detail
+    ? changedDecisions({
+        actions: detail.items.actions,
+        options: detail.items.options.filter((item) =>
+          decisions.options[String(item.id)] === 'inherit' ||
+          !hasClosedParent(item, decisions, detail.items.actions)
+        )
+      }, decisions)
+    : {};
 
   async function save() {
-    if (!detail || saving || Object.keys(pendingChanges).length === 0) return;
+    if (
+      !detail ||
+      detail.module.id !== selectedId ||
+      detail.targetId !== targetId ||
+      detail.kind !== kind ||
+      saving ||
+      detailLoading ||
+      Object.keys(pendingChanges).length === 0
+    ) return;
     setSaving(true);
     try {
       await updateEmployeePermissionDetail(
@@ -666,15 +737,20 @@ function EmployeePermissions({
       toast.success('Əməkdaş icazələri yadda saxlanıldı.');
       await Promise.all([loadOverview(detail.targetId), loadDetail(), reloadAccess()]);
     } catch (reasonValue) {
-      toast.error(errorMessage(reasonValue));
+      if (reasonValue instanceof PosApiError && reasonValue.statusCode === 409) {
+        setDetailError('Filialın icazələri yenilənib. Son vəziyyəti yükləyib seçimləri yenidən edin.');
+      } else {
+        toast.error(errorMessage(reasonValue));
+      }
     } finally {
       setSaving(false);
     }
   }
 
   function navigateEmployeeDependency(dependency: PermissionDependency) {
-    if (!overview) return;
-    if (overview.modules.some((module) => module.id === dependency.moduleId)) {
+    if (!overview || saving) return;
+    const visible = overview.modules.some((module) => module.id === dependency.moduleId);
+    if (!dependency.scope && visible) {
       if (selectedId !== dependency.moduleId) {
         setDetail(null);
         setSelectedId(dependency.moduleId);
@@ -684,23 +760,26 @@ function EmployeePermissions({
       return;
     }
 
-    if (overview.targetScope === 'branch') {
-      onOpenRootDependency(dependency);
-      toast.info('Asılı icazə əvvəl filialın kök icazələrində açılmalıdır.');
+    if (dependency.scope === 'branch' || overview.targetScope === 'branch') {
+      if (onOpenRootDependency) onOpenRootDependency(dependency);
+      else toast.info('Asılı icazəni filialın kök icazələrində Super Admin açmalıdır.');
+      return;
+    }
+
+    if (!onOpenRootDependency) {
+      toast.info('Asılı icazəni bu filialın Admin rolu üçün Super Admin açmalıdır.');
       return;
     }
 
     setPendingDependency(dependency);
+    setSelectedId(null);
+    setDetail(null);
     if (kind === 'role') {
       const admin = overview.targets.find((target) => target.name.toLocaleLowerCase() === 'admin');
-      if (admin) {
-        setSelectedId(null);
-        setDetail(null);
-        void loadOverview(admin.id);
-        return;
-      }
+      void loadOverview(admin?.id);
+    } else {
+      setKind('role');
     }
-    setKind('role');
   }
 
   return (
@@ -714,15 +793,17 @@ function EmployeePermissions({
               aktivləşdirdikdən sonra rol və istifadəçi dəyişiklikləri açılacaq.
             </span>
           </div>
-          <Button
-            size='sm'
-            variant='outline'
-            className='shrink-0'
-            onClick={onOpenBranchPermissions}
-          >
-            Filial icazələrinə keç
-            <Icons.arrowRight className='size-3.5' />
-          </Button>
+          {onOpenBranchPermissions && (
+            <Button
+              size='sm'
+              variant='outline'
+              className='shrink-0'
+              onClick={onOpenBranchPermissions}
+            >
+              Filial icazələrinə keç
+              <Icons.arrowRight className='size-3.5' />
+            </Button>
+          )}
         </div>
       )}
       <div className='grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]'>
@@ -866,6 +947,7 @@ function EmployeePermissions({
               modules={modules}
               totalCount={overview?.modules.length ?? 0}
               onSelect={(moduleId) => {
+                if (loading || saving) return;
                 setFocusDependency(null);
                 setSelectedId(moduleId);
               }}
@@ -875,6 +957,7 @@ function EmployeePermissions({
                 void loadOverview(targetId ?? undefined);
               }}
               scopeLabel={kind === 'role' ? 'Rol icazələri' : 'İstifadəçi icazələri'}
+              filterByAccess
             />
           )}
         </section>
@@ -882,16 +965,16 @@ function EmployeePermissions({
       <Dialog
         open={selectedId !== null}
         onOpenChange={(open) => {
-          if (!open) {
+          if (!open && !saving) {
             setSelectedId(null);
             setDetail(null);
           }
         }}
       >
         <DialogContent className='max-h-[min(92vh,900px)] max-w-5xl grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-5xl'>
-          {loading && !detail ? (
-            <PermissionModalSkeleton />
-          ) : detail ? (
+          {detailError ? (
+            <PermissionDetailError message={detailError} retry={loadDetail} />
+          ) : detail && detail.module.id === selectedId && detail.targetId === targetId && detail.kind === kind ? (
             <PermissionEditor
               title={detail.module.name}
               description={
@@ -900,16 +983,18 @@ function EmployeePermissions({
                   : `Seçilmiş ${kind === 'role' ? 'rol' : 'istifadəçi'} · Admin rolunun icazələrindən seçim`
               }
               items={detail.items}
+              lockFieldsUntilParent
               decisions={decisions}
               onDecision={setDecision(setDecisions)}
               focusDependency={focusDependency}
               onNavigateDependency={navigateEmployeeDependency}
-              disabled={saving || !detail.installed || detail.mode !== 'enforced'}
+              disabled={saving || detailLoading || !detail.installed || detail.mode !== 'enforced'}
               footer={
                 <Button
                   onClick={save}
                   disabled={
                     saving ||
+                    detailLoading ||
                     !detail.installed ||
                     detail.mode !== 'enforced' ||
                     Object.keys(pendingChanges).length === 0
@@ -921,7 +1006,7 @@ function EmployeePermissions({
                 </Button>
               }
             />
-          ) : null}
+          ) : <PermissionModalSkeleton />}
         </DialogContent>
       </Dialog>
     </div>
@@ -937,7 +1022,8 @@ function ModuleCardGrid({
   loading,
   error,
   retry,
-  scopeLabel
+  scopeLabel,
+  filterByAccess = false
 }: {
   search: string;
   onSearch: (value: string) => void;
@@ -948,6 +1034,7 @@ function ModuleCardGrid({
   error: string | null;
   retry: () => void | Promise<void>;
   scopeLabel: string;
+  filterByAccess?: boolean;
 }) {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'list'>('cards');
@@ -955,8 +1042,9 @@ function ModuleCardGrid({
   const activeCount = modules.filter((module) => module.active).length;
   const accessCount = modules.filter((module) => module.hasAccess).length;
   const visibleModules = modules.filter((module) => {
-    if (statusFilter === 'active') return module.active;
-    if (statusFilter === 'inactive') return !module.active;
+    const active = filterByAccess ? module.hasAccess === true : module.active;
+    if (statusFilter === 'active') return active;
+    if (statusFilter === 'inactive') return !active;
     return true;
   });
   const moduleGroups = groupPermissionModules(visibleModules);
@@ -968,8 +1056,11 @@ function ModuleCardGrid({
           <div className='flex flex-wrap items-center gap-2'>
             <h2 className='font-semibold'>Modullar</h2>
             <Badge variant='secondary'>{totalCount} modul</Badge>
-            {activeCount > 0 && <Badge variant='outline'>{activeCount} aktiv</Badge>}
-            {accessCount > 0 && <Badge>{accessCount} icazəli</Badge>}
+            {filterByAccess ? (
+              <Badge>{accessCount} icazəli</Badge>
+            ) : (
+              <Badge variant='outline'>{activeCount} aktiv</Badge>
+            )}
           </div>
           <p className='mt-1 text-sm text-muted-foreground'>
             {scopeLabel} · modulu seçərək icazələri modalda idarə edin
@@ -990,8 +1081,8 @@ function ModuleCardGrid({
               {(
                 [
                   ['all', 'Hamısı'],
-                  ['active', 'Aktiv'],
-                  ['inactive', 'Aktiv deyil']
+                  ['active', filterByAccess ? 'İcazəli' : 'Aktiv'],
+                  ['inactive', filterByAccess ? 'İcazəsiz' : 'Aktiv deyil']
                 ] as const
               ).map(([value, label]) => (
                 <Button
@@ -999,6 +1090,7 @@ function ModuleCardGrid({
                   type='button'
                   size='sm'
                   variant={statusFilter === value ? 'secondary' : 'ghost'}
+                  aria-pressed={statusFilter === value}
                   className='h-7 flex-1 px-2 sm:flex-none'
                   onClick={() => setStatusFilter(value)}
                 >
@@ -1205,6 +1297,13 @@ function ModuleListRow({
 }
 
 function ModuleStatusBadge({ module }: { module: BranchPermissionModule }) {
+  if (module.hasAccess !== undefined) {
+    return (
+      <Badge variant={module.hasAccess ? 'default' : 'secondary'}>
+        {module.hasAccess ? 'İcazəli' : 'İcazəsiz'}
+      </Badge>
+    );
+  }
   return (
     <Badge variant={module.active ? 'default' : 'secondary'}>
       {module.active ? 'Aktiv' : 'Aktiv deyil'}
@@ -1234,6 +1333,7 @@ function PermissionEditor({
   onNavigateDependency,
   disabled,
   rootMode = false,
+  lockFieldsUntilParent = false,
   settings,
   footer
 }: {
@@ -1246,6 +1346,7 @@ function PermissionEditor({
   onNavigateDependency: (dependency: PermissionDependency) => void;
   disabled: boolean;
   rootMode?: boolean;
+  lockFieldsUntilParent?: boolean;
   settings?: React.ReactNode;
   footer: React.ReactNode;
 }) {
@@ -1296,7 +1397,7 @@ function PermissionEditor({
   ) => {
     if (value === 'allow') {
       const missing = item.dependencies.find(
-        (dependency) => !dependencySatisfied(dependency, decisions)
+        (dependency) => !dependencySatisfied(dependency, decisions, items.actions)
       );
       if (missing) {
         setPermissionSearch(missing.label);
@@ -1322,7 +1423,7 @@ function PermissionEditor({
         .flatMap((item) => item.dependencies)
         .find(
           (dependency) =>
-            !dependencySatisfied(dependency, decisions) &&
+            !dependencySatisfied(dependency, decisions, items.actions) &&
             !candidateKeys.has(`${dependency.type}:${dependency.id}`) &&
             (!dependency.alternative ||
               !candidateKeys.has(`${dependency.alternative.type}:${dependency.alternative.id}`))
@@ -1461,6 +1562,7 @@ function PermissionEditor({
                       onChange={(value) => changeDecision('actions', action, value)}
                       disabled={disabled}
                       decisions={decisions}
+                      actions={items.actions}
                       rootMode={rootMode}
                       focused={
                         focusDependency?.type === 'actions' && focusDependency.id === action.id
@@ -1484,7 +1586,9 @@ function PermissionEditor({
                               value={decisions.options[String(option.id)] ?? 'inherit'}
                               onChange={(value) => changeDecision('options', option, value)}
                               disabled={disabled}
+                              parentClosed={lockFieldsUntilParent && hasClosedParent(option, decisions, items.actions)}
                               decisions={decisions}
+                              actions={items.actions}
                               rootMode={rootMode}
                               focused={
                                 focusDependency?.type === 'options' &&
@@ -1513,7 +1617,9 @@ function PermissionRow({
   value,
   onChange,
   disabled,
+  parentClosed = false,
   decisions,
+  actions,
   rootMode,
   focused,
   onNavigateDependency
@@ -1522,22 +1628,16 @@ function PermissionRow({
   value: PermissionDecision;
   onChange: (value: PermissionDecision) => void;
   disabled: boolean;
+  parentClosed?: boolean;
   decisions: PermissionChanges;
+  actions: PermissionItem[];
   rootMode: boolean;
   focused: boolean;
   onNavigateDependency: (dependency: PermissionDependency) => void;
 }) {
   const blocked = disabled || !item.selectable;
   const risky = isRiskyPermission(item);
-  const dependenciesOpen = item.dependencies.every((dependency) =>
-    dependencySatisfied(dependency, decisions)
-  );
-  const effectiveAllowed =
-    value === 'allow'
-      ? dependenciesOpen
-      : value === 'deny'
-        ? false
-        : item.allowed && dependenciesOpen;
+  const hasPendingChange = value !== item.decision;
   return (
     <div
       className={cn(
@@ -1551,15 +1651,16 @@ function PermissionRow({
             {item.label || `#${item.id}`}
           </span>
           {risky && <Badge variant='destructive'>Riskli əməliyyat</Badge>}
-          <Badge variant={effectiveAllowed ? 'default' : 'secondary'}>
+          <Badge variant={item.allowed ? 'default' : 'secondary'}>
             {rootMode
-              ? effectiveAllowed
+              ? item.allowed
                 ? 'Filialda açıq'
                 : 'Filialda bağlı'
-              : effectiveAllowed
+              : item.allowed
                 ? 'Effektiv açıq'
                 : 'Effektiv bağlı'}
           </Badge>
+          {hasPendingChange && <Badge variant='outline'>Yadda saxlanmayıb</Badge>}
         </div>
         {(item.reason || item.preview) && (
           <p className='mt-1 text-xs text-muted-foreground'>{item.reason || item.preview}</p>
@@ -1567,7 +1668,7 @@ function PermissionRow({
         {item.dependencies.length > 0 && (
           <div className='mt-2 space-y-1.5'>
             {item.dependencies.map((dependency) => {
-              const satisfied = dependencySatisfied(dependency, decisions);
+              const satisfied = dependencySatisfied(dependency, decisions, actions);
               return (
                 <button
                   key={`${dependency.type}:${dependency.id}`}
@@ -1591,7 +1692,13 @@ function PermissionRow({
                       {dependency.moduleName} → {dependencyLabel(dependency)}
                     </span>{' '}
                     <span className='opacity-75'>
-                      {satisfied ? '· açıqdır' : '· açmaq üçün keç'}
+                      {satisfied
+                        ? '· açıqdır'
+                        : dependency.scope === 'branch'
+                          ? '· filialda açılmalıdır'
+                          : dependency.scope === 'admin'
+                            ? '· Admin rolunda açılmalıdır'
+                            : '· açmaq üçün keç'}
                     </span>
                   </span>
                   <Icons.externalLink className='mt-0.5 size-3.5 shrink-0' />
@@ -1605,6 +1712,7 @@ function PermissionRow({
         value={value}
         onChange={onChange}
         disabled={blocked}
+        parentClosed={parentClosed}
         label={item.label}
         rootMode={rootMode}
       />
@@ -1612,12 +1720,29 @@ function PermissionRow({
   );
 }
 
+function hasClosedParent(
+  item: PermissionItem,
+  decisions: PermissionChanges,
+  actions: PermissionItem[]
+): boolean {
+  return item.dependencies.some(
+    (dependency) => dependency.kind === 'parent' && !dependencySatisfied(dependency, decisions, actions)
+  );
+}
+
 function dependencySatisfied(
   dependency: PermissionDependency,
-  decisions: PermissionChanges
+  decisions: PermissionChanges,
+  actions?: PermissionItem[]
 ): boolean {
+  if (dependency.scope === 'branch' || dependency.scope === 'admin') {
+    return dependency.satisfied || dependency.alternative?.satisfied === true;
+  }
   const includesGrant = (option: Pick<PermissionDependency, 'type' | 'id' | 'satisfied'>) => {
     const current = decisions[option.type][String(option.id)];
+    if (current === 'inherit' && option.type === 'actions' && actions) {
+      return actions.find((action) => action.id === option.id)?.inheritedOpen ?? option.satisfied;
+    }
     return current === 'allow' || (current !== 'deny' && option.satisfied);
   };
   return (
@@ -1682,12 +1807,14 @@ function DecisionControl({
   value,
   onChange,
   disabled,
+  parentClosed,
   label,
   rootMode
 }: {
   value: PermissionDecision;
   onChange: (value: PermissionDecision) => void;
   disabled: boolean;
+  parentClosed: boolean;
   label: string;
   rootMode: boolean;
 }) {
@@ -1704,20 +1831,22 @@ function DecisionControl({
   return (
     <div
       className='inline-flex rounded-lg border bg-background p-0.5'
+      role='group'
       aria-label={`${label} qərarı`}
     >
       {choices.map((choice) => (
         <button
           key={choice.value}
           type='button'
-          disabled={disabled}
+          disabled={disabled || (parentClosed && choice.value !== 'inherit')}
+          aria-pressed={value === choice.value}
           onClick={() => onChange(choice.value)}
           className={cn(
             'rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
             value === choice.value &&
               choice.value === 'allow' &&
               'bg-primary text-primary-foreground',
-            value === choice.value && choice.value === 'deny' && 'bg-destructive text-white',
+            value === choice.value && choice.value === 'deny' && 'bg-destructive text-destructive-foreground',
             value === choice.value && choice.value === 'inherit' && 'bg-muted text-foreground',
             value !== choice.value && 'text-muted-foreground hover:text-foreground'
           )}
@@ -1733,137 +1862,97 @@ function isRiskyPermission(item: PermissionItem): boolean {
   return /(sil|delete|destroy|remove|ləğv)/i.test(item.label);
 }
 
+const auditQueryKeys = {
+  page: 'auditPage',
+  perPage: 'auditPerPage',
+  sort: 'auditSort',
+  joinOperator: 'auditJoin'
+};
+type AuditRow = PermissionAuditPage['rows'][number];
+
+const auditColumns: ColumnDef<DataTableFeatures, AuditRow>[] = [
+  {
+    id: 'auditDate',
+    accessorKey: 'createdAt',
+    header: ({ column }) => <DataTableColumnHeader column={column} label='Tarix' />,
+    meta: { label: 'Tarix', variant: 'dateRange' },
+    enableColumnFilter: true,
+    cell: ({ row }) =>
+      row.original.createdAt ? new Date(row.original.createdAt).toLocaleString('az-AZ') : '?'
+  },
+  {
+    id: 'auditActor',
+    accessorKey: 'actor',
+    header: ({ column }) => <DataTableColumnHeader column={column} label='?cra??' />,
+    meta: { label: '?cra??', variant: 'text' },
+    enableColumnFilter: true
+  },
+  {
+    id: 'auditAction',
+    accessorKey: 'action',
+    header: ({ column }) => <DataTableColumnHeader column={column} label='?m?liyyat' />,
+    meta: { label: '?m?liyyat v? ya qeyd', variant: 'text' },
+    enableColumnFilter: true,
+    cell: ({ row }) => (
+      <>
+        <div className='font-medium'>{row.original.action}</div>
+        {row.original.summary && (
+          <div className='text-xs text-muted-foreground'>{row.original.summary}</div>
+        )}
+      </>
+    )
+  },
+  {
+    id: 'auditTarget',
+    accessorKey: 'targetType',
+    header: ({ column }) => <DataTableColumnHeader column={column} label='H?d?f' />,
+    meta: { label: 'H?d?f', variant: 'text' },
+    enableColumnFilter: true,
+    cell: ({ row }) => (
+      <>
+        {row.original.targetType}
+        {row.original.targetId ? ' #' + row.original.targetId : ''}
+      </>
+    )
+  },
+  {
+    id: 'auditStatus',
+    accessorKey: 'status',
+    header: ({ column }) => <DataTableColumnHeader column={column} label='Status' />,
+    meta: { label: 'Status', variant: 'text' },
+    enableColumnFilter: true,
+    cell: ({ row }) => (
+      <Badge variant={row.original.status === 'success' ? 'default' : 'destructive'}>
+        {row.original.status}
+      </Badge>
+    )
+  }
+];
+
 function PermissionAudit({ branchId }: { branchId: number }) {
-  const [data, setData] = useState<PermissionAuditPage | null>(null);
-  const [page, setPage] = useState(1);
-  const [draft, setDraft] = useState('');
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setData(await getPermissionAudit(branchId, { page, search: search || undefined }));
-    } catch (reason) {
-      setError(errorMessage(reason));
-    } finally {
-      setLoading(false);
-    }
-  }, [branchId, page, search]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const list = useServerList(
+    ['permission-audit', branchId],
+    auditColumns,
+    (options) => getPermissionAudit(branchId, options),
+    (data) => data.total,
+    { pageSize: 25, queryKeys: auditQueryKeys }
+  );
 
   return (
-    <Card>
-      <CardHeader className='border-b'>
-        <CardTitle>Dəyişiklik tarixçəsi</CardTitle>
-        <CardDescription>Filial icazələrində edilmiş auditli dəyişikliklər.</CardDescription>
-        <CardAction>
-          <div className='flex gap-2'>
-            <Input
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') return;
-                setPage(1);
-                setSearch(draft.trim());
-              }}
-              placeholder='Tarixçədə axtar...'
-            />
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => {
-                setPage(1);
-                setSearch(draft.trim());
-              }}
-            >
-              Axtar
-            </Button>
-          </div>
-        </CardAction>
-      </CardHeader>
-      <CardContent>
-        {error ? (
-          <ErrorState message={error} retry={load} />
-        ) : loading && !data ? (
-          <PermissionEditorSkeleton />
-        ) : data?.rows.length ? (
-          <div className='overflow-x-auto'>
-            <table className='w-full text-left text-sm'>
-              <thead className='border-b text-muted-foreground'>
-                <tr>
-                  <th className='px-3 py-2 font-medium'>Tarix</th>
-                  <th className='px-3 py-2 font-medium'>İcraçı</th>
-                  <th className='px-3 py-2 font-medium'>Əməliyyat</th>
-                  <th className='px-3 py-2 font-medium'>Hədəf</th>
-                  <th className='px-3 py-2 font-medium'>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.rows.map((row) => (
-                  <tr key={row.id} className='border-b last:border-0'>
-                    <td className='px-3 py-3 whitespace-nowrap'>
-                      {row.createdAt ? new Date(row.createdAt).toLocaleString('az-AZ') : '—'}
-                    </td>
-                    <td className='px-3 py-3'>{row.actor || '—'}</td>
-                    <td className='px-3 py-3'>
-                      <div className='font-medium'>{row.action}</div>
-                      {row.summary && (
-                        <div className='text-xs text-muted-foreground'>{row.summary}</div>
-                      )}
-                    </td>
-                    <td className='px-3 py-3'>
-                      {row.targetType}
-                      {row.targetId ? ` #${row.targetId}` : ''}
-                    </td>
-                    <td className='px-3 py-3'>
-                      <Badge variant={row.status === 'success' ? 'default' : 'destructive'}>
-                        {row.status}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <EmptyState
-            title='Tarixçə boşdur'
-            description='Bu filial üçün icazə dəyişikliyi qeydə alınmayıb.'
-          />
-        )}
-      </CardContent>
-      {data && data.lastPage > 1 && (
-        <div className='flex items-center justify-between border-t px-4 py-3 text-sm'>
-          <span>
-            {data.total} qeyd · səhifə {data.page}/{data.lastPage}
-          </span>
-          <div className='flex gap-2'>
-            <Button
-              variant='outline'
-              size='sm'
-              disabled={page <= 1 || loading}
-              onClick={() => setPage((value) => value - 1)}
-            >
-              Əvvəlki
-            </Button>
-            <Button
-              variant='outline'
-              size='sm'
-              disabled={page >= data.lastPage || loading}
-              onClick={() => setPage((value) => value + 1)}
-            >
-              Növbəti
-            </Button>
-          </div>
-        </div>
-      )}
-    </Card>
+    <DataListTable<AuditRow>
+      ariaLabel='D?yi?iklik tarix??si'
+      loading={list.loading}
+      error={list.error}
+      onRetry={list.refresh}
+      options={{
+        data: list.data?.rows ?? [],
+        columns: auditColumns,
+        mode: 'server',
+        pageCount: list.pageCount,
+        queryKeys: auditQueryKeys,
+        initialState: { pagination: { pageIndex: 0, pageSize: 25 } }
+      }}
+    />
   );
 }
 
@@ -1874,15 +1963,17 @@ function toChanges(actions: PermissionItem[], options: PermissionItem[]): Permis
   };
 }
 
-function changedEmployeeDecisions(
+function changedDecisions(
   items: PermissionItems,
-  decisions: PermissionChanges
+  decisions: PermissionChanges,
+  includeUnrecorded = false
 ): Partial<PermissionChanges> {
   const changes: Partial<PermissionChanges> = {};
   for (const type of ['actions', 'options'] as const) {
     for (const item of items[type]) {
       const value = decisions[type][String(item.id)];
-      if (!item.selectable || value === undefined || value === item.decision) continue;
+      const unrecorded = includeUnrecorded && item.decisionRecorded === false;
+      if (!item.selectable || value === undefined || (value === item.decision && !unrecorded)) continue;
       (changes[type] ??= {})[String(item.id)] = value;
     }
   }
@@ -1924,12 +2015,16 @@ function PermissionModalSkeleton() {
   );
 }
 
-function PermissionEditorSkeleton() {
+function PermissionDetailError({ message, retry }: { message: string; retry: () => Promise<void> }) {
   return (
-    <div className='space-y-3'>
-      {Array.from({ length: 6 }, (_, index) => (
-        <Skeleton key={index} className='h-16 w-full' />
-      ))}
+    <div className='p-6'>
+      <DialogHeader>
+        <DialogTitle>İcazələr yüklənmədi</DialogTitle>
+        <DialogDescription>{message}</DialogDescription>
+      </DialogHeader>
+      <Button className='mt-4' variant='outline' onClick={() => void retry()}>
+        Yenidən yüklə
+      </Button>
     </div>
   );
 }

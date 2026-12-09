@@ -11,8 +11,11 @@ export interface Supplier {
   addressLine1: string;
   addressLine2: string;
   country: string;
+  countryId?: string;
   region: string;
+  regionId?: string;
   city: string;
+  cityId?: string;
   postalCode: string;
   shortAddress: string;
   avatarName: string | null;

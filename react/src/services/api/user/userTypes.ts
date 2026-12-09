@@ -1,5 +1,6 @@
 export interface User {
   id: number;
+  abilities?: Partial<Record<'view' | 'update' | 'delete', true>>;
   roleId?: number;
   branchIds?: number[];
   storeIds?: number[];
@@ -28,6 +29,7 @@ export interface UserFilters {
   status?: UserStatus;
   search?: string;
   sort?: string;
+  sorting?: Array<{ id: string; desc: boolean }>;
 }
 
 export interface UsersResponse {

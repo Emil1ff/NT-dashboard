@@ -114,6 +114,7 @@ export function getCustomerColumns(t: Translate): ColumnDef<DataTableFeatures, C
     },
     {
       accessorKey: 'verified',
+      enableSorting: false,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label={t('customer.table.verified')} />
       ),

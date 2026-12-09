@@ -18,8 +18,7 @@ import type {
   DocumentEditorPatch,
   DocumentProductChoice
 } from '@services/api/core/documentEditorTypes';
-import { posCollection, posPage } from '@services/api/pos/posCollection';
-import { getLocationOptions } from '@services/api/pos/posLocations';
+import { posPage, type PosPageOptions } from '@services/api/pos/posCollection';
 import { id, number, relationName, text, type PosRecord } from '@services/api/pos/posPayload';
 
 const purchasePaths: Record<PurchasePageKind, string> = {
@@ -85,34 +84,27 @@ function posPurchase(item: PosRecord, kind: PurchasePageKind): PurchaseRecord {
   };
 }
 
-export async function getPurchaseOptions(): Promise<PurchaseOptions> {
-  const [workflow, suppliers, warehouses, countries, regions, cities] = await Promise.all([
-    posRequest<PurchaseCreateOptions>('api/v100/admin/purchases/create-options'),
-    posCollection('api/v100/admin/suppliers'),
-    posCollection('api/v100/admin/warehouses'),
-    getLocationOptions('countries'),
-    getLocationOptions('states'),
-    getLocationOptions('cities')
-  ]);
-
+export async function getPurchaseSuppliers(options: PosPageOptions = {}) {
+  const page = await posPage('api/v100/admin/suppliers', options);
   return {
-    workflow,
-    suppliers: suppliers.flatMap((item) => {
+    items: page.items.flatMap((item) => {
       const supplierId = id(item.id);
       const company = text(item.company).trim();
       const person = `${text(item.first_name)} ${text(item.last_name)}`.trim();
       const label = person || company || text(item.name).trim();
       return supplierId > 0 && label ? [{ value: String(supplierId), label, company }] : [];
     }),
-    warehouses: warehouses.flatMap((item) => {
-      const warehouseId = id(item.id);
-      const name = text(item.name).trim();
-      return warehouseId > 0 && name ? [{ value: String(warehouseId), label: name }] : [];
-    }),
-    countries,
-    regions,
-    cities
+    lastPage: page.lastPage
   };
+}
+
+export async function getPurchaseOptions(): Promise<PurchaseOptions> {
+  const [workflow, suppliers] = await Promise.all([
+    posRequest<PurchaseCreateOptions>('api/v100/admin/purchases/create-options'),
+    getPurchaseSuppliers()
+  ]);
+
+  return { workflow, suppliers: suppliers.items, supplierLastPage: suppliers.lastPage };
 }
 
 export async function getPurchaseProducts(search: string, page: number, signal?: AbortSignal) {
@@ -153,12 +145,17 @@ export async function getPurchases(
   page = 1,
   perPage = 10,
   search = '',
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  tableQuery?: PosPageOptions['query']
 ): Promise<PurchaseResponse> {
   const result = await posPage(`api/v100/admin/${purchasePaths[kind]}`, {
     page,
     perPage,
-    query: { search: search || undefined, view: kind === 'list' ? 'completed' : undefined },
+    query: {
+      ...tableQuery,
+      search: search || undefined,
+      view: kind === 'list' ? 'completed' : undefined
+    },
     signal
   });
   return {
@@ -195,10 +192,13 @@ export function performPurchaseAction(
   });
 }
 
-export async function getPurchaseReceiveSubmissions(page: number, signal?: AbortSignal) {
-  return posRequest<{ data: PurchaseReceiveSubmission[]; last_page: number }>(
+export async function getPurchaseReceiveSubmissions(options: PosPageOptions = {}) {
+  return posRequest<{ data: PurchaseReceiveSubmission[]; last_page: number; total: number }>(
     'api/v100/admin/receive-submissions',
-    { query: { page }, signal }
+    {
+      query: { ...options.query, page: options.page ?? 1, per_page: options.perPage ?? 20 },
+      signal: options.signal
+    }
   );
 }
 
@@ -247,16 +247,17 @@ export async function lookupPurchaseEditorChoices(
   return response.choices;
 }
 
-export async function lookupPurchaseEditorProducts(
+export function lookupPurchaseEditorProducts(
   id: number,
   search: string,
+  page: number,
+  descending: boolean,
   signal: AbortSignal
 ) {
-  const response = await posRequest<{ products: DocumentProductChoice[] }>(
-    `api/v100/admin/purchases/${id}/editor/products`,
-    { query: { search }, signal }
+  return posRequest<{ products: DocumentProductChoice[]; has_more: boolean }>(
+    'api/v100/admin/purchases/' + id + '/editor/products',
+    { query: { search, page, sort_direction: descending ? 'desc' : 'asc' }, signal }
   );
-  return response.products;
 }
 
 export async function createPurchase(values: PurchaseInput, submissionKey: string): Promise<void> {

@@ -1,0 +1,269 @@
+[data-theme='caspian'],
+[data-theme='github'],
+[data-theme='copper'],
+[data-theme='graphite'],
+[data-theme='notion'] {
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+  --destructive: #b02739;
+  --destructive-foreground: #ffffff;
+  --ring: var(--primary);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --font-mono: 'Geist Mono', monospace;
+  --font-serif: Georgia, serif;
+  --theme-card-border-color: var(--border);
+  --shadow-2xs: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.09);
+  --shadow-sm: 0 2px 4px rgb(0 0 0 / 0.1);
+  --shadow: 0 2px 5px rgb(0 0 0 / 0.1);
+  --shadow-md: 0 4px 10px rgb(0 0 0 / 0.12);
+  --shadow-lg: 0 8px 18px rgb(0 0 0 / 0.14);
+  --shadow-xl: 0 12px 26px rgb(0 0 0 / 0.16);
+  --shadow-2xl: 0 18px 38px rgb(0 0 0 / 0.23);
+}
+
+[data-theme='caspian'].dark,
+[data-theme='github'].dark,
+[data-theme='copper'].dark,
+[data-theme='graphite'].dark,
+[data-theme='notion'].dark {
+  --destructive: #ff8d9a;
+  --destructive-foreground: #3c1017;
+}
+
+[data-theme='caspian'] {
+  --font-sans: 'Instrument Sans', system-ui, sans-serif;
+  --theme-letter-spacing: -0.012em;
+  --spacing: 0.25rem;
+  --radius: 0.75rem;
+  --theme-card-border-width: 1px;
+  --theme-control-border-width: 1px;
+  --background: #f1f7fa;
+  --foreground: #122d3c;
+  --card: #ffffff;
+  --muted: #e4eff5;
+  --muted-foreground: #496476;
+  --primary: #006984;
+  --primary-foreground: #ffffff;
+  --accent: #d9edf4;
+  --border: #bed2dd;
+  --input: #7392a2;
+  --sidebar: #e3eef5;
+  --chart-1: #16708c;
+  --chart-2: #2764a5;
+  --chart-3: #0f766e;
+  --chart-4: #996017;
+  --chart-5: #7859a4;
+}
+
+[data-theme='caspian'].dark {
+  --background: #0e1c26;
+  --foreground: #e8f4fc;
+  --card: #172a38;
+  --muted: #213a4b;
+  --muted-foreground: #a7c1d2;
+  --primary: #7bd7eb;
+  --primary-foreground: #0e2b3b;
+  --accent: #26475a;
+  --border: #365568;
+  --input: #58788b;
+  --sidebar: #142633;
+  --chart-1: #7bd7eb;
+  --chart-2: #93b4f1;
+  --chart-3: #63c7b5;
+  --chart-4: #f4bf77;
+  --chart-5: #c5a4ea;
+}
+
+[data-theme='github'] {
+  --font-sans: Geist, system-ui, sans-serif;
+  --theme-letter-spacing: -0.01em;
+  --spacing: 0.2375rem;
+  --radius: 0.4375rem;
+  --theme-card-border-width: 1.5px;
+  --theme-control-border-width: 1px;
+  --shadow-xs: 0 1px 2px rgb(24 42 62 / 0.1);
+  --background: #f4f7fa;
+  --foreground: #172436;
+  --card: #ffffff;
+  --muted: #e7edf4;
+  --muted-foreground: #4d5f72;
+  --primary: #264776;
+  --primary-foreground: #ffffff;
+  --accent: #dfe9f6;
+  --border: #bdcbd8;
+  --input: #718398;
+  --sidebar: #eaf0f6;
+  --chart-1: #2e5f9d;
+  --chart-2: #247451;
+  --chart-3: #a56522;
+  --chart-4: #716197;
+  --chart-5: #537384;
+}
+
+[data-theme='github'].dark {
+  --background: #121923;
+  --foreground: #e7eef8;
+  --card: #1b2431;
+  --muted: #293544;
+  --muted-foreground: #b1bfd0;
+  --primary: #a9c4e2;
+  --primary-foreground: #162739;
+  --accent: #304462;
+  --border: #3f5166;
+  --input: #627790;
+  --sidebar: #17202c;
+  --chart-1: #91bbed;
+  --chart-2: #82c9a9;
+  --chart-3: #e6b678;
+  --chart-4: #b6a8dc;
+  --chart-5: #8cb5c3;
+}
+
+[data-theme='copper'] {
+  --font-sans: Inter, system-ui, sans-serif;
+  --theme-heading-font: 'Playfair Display', Georgia, serif;
+  --theme-letter-spacing: 0.002em;
+  --spacing: 0.26875rem;
+  --radius: 0.375rem;
+  --theme-card-border-width: 2px;
+  --theme-control-border-width: 2px;
+  --shadow-xs: 1px 2px 0 rgb(99 52 28 / 0.14);
+  --background: #faf5f0;
+  --foreground: #39261d;
+  --card: #fffdfb;
+  --muted: #f0e7de;
+  --muted-foreground: #695247;
+  --primary: #9a4b20;
+  --primary-foreground: #ffffff;
+  --accent: #f5e4d7;
+  --border: #dac7ba;
+  --input: #a28676;
+  --sidebar: #f2e8dd;
+  --chart-1: #a75327;
+  --chart-2: #6e5da9;
+  --chart-3: #31756a;
+  --chart-4: #966812;
+  --chart-5: #3f6c96;
+}
+
+[data-theme='copper'].dark {
+  --background: #241814;
+  --foreground: #f7ece4;
+  --card: #30211c;
+  --muted: #463127;
+  --muted-foreground: #c8b0a1;
+  --primary: #f3ad7e;
+  --primary-foreground: #422217;
+  --accent: #503526;
+  --border: #5f493d;
+  --input: #896958;
+  --sidebar: #2c1f18;
+  --chart-1: #f3ad7e;
+  --chart-2: #bbabef;
+  --chart-3: #80c9b9;
+  --chart-4: #ebc171;
+  --chart-5: #90b5e1;
+}
+
+[data-theme='graphite'] {
+  --font-sans: 'Noto Sans Mono', ui-monospace, monospace;
+  --font-mono: var(--font-sans);
+  --theme-letter-spacing: -0.025em;
+  --spacing: 0.225rem;
+  --radius: 0.25rem;
+  --theme-card-border-width: 1px;
+  --theme-control-border-width: 1px;
+  --shadow-xs: 0 0 0 transparent;
+  --background: #f3f5f4;
+  --foreground: #202a28;
+  --card: #ffffff;
+  --muted: #e7ece8;
+  --muted-foreground: #53625b;
+  --primary: #42661a;
+  --primary-foreground: #ffffff;
+  --accent: #e6edd9;
+  --border: #c9d2c9;
+  --input: #819087;
+  --sidebar: #e9eeea;
+  --chart-1: #507727;
+  --chart-2: #386986;
+  --chart-3: #0e7b65;
+  --chart-4: #956228;
+  --chart-5: #8b5291;
+}
+
+[data-theme='graphite'].dark {
+  --background: #161b1a;
+  --foreground: #edf2ed;
+  --card: #202725;
+  --muted: #2e3833;
+  --muted-foreground: #b4c2b8;
+  --primary: #b6dc7a;
+  --primary-foreground: #232f18;
+  --accent: #394831;
+  --border: #44534c;
+  --input: #64776b;
+  --sidebar: #1c2320;
+  --chart-1: #b6dc7a;
+  --chart-2: #84b5d8;
+  --chart-3: #70ceb9;
+  --chart-4: #edba7e;
+  --chart-5: #daa9df;
+}
+
+[data-theme='notion'] {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --theme-heading-font: Georgia, serif;
+  --theme-letter-spacing: -0.006em;
+  --spacing: 0.275rem;
+  --radius: 0.5rem;
+  --theme-card-border-width: 1px;
+  --theme-control-border-width: 1px;
+  --shadow-xs: 0 1px 2px rgb(42 37 28 / 0.08);
+  --background: #f8f6f1;
+  --foreground: #292620;
+  --card: #fffefa;
+  --muted: #eeebe3;
+  --muted-foreground: #5f594e;
+  --primary: #3e3830;
+  --primary-foreground: #ffffff;
+  --accent: #e9e4da;
+  --border: #d3cbc0;
+  --input: #81786c;
+  --sidebar: #eeeae2;
+  --chart-1: #585c52;
+  --chart-2: #4c6b83;
+  --chart-3: #7d6551;
+  --chart-4: #717845;
+  --chart-5: #7f6476;
+}
+
+[data-theme='notion'].dark {
+  --background: #1e1d1a;
+  --foreground: #f2efe8;
+  --card: #292723;
+  --muted: #37342e;
+  --muted-foreground: #beb8ac;
+  --primary: #ddd4bf;
+  --primary-foreground: #29251c;
+  --accent: #413d34;
+  --border: #4a453c;
+  --input: #80776a;
+  --sidebar: #24221f;
+  --chart-1: #c1c5b5;
+  --chart-2: #9bb4c8;
+  --chart-3: #c9a98e;
+  --chart-4: #bac18c;
+  --chart-5: #c2a2b5;
+}

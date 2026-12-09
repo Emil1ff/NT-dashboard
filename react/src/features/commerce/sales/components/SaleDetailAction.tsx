@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -21,6 +21,7 @@ import {
 } from '@shared/components/ui/DropdownMenu';
 import {
   changeSaleDelivery,
+  downloadSaleInvoice,
   getSaleDetail,
   getInvoiceEditor,
   lookupInvoiceEditorCustomers,
@@ -29,13 +30,26 @@ import {
   isInvoiceDeliveryStatus
 } from '@services/api/sales/salesApi';
 import type { InvoiceDeliveryStatus, SaleRecord } from '@services/api/sales/salesTypes';
+import { printSaleReceipt } from '../printSaleReceipt';
+import { SaleSupplierOrdersDialog } from './SaleSupplierOrdersDialog';
 import { InvoicePaymentsDialog } from './InvoicePaymentsDialog';
 
-export function SaleDetailAction({ item, onChanged }: { item: SaleRecord; onChanged: () => void }) {
+export function SaleDetailAction({
+  item,
+  ordered,
+  onChanged
+}: {
+  item: SaleRecord;
+  ordered: boolean;
+  onChanged: () => void;
+}) {
   const { t } = useI18n();
   const { can } = useAccess();
   const canViewPayments = can('invoice_detail.payment.view');
   const canViewInvoice = can('invoice_detail.view');
+  const canUseSupplierOrders =
+    ordered && canViewInvoice && can('invoice_detail.backorder.supplier_order.share');
+  const [supplierOrdersOpen, setSupplierOrdersOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [paymentsOpen, setPaymentsOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -59,6 +73,33 @@ export function SaleDetailAction({ item, onChanged }: { item: SaleRecord; onChan
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function print() {
+    setSaving(true);
+    try {
+      await printSaleReceipt(item.id, t('sales.checkout.receiptTitle'));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('common.error'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function download() {
+    setSaving(true);
+    try {
+      const url = URL.createObjectURL(await downloadSaleInvoice(item.id));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'invoice-' + item.id + '.pdf';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('common.error'));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -94,6 +135,24 @@ export function SaleDetailAction({ item, onChanged }: { item: SaleRecord; onChan
               {t('customer.actions.view')}
             </DropdownMenuItem>
           )}
+          {canUseSupplierOrders && (
+            <DropdownMenuItem onClick={() => setSupplierOrdersOpen(true)}>
+              <Icons.product />
+              {t('sales.supplierOrders.title')}
+            </DropdownMenuItem>
+          )}
+          {can('invoice_detail.print') && (
+            <DropdownMenuItem disabled={saving} onClick={() => void print()}>
+              <Icons.printer />
+              {t('sales.checkout.receiptTitle')}
+            </DropdownMenuItem>
+          )}
+          {can('invoice_detail.download') && (
+            <DropdownMenuItem disabled={saving} onClick={() => void download()}>
+              <Icons.download />
+              {t('sales.downloadInvoice')}
+            </DropdownMenuItem>
+          )}
           {item.canEdit && (
             <DropdownMenuItem onClick={() => setEditing(true)}>
               {t('documentEditor.edit')}
@@ -101,6 +160,13 @@ export function SaleDetailAction({ item, onChanged }: { item: SaleRecord; onChan
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {canUseSupplierOrders && supplierOrdersOpen && (
+        <SaleSupplierOrdersDialog
+          invoiceId={item.id}
+          invoiceNumber={item.invoiceNumber}
+          onClose={() => setSupplierOrdersOpen(false)}
+        />
+      )}
       <ApiRecordDetailDialog
         open={open}
         onOpenChange={(next) => {
@@ -176,7 +242,9 @@ export function SaleDetailAction({ item, onChanged }: { item: SaleRecord; onChan
           label={(key) => documentEditorFieldLabel(t, key)}
           load={(signal) => getInvoiceEditor(item.id, signal)}
           lookup={(_key, search, signal) => lookupInvoiceEditorCustomers(item.id, search, signal)}
-          lookupProducts={(search, signal) => lookupInvoiceEditorProducts(item.id, search, signal)}
+          lookupProducts={(search, page, descending, signal) =>
+            lookupInvoiceEditorProducts(item.id, search, page, descending, signal)
+          }
           save={(patch) => updateInvoiceEditor(item.id, patch)}
           onClose={() => setEditing(false)}
           onSaved={onChanged}

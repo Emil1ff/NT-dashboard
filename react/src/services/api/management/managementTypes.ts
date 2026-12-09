@@ -15,6 +15,7 @@ export interface ManagementStoreOptions {
 }
 
 export interface ManagementStoreData {
+  total: number;
   records: ManagementRecord[];
   options: ManagementStoreOptions;
   warnings: string[];

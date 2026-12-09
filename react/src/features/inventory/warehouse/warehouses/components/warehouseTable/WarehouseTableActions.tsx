@@ -4,11 +4,7 @@ import { toast } from 'sonner';
 import type { ReactTable } from '@tanstack/react-table';
 import { useI18n } from '@core/i18n/I18nProvider';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
-import {
-  fetchWarehouseData,
-  openWarehouseCreate,
-  selectWarehouseListStatus
-} from '@core/store/slices/warehouseSlice';
+import { openWarehouseCreate, selectWarehouseListStatus } from '@core/store/slices/warehouseSlice';
 import { Icons } from '@shared/components/Icons';
 import { DataTableActionGroup } from '@shared/components/dataTable/DataTableActions';
 import { Button } from '@shared/components/ui/Button';
@@ -17,9 +13,10 @@ import type { Warehouse } from '@services/api/warehouse/warehouseTypes';
 import { useAccess } from '@core/access/AccessProvider';
 
 export function WarehouseTableActions({
-  table: _table
+  onRefresh
 }: {
   table: ReactTable<DataTableFeatures, Warehouse, unknown>;
+  onRefresh: () => Promise<void>;
 }) {
   const dispatch = useAppDispatch();
   const status = useAppSelector(selectWarehouseListStatus);
@@ -28,7 +25,7 @@ export function WarehouseTableActions({
 
   async function refresh() {
     try {
-      await dispatch(fetchWarehouseData()).unwrap();
+      await onRefresh();
       toast.success(t('warehouse.refresh.success'));
     } catch {
       toast.error(t('warehouse.refresh.error'));

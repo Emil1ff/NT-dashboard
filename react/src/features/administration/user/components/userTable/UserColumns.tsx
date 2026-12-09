@@ -99,6 +99,7 @@ export function getUserColumns(
       accessorKey: 'role',
       header: ({ column }) => <DataTableColumnHeader column={column} label={t('user.role')} />,
       cell: ({ row }) => getRoleLabel(row.original.role),
+      enableSorting: false,
       enableColumnFilter: true,
       meta: { label: t('user.role'), variant: 'multiSelect', options: getRoleOptions(roles) }
     },

@@ -26,10 +26,14 @@ function defaultValues(): GiftCardFormValues {
 
 export function GiftCardFormDialog({
   open,
+  canEditBarcode,
+  canEditNote,
   onOpenChange,
   onSave
 }: {
   open: boolean;
+  canEditBarcode: boolean;
+  canEditNote: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (values: GiftCardInput) => Promise<void>;
 }) {
@@ -38,12 +42,15 @@ export function GiftCardFormDialog({
   const [submitError, setSubmitError] = useState('');
   const form = useAppForm({
     defaultValues: defaultValues(),
-    validators: { onSubmit: createGiftCardSchema(t) },
+    validators: { onSubmit: createGiftCardSchema(t, canEditBarcode) },
     onSubmit: async ({ value }) => {
       setSubmitError('');
       setSaving(true);
       try {
-        await onSave(value);
+        await onSave({
+          barcode: canEditBarcode ? value.barcode : undefined,
+          note: canEditNote ? value.note : undefined
+        });
       } catch (error) {
         setSubmitError(error instanceof Error ? error.message : String(error));
       } finally {
@@ -69,28 +76,32 @@ export function GiftCardFormDialog({
           }}
         >
           <FieldGroup>
-            <form.AppField
-              name='barcode'
-              children={(field) => (
-                <field.TextField
-                  label={t('marketing.cards.field.barcode')}
-                  description={t('marketing.cards.barcodeHelp', { prefix: '7000' })}
-                  required
-                  inputMode='numeric'
-                />
-              )}
-            />
-            <form.AppField
-              name='note'
-              children={(field) => (
-                <field.TextareaField
-                  label={t('marketing.cards.field.note')}
-                  rows={4}
-                  maxLength={500}
-                  showCount
-                />
-              )}
-            />
+            {canEditBarcode ? (
+              <form.AppField
+                name='barcode'
+                children={(field) => (
+                  <field.TextField
+                    label={t('marketing.cards.field.barcode')}
+                    description={t('marketing.cards.barcodeHelp', { prefix: '7000' })}
+                    required
+                    inputMode='numeric'
+                  />
+                )}
+              />
+            ) : null}
+            {canEditNote ? (
+              <form.AppField
+                name='note'
+                children={(field) => (
+                  <field.TextareaField
+                    label={t('marketing.cards.field.note')}
+                    rows={4}
+                    maxLength={500}
+                    showCount
+                  />
+                )}
+              />
+            ) : null}
             {submitError ? (
               <p role='alert' className='text-sm text-destructive'>
                 {submitError}

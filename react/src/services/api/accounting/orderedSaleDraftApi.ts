@@ -1,5 +1,5 @@
+import type { PosPageOptions } from '@services/api/pos/posCollection';
 import { posRawRequest, posRequest } from '@services/api/pos/posClient';
-import { posCollection } from '@services/api/pos/posCollection';
 import { number, record, rows, text, type PosRecord } from '@services/api/pos/posPayload';
 
 export interface OrderedSaleDraftSummary {
@@ -12,29 +12,13 @@ export interface OrderedSaleDraftSummary {
   plannedPayment?: number;
 }
 
-export interface OrderedSaleDraftItemInput {
-  name: string;
-  quantity: number;
-  price: number;
-  source?: PosRecord;
-}
-
-export interface OrderedSaleDraftFormValues {
-  warehouseId: number;
-  customerId?: number;
-  customerName?: string;
-  items: OrderedSaleDraftItemInput[];
-  paymentType: 'cash' | 'bank' | 'online';
-  plannedPayment: number;
-  notes: string;
-}
-
 export interface OrderedSaleDraftDetail {
   id: string;
   version: number;
   warehouseId: number;
   snapshot: PosRecord;
-  form: OrderedSaleDraftFormValues;
+  customerId?: number;
+  customerName: string;
 }
 
 export interface OrderedSaleDraftHistoryEvent {
@@ -50,11 +34,7 @@ export interface OrderedSaleDraftPage {
   items: OrderedSaleDraftSummary[];
   page: number;
   hasMore: boolean;
-}
-
-export interface OrderedSaleDraftOption {
-  id: number;
-  name: string;
+  total: number;
 }
 
 function summary(item: PosRecord): OrderedSaleDraftSummary {
@@ -71,71 +51,26 @@ function summary(item: PosRecord): OrderedSaleDraftSummary {
   };
 }
 
-function formValues(snapshot: PosRecord, warehouseId: number): OrderedSaleDraftFormValues {
-  const form = record(snapshot.form);
-  const payment = rows(form.payment_breakdowns)[0] ?? {};
-  const paymentTypeValue = text(payment.payment_type ?? form.payment_type);
-  return {
-    warehouseId,
-    customerId: number(form.customer_id) || undefined,
-    customerName: text(snapshot.customer_name ?? form.customer_name),
-    items: rows(form.items).map((item) => ({
-      name: text(item.name),
-      quantity: number(item.quantity),
-      price: number(item.price),
-      source: item
-    })),
-    paymentType:
-      paymentTypeValue === 'bank' || paymentTypeValue === 'online' ? paymentTypeValue : 'cash',
-    plannedPayment: number(payment.received_amount ?? form.received_amount),
-    notes: text(form.notes)
-  };
-}
-
-function snapshot(values: OrderedSaleDraftFormValues, existing: PosRecord = {}): PosRecord {
-  const existingForm = record(existing.form);
-  const total = values.items.reduce((sum, item) => sum + item.quantity * item.price, 0);
-  return {
-    ...existing,
-    total,
-    customer_name: values.customerName ?? text(existing.customer_name),
-    form: {
-      ...existingForm,
-      customer_id: values.customerId ?? null,
-      customer_name: values.customerName ?? '',
-      items: values.items.map((item) => ({
-        ...item.source,
-        name: item.name,
-        quantity: item.quantity,
-        price: item.price,
-        stock_quantity: number(item.source?.stock_quantity)
-      })),
-      payment_type: values.paymentType,
-      payment_breakdowns:
-        values.plannedPayment > 0
-          ? [{ payment_type: values.paymentType, received_amount: values.plannedPayment }]
-          : [],
-      notes: values.notes
-    }
-  };
-}
-
-export async function getOrderedSaleDrafts(page = 1): Promise<OrderedSaleDraftPage> {
+export async function getOrderedSaleDrafts(
+  options: PosPageOptions = {}
+): Promise<OrderedSaleDraftPage> {
   const payload = record(
     await posRequest<unknown>('api/v100/admin/ordered-sale-drafts', {
-      query: { page },
+      signal: options.signal,
+      query: { ...options.query, page: options.page ?? 1, per_page: options.perPage ?? 50 },
       preserveEnvelope: true
     })
   );
   return {
     items: rows(payload.data).map(summary),
-    page: number(payload.page, page),
+    page: number(payload.page, options.page ?? 1),
+    total: number(payload.total),
     hasMore: payload.has_more === true
   };
 }
 
-export async function getOrderedSaleDraft(id: string): Promise<OrderedSaleDraftDetail> {
-  const payload = record(await posRequest<unknown>(`api/v100/admin/ordered-sale-drafts/${id}`));
+export async function getOrderedSaleDraft(id: string, signal?: AbortSignal): Promise<OrderedSaleDraftDetail> {
+  const payload = record(await posRequest<unknown>(`api/v100/admin/ordered-sale-drafts/${id}`, { signal }));
   const warehouseId = number(payload.warehouse_id);
   const projectedSnapshot = record(payload.snapshot);
   return {
@@ -143,8 +78,28 @@ export async function getOrderedSaleDraft(id: string): Promise<OrderedSaleDraftD
     version: number(payload.version),
     warehouseId,
     snapshot: projectedSnapshot,
-    form: formValues(projectedSnapshot, warehouseId)
+    customerId: number(record(projectedSnapshot.form).customer_id) || undefined,
+    customerName: text(projectedSnapshot.customer_name ?? record(projectedSnapshot.form).customer_name)
   };
+}
+
+export function saveCheckoutOrderedDraft(
+  id: string,
+  warehouseId: number,
+  snapshot: PosRecord,
+  version?: number,
+  reservation?: { id: string; version: number }
+): Promise<{ id: string; version: number }> {
+  const path = 'api/v100/admin/ordered-sale-drafts';
+  return posRequest(version ? `${path}/${id}` : path, {
+    method: version ? 'PUT' : 'POST',
+    body: JSON.stringify({
+      ...(version ? { version } : { id }),
+      warehouse_id: warehouseId,
+      snapshot,
+      ...(!version && reservation && { cart_id: reservation.id, cart_version: reservation.version })
+    })
+  });
 }
 
 export async function getOrderedSaleDraftHistory(
@@ -161,33 +116,6 @@ export async function getOrderedSaleDraftHistory(
   }));
 }
 
-export async function createOrderedSaleDraft(
-  values: OrderedSaleDraftFormValues
-): Promise<{ id: string; version: number }> {
-  return posRequest('api/v100/admin/ordered-sale-drafts', {
-    method: 'POST',
-    body: JSON.stringify({
-      id: crypto.randomUUID(),
-      warehouse_id: values.warehouseId,
-      snapshot: snapshot(values)
-    })
-  });
-}
-
-export async function updateOrderedSaleDraft(
-  draft: OrderedSaleDraftDetail,
-  values: OrderedSaleDraftFormValues
-): Promise<{ id: string; version: number }> {
-  return posRequest(`api/v100/admin/ordered-sale-drafts/${draft.id}`, {
-    method: 'PUT',
-    body: JSON.stringify({
-      version: draft.version,
-      warehouse_id: values.warehouseId,
-      snapshot: snapshot(values, draft.snapshot)
-    })
-  });
-}
-
 export async function deleteOrderedSaleDraft(id: string, version: number): Promise<void> {
   await posRequest(`api/v100/admin/ordered-sale-drafts/${id}`, {
     method: 'DELETE',
@@ -200,21 +128,4 @@ export async function getOrderedSaleDraftPrintHtml(id: string): Promise<string> 
     headers: { Accept: 'text/html' }
   });
   return response.text();
-}
-
-async function options(path: string): Promise<OrderedSaleDraftOption[]> {
-  return (await posCollection(`api/v100/admin/${path}`))
-    .map((item) => ({ id: number(item.id), name: text(item.name) }))
-    .filter((item) => item.id > 0 && item.name.length > 0);
-}
-
-export async function getOrderedSaleDraftOptions(): Promise<{
-  warehouses: OrderedSaleDraftOption[];
-  customers: OrderedSaleDraftOption[];
-}> {
-  const [warehouses, customers] = await Promise.all([
-    options('warehouses'),
-    options('dropdown-customers')
-  ]);
-  return { warehouses, customers };
 }
