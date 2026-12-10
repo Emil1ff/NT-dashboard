@@ -173,16 +173,20 @@ export function ManagementFormDialog({
             record?.id
           );
         }
-        form.reset();
-        onOpenChange(false);
+        handleOpenChange(false);
       } catch {
         // The page reports transport errors and the dialog remains open for correction.
       }
     }
   });
 
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen) form.reset(getInitialValues(record));
+    onOpenChange(nextOpen);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         className={cn(
           'grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-clip p-0 [&>[data-slot=dialog-close]]:size-8',
@@ -442,7 +446,7 @@ export function ManagementFormDialog({
         </ScrollArea>
 
         <DialogFooter className='mx-0 mb-0 shrink-0 rounded-b-xl px-6 py-4'>
-          <Button variant='outline' size='lg' type='button' onClick={() => onOpenChange(false)}>
+          <Button variant='outline' size='lg' type='button' onClick={() => handleOpenChange(false)}>
             {t('common.cancel')}
           </Button>
           <form.AppForm>
