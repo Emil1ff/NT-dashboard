@@ -10,6 +10,7 @@ import { useServerList } from '@shared/hooks/useServerList';
 import type { DataTableFeatures } from '@shared/lib/dataTableFeatures';
 import { toast } from 'sonner';
 import PageContainer from '@core/layout/PageContainer';
+import { useI18n } from '@core/i18n/I18nProvider';
 import { usePosBranch } from '@core/layout/PosBranchGate';
 import { useAccess } from '@core/access/AccessProvider';
 import { Badge } from '@shared/components/ui/Badge';
@@ -179,14 +180,28 @@ export function BranchPermissionsPage() {
   );
 }
 
+export function RootPermissionsPage() {
+  const { t } = useI18n();
+  const { selectedBranch } = usePosBranch();
+
+  return (
+    <PageContainer
+      pageTitle={t('navigation.Kök icazələr')}
+      pageDescription={t('rootPermissions.description', { branch: selectedBranch.name })}
+    >
+      <AdminPermissions key={selectedBranch.id} branchId={selectedBranch.id} />
+    </PageContainer>
+  );
+}
+
 function AdminPermissions({
   branchId,
   requestedDependency,
   onDependencyOpened
 }: {
   branchId: number;
-  requestedDependency: PermissionDependency | null;
-  onDependencyOpened: () => void;
+  requestedDependency?: PermissionDependency | null;
+  onDependencyOpened?: () => void;
 }) {
   const { reload: reloadAccess } = useAccess();
   const [modules, setModules] = useState<BranchPermissionModule[]>([]);
@@ -239,7 +254,7 @@ function AdminPermissions({
     if (!requestedDependency || modules.length === 0) return;
     if (!modules.some((module) => module.id === requestedDependency.moduleId)) {
       toast.error('Asılı icazənin modulu filial kataloqunda tapılmadı.');
-      onDependencyOpened();
+      onDependencyOpened?.();
       return;
     }
     if (selectedId !== requestedDependency.moduleId) {
@@ -247,7 +262,7 @@ function AdminPermissions({
       setSelectedId(requestedDependency.moduleId);
     }
     setFocusDependency(requestedDependency);
-    onDependencyOpened();
+    onDependencyOpened?.();
   }, [modules, onDependencyOpened, requestedDependency, selectedId]);
 
   const loadDetail = useCallback(async () => {

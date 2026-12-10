@@ -17,7 +17,8 @@ export const navGroups = [
         icon: 'store',
         items: []
       },
-      { title: 'Modul idarəetməsi', url: '/dashboard/module-management', icon: 'store', items: [] }
+      { title: 'Modul idarəetməsi', url: '/dashboard/module-management', icon: 'store', items: [] },
+      { title: 'Kök icazələr', url: '/dashboard/root-permissions', icon: 'lock', items: [] }
     ]
   },
   {
