@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useHref } from 'react-router-dom';
+import { useHref, useLocation } from 'react-router-dom';
 import { getAvailableBranches, type PosBranch } from '@services/api/auth/authApi';
 import { getSessionBootstrap } from '@services/api/auth/sessionWarmup';
 import { getPosBranch, setPosBranch } from '@services/api/pos/posClient';
@@ -11,13 +11,17 @@ interface PosBranchContextValue {
   branches: PosBranch[];
   selectedBranch: PosBranch;
   selectBranch: (branchId: number) => void;
+  refreshBranches: () => void;
 }
 
 const PosBranchContext = createContext<PosBranchContextValue | null>(null);
 
 export function PosBranchGate({ children }: { children: ReactNode }) {
   const { t } = useI18n();
-  const dashboardUrl = useHref('/dashboard');
+  const { pathname } = useLocation();
+  const branchPage = useHref(
+    pathname.replace(/(\/product|\/warehouse\/transfers)\/[1-9]\d*\/?$/, '$1')
+  );
   const [branches, setBranches] = useState<PosBranch[] | null>(null);
   const [selected, setSelected] = useState<string | null>(getPosBranch());
   const [error, setError] = useState('');
@@ -25,11 +29,14 @@ export function PosBranchGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    getSessionBootstrap(retry > 0)
-      .then(
-        ({ branches: items }) => items,
-        () => getAvailableBranches(retry)
-      )
+    const request =
+      retry > 0
+        ? getAvailableBranches(retry)
+        : getSessionBootstrap().then(
+            ({ branches: items }) => items,
+            () => getAvailableBranches()
+          );
+    request
       .then((items) => {
         if (!active) return;
         setBranches(items);
@@ -40,6 +47,10 @@ export function PosBranchGate({ children }: { children: ReactNode }) {
           (items.length === 1 ? items[0] : null);
         if (branch) {
           setPosBranch(branch.id);
+          if (retry > 0 && current && String(branch.id) !== current) {
+            window.location.reload();
+            return;
+          }
           setSelected(String(branch.id));
         } else {
           setSelected(null);
@@ -67,11 +78,12 @@ export function PosBranchGate({ children }: { children: ReactNode }) {
               )
                 return;
               setPosBranch(branchId);
-              window.location.replace(dashboardUrl);
-            }
+              window.location.replace(branchPage);
+            },
+            refreshBranches: () => setRetry((value) => value + 1)
           }
         : null,
-    [branches, dashboardUrl, selectedBranch]
+    [branches, branchPage, selectedBranch]
   );
 
   if (context) {
@@ -98,7 +110,12 @@ export function PosBranchGate({ children }: { children: ReactNode }) {
               key={branch.id}
               variant='outline'
               onClick={() => {
+                const previous = getPosBranch();
                 setPosBranch(branch.id);
+                if (previous && previous !== String(branch.id)) {
+                  window.location.replace(branchPage);
+                  return;
+                }
                 setSelected(String(branch.id));
               }}
             >

@@ -50,6 +50,7 @@ import {
 } from '../data/storeRecords';
 import { StoreFormDialog } from './StoreFormDialog';
 import { useAccess } from '@core/access/AccessProvider';
+import { usePosBranch } from '@core/layout/PosBranchGate';
 
 type ManagementRecordKind = 'stores';
 
@@ -90,6 +91,7 @@ export function StoresPage() {
   const description = 'management.stores.description' as const;
   const { t } = useI18n();
   const { can, canNavigate } = useAccess();
+  const { selectedBranch, refreshBranches } = usePosBranch();
   const canCreate = can('store_create_edit.create') && can('stores.fields.list_button_create.view');
   const canUpdate = can('store_create_edit.update');
   const canDelete = can('stores.delete');
@@ -110,6 +112,7 @@ export function StoresPage() {
     try {
       await saveStoreRecord(values, id);
       setRevision((value) => value + 1);
+      refreshBranches();
       toast.success(t(id ? 'management.form.updated' : 'management.form.saved'));
     } catch (error) {
       toast.error(errorMessage(error));
@@ -121,6 +124,7 @@ export function StoresPage() {
     try {
       await removeStoreRecord(id);
       setRevision((value) => value + 1);
+      refreshBranches();
       toast.success(t('management.form.deleted'));
     } catch (error) {
       toast.error(errorMessage(error));
@@ -129,7 +133,7 @@ export function StoresPage() {
   }
 
   const options = useQuery({
-    queryKey: ['store-options', canNavigate('users'), canNavigate('warehouses')],
+    queryKey: ['store-options', selectedBranch.id, canNavigate('users'), canNavigate('warehouses')],
     queryFn: () =>
       getManagementStoreOptions({
         includeUsers: canNavigate('users'),
