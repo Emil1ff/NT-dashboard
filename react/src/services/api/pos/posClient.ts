@@ -1,6 +1,8 @@
 /** Transport shared by the dashboard's POS API adapters. */
 import { DEFAULT_LOCALE, isLocale, translate } from '@core/i18n/i18n';
 
+declare const POS_DEV_PROXY_ENABLED: boolean;
+
 const baseUrl =
   (import.meta.env.VITE_POS_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 const apiKey = (import.meta.env.VITE_POS_API_KEY as string | undefined) ?? '';
@@ -9,6 +11,22 @@ const branchKey = 'pos_branch_id';
 const defaultBranchId = import.meta.env.VITE_POS_BRANCH_ID as string | undefined;
 const pendingJsonGets = new Map<string, Promise<unknown>>();
 export const POS_ACCESS_DENIED_EVENT = 'pos:access-denied';
+
+type PosQuery = Record<string, string | number | boolean | undefined>;
+
+function posUrl(path: string, query?: PosQuery) {
+  const resource = path.replace(/^\//, '');
+  const proxied =
+    POS_DEV_PROXY_ENABLED &&
+    resource.startsWith('api/') &&
+    typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+  const url = new URL(resource, proxied ? window.location.origin : baseUrl + '/');
+  for (const [key, value] of Object.entries(query ?? {})) {
+    if (value !== undefined) url.searchParams.set(key, String(value));
+  }
+  return { url, proxied };
+}
 
 function reportAccessDenial(response: Response, path: string, token: string | null) {
   if (
@@ -123,15 +141,12 @@ export class PosApiError extends Error {
 export async function posRequest<T>(
   path: string,
   options: RequestInit & {
-    query?: Record<string, string | number | boolean | undefined>;
+    query?: PosQuery;
     preserveEnvelope?: boolean;
   } = {}
 ): Promise<T> {
   if (!isPosConfigured()) throw new Error('POS API configuration is missing');
-  const url = new URL(path.replace(/^\//, ''), `${baseUrl}/`);
-  for (const [key, value] of Object.entries(options.query ?? {})) {
-    if (value !== undefined) url.searchParams.set(key, String(value));
-  }
+  const { url, proxied } = posUrl(path, options.query);
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
   if (!headers.has('Accept-Language')) headers.set('Accept-Language', requestLocale());
@@ -147,7 +162,11 @@ export async function posRequest<T>(
     headers.set('Content-Type', 'application/json');
   const { query: _query, preserveEnvelope, ...requestOptions } = options;
   const execute = async (): Promise<T> => {
-    const response = await fetch(url, { ...requestOptions, headers });
+    const response = await fetch(url, {
+      credentials: proxied ? 'omit' : undefined,
+      ...requestOptions,
+      headers
+    });
     reportAccessDenial(response, url.pathname, token);
     const responseBody = await response.text();
     let envelope: PosEnvelope<T>;
@@ -206,14 +225,11 @@ export async function posRequest<T>(
 export async function posRawRequest(
   path: string,
   options: RequestInit & {
-    query?: Record<string, string | number | boolean | undefined>;
+    query?: PosQuery;
   } = {}
 ): Promise<Response> {
   if (!isPosConfigured()) throw new Error('POS API configuration is missing');
-  const url = new URL(path.replace(/^\//, ''), `${baseUrl}/`);
-  for (const [key, value] of Object.entries(options.query ?? {})) {
-    if (value !== undefined) url.searchParams.set(key, String(value));
-  }
+  const { url, proxied } = posUrl(path, options.query);
   const headers = new Headers(options.headers);
   if (!headers.has('Accept')) headers.set('Accept', '*/*');
   if (!headers.has('Accept-Language')) headers.set('Accept-Language', requestLocale());
@@ -228,7 +244,11 @@ export async function posRawRequest(
   if (options.body && !(options.body instanceof FormData))
     headers.set('Content-Type', 'application/json');
   const { query: _query, ...requestOptions } = options;
-  const response = await fetch(url, { ...requestOptions, headers });
+  const response = await fetch(url, {
+    credentials: proxied ? 'omit' : undefined,
+    ...requestOptions,
+    headers
+  });
   reportAccessDenial(response, url.pathname, token);
   if (!response.ok) {
     const responseBody = await response.text();
