@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode
 } from 'react';
@@ -27,12 +28,15 @@ interface AccessContextValue {
 
 const AccessContext = createContext<AccessContextValue | null>(null);
 const permissionChangeKey = 'pos:permissions-changed';
+const defaultRefreshInterval = 300_000;
+const retryInterval = 15_000;
 
 export function AccessProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const [access, setAccess] = useState<SessionAccess | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const lastDenialRefresh = useRef(0);
 
   const load = useCallback(async (force: boolean) => {
     if (!force) setLoading(true);
@@ -66,14 +70,30 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     if (loading || !access) return;
 
     const lifetime = new AbortController();
-    const refreshState = { inFlight: false, retryTimer: undefined as number | undefined };
+    const refreshState = {
+      at: access.refresh_at ? access.refresh_at * 1_000 : Date.now() + defaultRefreshInterval,
+      timer: undefined as number | undefined,
+      inFlight: false,
+      invalidated: false
+    };
+
+    function scheduleRefresh() {
+      window.clearTimeout(refreshState.timer);
+      if (lifetime.signal.aborted || document.hidden || refreshState.inFlight) return;
+      refreshState.timer = window.setTimeout(
+        refresh,
+        Math.max(1_000, refreshState.at - Date.now())
+      );
+    }
+
     async function refresh() {
-      if (lifetime.signal.aborted || refreshState.inFlight) return;
+      if (lifetime.signal.aborted || document.hidden || refreshState.inFlight) return;
       refreshState.inFlight = true;
-      window.clearTimeout(refreshState.retryTimer);
+      refreshState.invalidated = false;
+      let retry = false;
       try {
         const next = await getSessionAccess(true);
-        if (!lifetime.signal.aborted) setAccess(next);
+        if (!lifetime.signal.aborted && !refreshState.invalidated) setAccess(next);
       } catch (reason) {
         if (lifetime.signal.aborted) return;
         if (reason instanceof PosApiError && [401, 403].includes(reason.statusCode)) {
@@ -81,28 +101,37 @@ export function AccessProvider({ children }: { children: ReactNode }) {
           setError(reason.message);
           return;
         }
-        refreshState.retryTimer = window.setTimeout(refresh, 15_000);
+        refreshState.at = Date.now() + retryInterval;
+        retry = true;
       } finally {
         refreshState.inFlight = false;
+        if (refreshState.invalidated || retry) scheduleRefresh();
       }
     }
+
     function onStorage(event: StorageEvent) {
-      if (event.key === permissionChangeKey) void refresh();
+      if (event.key !== permissionChangeKey) return;
+      refreshState.invalidated = true;
+      refreshState.at = Date.now();
+      scheduleRefresh();
     }
-    const timer = window.setTimeout(
-      refresh,
-      Math.max(
-        1_000,
-        Math.min(30_000, access.refresh_at ? access.refresh_at * 1_000 - Date.now() : 30_000)
-      )
-    );
+
+    function onAccessDenied() {
+      const now = Date.now();
+      if (refreshState.inFlight || now - lastDenialRefresh.current < retryInterval) return;
+      lastDenialRefresh.current = now;
+      refreshState.at = now;
+      scheduleRefresh();
+    }
+
+    scheduleRefresh();
     window.addEventListener('storage', onStorage, { signal: lifetime.signal });
-    window.addEventListener('focus', refresh, { signal: lifetime.signal });
-    window.addEventListener(POS_ACCESS_DENIED_EVENT, refresh, { signal: lifetime.signal });
+    window.addEventListener('focus', scheduleRefresh, { signal: lifetime.signal });
+    document.addEventListener('visibilitychange', scheduleRefresh, { signal: lifetime.signal });
+    window.addEventListener(POS_ACCESS_DENIED_EVENT, onAccessDenied, { signal: lifetime.signal });
     return () => {
       lifetime.abort();
-      window.clearTimeout(timer);
-      window.clearTimeout(refreshState.retryTimer);
+      window.clearTimeout(refreshState.timer);
     };
   }, [access, loading]);
 
