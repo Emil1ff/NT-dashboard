@@ -2,7 +2,6 @@ export const navigationAccessByPath = {
   '/dashboard/overview': 'dashboard',
   '/dashboard/module-store': 'module_store',
   '/dashboard/module-management': 'module_management',
-  '/dashboard/root-permissions': 'permission.root',
   '/dashboard/management': 'administration',
   '/dashboard/users': 'users',
   '/dashboard/management/roles': 'roles',

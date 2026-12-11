@@ -1049,8 +1049,6 @@
   "navigation.İstifadəçilər": "Users",
   "navigation.Rollar": "Roles",
   "navigation.Filial icazələri": "Branch permissions",
-  "navigation.Kök icazələr": "Root permissions",
-  "rootPermissions.description": "Choose which modules, actions and fields can be available to the Super Admin and branch roles in {branch}.",
   "navigation.Mağaza": "Store",
   "navigation.Satış nümayəndələri": "Sales representatives",
   "management.roles.title": "Role list",

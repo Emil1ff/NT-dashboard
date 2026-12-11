@@ -1049,8 +1049,6 @@
   "navigation.İstifadəçilər": "İstifadəçilər",
   "navigation.Rollar": "Rollar",
   "navigation.Filial icazələri": "Filial icazələri",
-  "navigation.Kök icazələr": "Kök icazələr",
-  "rootPermissions.description": "{branch} filialında Super Admin və filial rolları üçün açıq ola biləcək modulları, əməliyyatları və sahələri seçin.",
   "navigation.Mağaza": "Mağazalar",
   "navigation.Satış nümayəndələri": "Satış nümayəndələri",
   "management.roles.title": "Rol siyahısı",
