@@ -119,7 +119,7 @@ export async function getManagementStores(
             : '',
         preserveStatus: hasField(item, 'status') ? '' : 'true',
         preserveReturnCodeRequired: hasField(item, 'return_code_enabled') ? '' : 'true',
-        status: status(item.status),
+        status: hasField(item, 'status') ? status(item.status) : '',
         returnCodeRequired:
           item.return_code_enabled === true ||
           item.return_code_enabled === 1 ||
@@ -146,7 +146,8 @@ export async function saveManagementStore(
   store: Omit<ManagementRecord, 'id'>,
   storeId?: string
 ): Promise<void> {
-  const body: Record<string, unknown> = { name: store.name.trim() };
+  const body: Record<string, unknown> = {};
+  if (store.preserveName !== 'true') body.name = store.name.trim();
   if (store.preserveCode !== 'true') body.code = store.code?.trim() || null;
   if (store.preserveAddress !== 'true')
     body.address = store.address && store.address !== '—' ? store.address.trim() : null;

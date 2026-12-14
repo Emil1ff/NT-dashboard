@@ -214,6 +214,27 @@ export const supplierListColumns = {
   actions: 'suppliers.fields.action.view'
 } as const;
 
+export const storeListColumns = {
+  code: 'stores.fields.list_code.view',
+  name: 'stores.fields.list_name.view',
+  address: 'stores.fields.list_address.view',
+  phone: 'stores.fields.list_phone.view',
+  status: 'stores.fields.list_status.view'
+} as const;
+
+export const storeFormPermissions = {
+  code: 'store_create_edit.fields.code.update',
+  name: 'store_create_edit.fields.name.update',
+  address: 'store_create_edit.fields.address.update',
+  phone: 'store_create_edit.fields.phone.update',
+  manager: 'store_create_edit.fields.manager_user_id.update',
+  cashier: 'store_create_edit.fields.cashier_user_id.update',
+  warehouse: 'store_create_edit.fields.default_warehouse_id.update',
+  status: 'store_create_edit.fields.status.update',
+  returnCodeRequired: 'store_create_edit.fields.return_code_enabled.update',
+  returnCode: 'store_create_edit.fields.return_code.update'
+} as const;
+
 const actionToolbarModules = ['coupons', 'invoices', 'invoice_backorders'] as const;
 
 export const requestedPermissionKeys = [
@@ -420,7 +441,10 @@ export const requestedPermissionKeys = [
   'store_create_edit.update',
   'stores.fields.list_button_create.view',
   'stores.fields.list_button_reload.view',
+  'stores.fields.list_search.view',
   'stores.fields.list_actions.view',
+  ...Object.values(storeListColumns),
+  ...Object.values(storeFormPermissions),
   'sale_representatives.delete',
   'sale_representative_create_edit.create',
   'sale_representative_create_edit.update',

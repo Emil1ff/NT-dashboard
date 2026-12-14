@@ -1,6 +1,7 @@
 'use client';
 
 import { useI18n } from '@core/i18n/I18nProvider';
+import type { storeFormPermissions } from '@core/access/accessConfig';
 import type { TranslationKey } from '@core/i18n/i18n';
 import { Button } from '@shared/components/ui/Button';
 import {
@@ -38,6 +39,7 @@ export interface ManagementFormDialogProps {
   open: boolean;
   record?: { id: string; [key: string]: string };
   storeOptions?: ManagementStoreOptions;
+  canEditStoreField?: (field: keyof typeof storeFormPermissions) => boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (values: Record<string, string>, id?: string) => void | Promise<void>;
 }
@@ -117,6 +119,7 @@ export function ManagementFormDialog({
   open,
   record,
   storeOptions,
+  canEditStoreField,
   onOpenChange,
   onSave
 }: ManagementFormDialogProps) {
@@ -124,10 +127,22 @@ export function ManagementFormDialog({
   const copy = getDialogCopy(kind);
   const formId = `management-${kind}-form`;
   const isEdit = Boolean(record);
+  const canEdit = (field: keyof typeof storeFormPermissions) => canEditStoreField?.(field) ?? true;
+  const preserve = (field: keyof typeof storeFormPermissions, flag: string) =>
+    canEdit(field) ? (record?.[flag] ?? '') : 'true';
+  const canToggleReturnCode =
+    canEdit('returnCodeRequired') &&
+    (canEdit('returnCode') || record?.returnCodeRequired === 'true');
   const form = useAppForm({
     defaultValues: getInitialValues(record),
     validators: {
-      onSubmit: createManagementFormSchema(t, kind, isEdit, record?.returnCodeRequired === 'true')
+      onSubmit: createManagementFormSchema(
+        t,
+        kind,
+        isEdit,
+        record?.returnCodeRequired === 'true',
+        kind !== 'stores' || canEdit('name')
+      )
     },
     onSubmit: async ({ value }) => {
       try {
@@ -140,21 +155,25 @@ export function ManagementFormDialog({
               name: value.name,
               address: value.address || '—',
               phone: value.phone,
-              manager: value.manager,
-              cashier: value.cashier,
-              warehouse: value.warehouse,
+              manager: canEdit('manager') ? value.manager : '',
+              cashier: canEdit('cashier') ? value.cashier : '',
+              warehouse: canEdit('warehouse') ? value.warehouse : '',
               status: value.status,
               returnCodeRequired: String(value.returnCodeRequired),
-              returnCode: value.returnCode,
-              currentPassword: value.currentPassword,
-              preserveCode: record?.preserveCode ?? '',
-              preserveAddress: record?.preserveAddress ?? '',
-              preservePhone: record?.preservePhone ?? '',
-              preserveManager: record?.preserveManager ?? '',
-              preserveCashier: record?.preserveCashier ?? '',
-              preserveWarehouse: record?.preserveWarehouse ?? '',
-              preserveStatus: record?.preserveStatus ?? '',
-              preserveReturnCodeRequired: record?.preserveReturnCodeRequired ?? ''
+              returnCode: canEdit('returnCode') ? value.returnCode : '',
+              currentPassword: canEdit('returnCode') ? value.currentPassword : '',
+              preserveName: preserve('name', 'preserveName'),
+              preserveCode: preserve('code', 'preserveCode'),
+              preserveAddress: preserve('address', 'preserveAddress'),
+              preservePhone: preserve('phone', 'preservePhone'),
+              preserveManager: preserve('manager', 'preserveManager'),
+              preserveCashier: preserve('cashier', 'preserveCashier'),
+              preserveWarehouse: preserve('warehouse', 'preserveWarehouse'),
+              preserveStatus: preserve('status', 'preserveStatus'),
+              preserveReturnCodeRequired: preserve(
+                'returnCodeRequired',
+                'preserveReturnCodeRequired'
+              )
             },
             record?.id
           );
@@ -228,112 +247,132 @@ export function ManagementFormDialog({
 
                 {kind === 'stores' ? (
                   <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
-                    <form.AppField
-                      name='code'
-                      children={(field) => <field.TextField label={t('management.field.code')} />}
-                    />
-                    <form.AppField
-                      name='name'
-                      children={(field) => (
-                        <field.TextField
-                          label={t('management.field.name')}
-                          placeholder={t('management.placeholder.name')}
-                          required
-                        />
-                      )}
-                    />
-                    <form.AppField
-                      name='address'
-                      children={(field) => (
-                        <field.TextField label={t('management.field.address')} />
-                      )}
-                    />
-                    <form.AppField
-                      name='phone'
-                      children={(field) => (
-                        <field.TextField label={t('management.field.phone')} type='tel' />
-                      )}
-                    />
-                    <form.AppField
-                      name='manager'
-                      children={(field) => (
-                        <field.SelectField
-                          label={t('management.field.manager')}
-                          placeholder={t('management.placeholder.manager')}
-                          options={storeOptions?.managers ?? []}
-                        />
-                      )}
-                    />
-                    <form.AppField
-                      name='cashier'
-                      children={(field) => (
-                        <field.SelectField
-                          label={t('management.field.cashier')}
-                          placeholder={t('management.placeholder.cashier')}
-                          options={storeOptions?.cashiers ?? []}
-                        />
-                      )}
-                    />
-                    <form.AppField
-                      name='warehouse'
-                      children={(field) => (
-                        <field.SelectField
-                          label={t('management.field.warehouse')}
-                          placeholder={t('management.placeholder.warehouse')}
-                          options={storeOptions?.warehouses ?? []}
-                        />
-                      )}
-                    />
-                    <form.AppField
-                      name='status'
-                      children={(field) => (
-                        <field.RadioGroupField
-                          label={t('management.field.status')}
-                          options={[
-                            { value: 'active', label: t('management.status.active') },
-                            { value: 'inactive', label: t('management.status.inactive') }
-                          ]}
-                        />
-                      )}
-                    />
-                    <form.AppField
-                      name='returnCodeRequired'
-                      children={(field) => (
-                        <field.SwitchField label={t('management.field.returnCode')} />
-                      )}
-                    />
-                    <form.Subscribe
-                      selector={(state) => state.values.returnCodeRequired}
-                      children={(enabled) =>
-                        enabled ? (
-                          <>
-                            <form.AppField
-                              name='returnCode'
-                              children={(field) => (
-                                <field.TextField
-                                  label={t('management.field.returnCodeValue')}
-                                  type='password'
-                                  autoComplete='new-password'
-                                  required={!isEdit || record?.returnCodeRequired !== 'true'}
-                                />
-                              )}
-                            />
-                            {isEdit && record?.returnCodeRequired === 'true' ? (
+                    {canEdit('code') && (
+                      <form.AppField
+                        name='code'
+                        children={(field) => <field.TextField label={t('management.field.code')} />}
+                      />
+                    )}
+                    {canEdit('name') && (
+                      <form.AppField
+                        name='name'
+                        children={(field) => (
+                          <field.TextField
+                            label={t('management.field.name')}
+                            placeholder={t('management.placeholder.name')}
+                            required
+                          />
+                        )}
+                      />
+                    )}
+                    {canEdit('address') && (
+                      <form.AppField
+                        name='address'
+                        children={(field) => (
+                          <field.TextField label={t('management.field.address')} />
+                        )}
+                      />
+                    )}
+                    {canEdit('phone') && (
+                      <form.AppField
+                        name='phone'
+                        children={(field) => (
+                          <field.TextField label={t('management.field.phone')} type='tel' />
+                        )}
+                      />
+                    )}
+                    {canEdit('manager') && (
+                      <form.AppField
+                        name='manager'
+                        children={(field) => (
+                          <field.SelectField
+                            label={t('management.field.manager')}
+                            placeholder={t('management.placeholder.manager')}
+                            options={storeOptions?.managers ?? []}
+                          />
+                        )}
+                      />
+                    )}
+                    {canEdit('cashier') && (
+                      <form.AppField
+                        name='cashier'
+                        children={(field) => (
+                          <field.SelectField
+                            label={t('management.field.cashier')}
+                            placeholder={t('management.placeholder.cashier')}
+                            options={storeOptions?.cashiers ?? []}
+                          />
+                        )}
+                      />
+                    )}
+                    {canEdit('warehouse') && (
+                      <form.AppField
+                        name='warehouse'
+                        children={(field) => (
+                          <field.SelectField
+                            label={t('management.field.warehouse')}
+                            placeholder={t('management.placeholder.warehouse')}
+                            options={storeOptions?.warehouses ?? []}
+                          />
+                        )}
+                      />
+                    )}
+                    {canEdit('status') && (
+                      <form.AppField
+                        name='status'
+                        children={(field) => (
+                          <field.RadioGroupField
+                            label={t('management.field.status')}
+                            options={[
+                              { value: 'active', label: t('management.status.active') },
+                              { value: 'inactive', label: t('management.status.inactive') }
+                            ]}
+                          />
+                        )}
+                      />
+                    )}
+                    {canToggleReturnCode && (
+                      <form.AppField
+                        name='returnCodeRequired'
+                        children={(field) => (
+                          <field.SwitchField label={t('management.field.returnCode')} />
+                        )}
+                      />
+                    )}
+                    {canEdit('returnCode') && (
+                      <form.Subscribe
+                        selector={(state) => state.values.returnCodeRequired}
+                        children={(enabled) =>
+                          enabled ? (
+                            <>
                               <form.AppField
-                                name='currentPassword'
+                                name='returnCode'
                                 children={(field) => (
                                   <field.TextField
-                                    label={t('management.field.currentPassword')}
+                                    label={t('management.field.returnCodeValue')}
                                     type='password'
-                                    autoComplete='current-password'
+                                    autoComplete='new-password'
+                                    required={!isEdit || record?.returnCodeRequired !== 'true'}
                                   />
                                 )}
                               />
-                            ) : null}
-                          </>
-                        ) : null
-                      }
-                    />
+                              {isEdit && record?.returnCodeRequired === 'true' ? (
+                                <form.AppField
+                                  name='currentPassword'
+                                  children={(field) => (
+                                    <field.TextField
+                                      label={t('management.field.currentPassword')}
+                                      type='password'
+                                      autoComplete='current-password'
+                                    />
+                                  )}
+                                />
+                              ) : null}
+                            </>
+                          ) : null
+                        }
+                      />
+                    )}
                   </div>
                 ) : null}
 

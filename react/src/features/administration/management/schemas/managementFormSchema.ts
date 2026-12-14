@@ -7,12 +7,16 @@ export function createManagementFormSchema(
   t: Translate,
   kind: 'roles' | 'stores' | 'salesRepresentatives',
   isEdit: boolean,
-  returnCodeWasEnabled = false
+  returnCodeWasEnabled = false,
+  requireName = true
 ) {
   return z
     .object({
       code: z.string().trim(),
-      name: z.string().trim().min(1, t('customer.validation.required')),
+      name: z
+        .string()
+        .trim()
+        .min(requireName ? 1 : 0, t('customer.validation.required')),
       address: z.string().trim(),
       phone: z.string().trim(),
       manager: z.string().trim(),

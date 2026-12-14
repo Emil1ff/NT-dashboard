@@ -50,6 +50,7 @@ import {
 } from '../data/storeRecords';
 import { StoreFormDialog } from './StoreFormDialog';
 import { useAccess } from '@core/access/AccessProvider';
+import { storeFormPermissions, storeListColumns } from '@core/access/accessConfig';
 import { usePosBranch } from '@core/layout/PosBranchGate';
 
 type ManagementRecordKind = 'stores';
@@ -57,7 +58,7 @@ type ManagementRecordKind = 'stores';
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
 export interface ManagementColumn {
-  key: string;
+  key: keyof typeof storeListColumns;
   label: TranslationKey;
   align?: 'left' | 'right';
   filterable?: boolean;
@@ -81,7 +82,7 @@ const storeColumns: ManagementColumn[] = [
   {
     key: 'status',
     label: 'management.table.status',
-    render: (record) => <StoreStatus status={record.status} />
+    render: (record) => (record.status ? <StoreStatus status={record.status} /> : '—')
   }
 ];
 
@@ -92,10 +93,21 @@ export function StoresPage() {
   const { t } = useI18n();
   const { can, canNavigate } = useAccess();
   const { selectedBranch, refreshBranches } = usePosBranch();
-  const canCreate = can('store_create_edit.create') && can('stores.fields.list_button_create.view');
+  const canCreate =
+    can('store_create_edit.create') &&
+    can('stores.fields.list_button_create.view') &&
+    can(storeFormPermissions.name);
   const canUpdate = can('store_create_edit.update');
   const canDelete = can('stores.delete');
   const canShowActions = can('stores.fields.list_actions.view') && (canUpdate || canDelete);
+  const canSearch = can('stores.fields.list_search.view');
+  const visibleColumns = storeColumns.filter(({ key }) => can(storeListColumns[key]));
+  const includeUsers =
+    canUpdate &&
+    canNavigate('users') &&
+    (can(storeFormPermissions.manager) || can(storeFormPermissions.cashier));
+  const includeWarehouses =
+    canUpdate && canNavigate('warehouses') && can(storeFormPermissions.warehouse);
   const [createOpen, setCreateOpen] = useState(false);
   const [revision, setRevision] = useState(0);
 
@@ -133,25 +145,22 @@ export function StoresPage() {
   }
 
   const options = useQuery({
-    queryKey: ['store-options', selectedBranch.id, canNavigate('users'), canNavigate('warehouses')],
-    queryFn: () =>
-      getManagementStoreOptions({
-        includeUsers: canNavigate('users'),
-        includeWarehouses: canNavigate('warehouses')
-      })
+    queryKey: ['store-options', selectedBranch.id, includeUsers, includeWarehouses],
+    queryFn: () => getManagementStoreOptions({ includeUsers, includeWarehouses })
   });
   const formOptions = options.data?.options;
   const warnings = options.data?.warnings ?? [];
   const columns = getManagementColumns(
     t,
-    storeColumns,
+    visibleColumns,
     kind,
     formOptions,
     save,
     remove,
     canShowActions,
     canUpdate,
-    canDelete
+    canDelete,
+    canSearch
   );
   const list = useServerList(
     ['management', kind, revision],
@@ -192,7 +201,7 @@ export function StoresPage() {
           actionComponent={ManagementTableActions}
           actionProps={{
             title,
-            columns: storeColumns,
+            columns: visibleColumns,
             showCreate: canCreate,
             showExports: false,
             showRefresh: can('stores.fields.list_button_reload.view'),
@@ -224,7 +233,8 @@ function getManagementColumns(
   onDelete: (id: string) => Promise<void>,
   showActions: boolean,
   canUpdate: boolean,
-  canDelete: boolean
+  canDelete: boolean,
+  canSearch: boolean
 ): ColumnDef<DataTableFeatures, ManagementRecord>[] {
   const columns: ColumnDef<DataTableFeatures, ManagementRecord>[] = [
     {
@@ -252,12 +262,12 @@ function getManagementColumns(
                 : 'min-w-24'
           }
         >
-          {column.render?.(row.original) ?? row.original[column.key] ?? '—'}
+          {column.render?.(row.original) ?? (row.original[column.key] || '—')}
         </div>
       ),
-      enableColumnFilter: column.filterable ?? index === 0,
+      enableColumnFilter: canSearch && (column.filterable ?? index === 0),
       meta:
-        (column.filterable ?? index === 0)
+        canSearch && (column.filterable ?? index === 0)
           ? {
               label: t(column.label),
               placeholder: t('management.search'),
